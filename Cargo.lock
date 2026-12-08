@@ -351,6 +351,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "qsi-backend-sil"
+version = "0.1.0"
+dependencies = [
+ "qsi-capture",
+ "qsi-client",
+ "qsi-hal",
+ "qsi-protocol",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "qsi-capture"
 version = "0.1.0"
 dependencies = [
