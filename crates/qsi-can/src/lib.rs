@@ -20,6 +20,7 @@
 
 pub mod bits;
 mod bridge;
+mod decode;
 mod frame;
 mod node;
 #[cfg(target_os = "linux")]
@@ -28,6 +29,7 @@ mod transceiver;
 mod waveform;
 
 pub use bridge::{run_bridge, BridgeConfig, BridgeError, BridgeStats, FramePort};
+pub use decode::decode_waveform;
 pub use frame::{CanFrame, CanId, FrameError};
 pub use node::{BusError, Node, NodeConfig, NodeEvent, Timing};
 #[cfg(target_os = "linux")]
