@@ -1,0 +1,546 @@
+[DOCUMENT]
+TITLE: System/Subsystem Specification: e200 SIL Laboratory
+VERSION: 0.1
+DATE: 2026-12-08
+
+[[SECTION]]
+TITLE: Scope
+
+[[SECTION]]
+TITLE: Identification
+
+[TEXT]
+STATEMENT: >>>
+This System/Subsystem Specification (SSS) applies to the e200 SIL Laboratory, version 0.1: the QEMU e200 fork with its SIL bridge and board-net models (machine ``devkit-mpc5744p``, later ``devkit-mpc5748g``) together with the ``qemu-sil`` laboratory client of this repository.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System overview
+
+[TEXT]
+STATEMENT: >>>
+The e200 SIL Laboratory runs unmodified e200 firmware in QEMU and treats the emulated development board as laboratory equipment: the host drives, samples, faults, captures and asserts on board nets in deterministic virtual time, and is meant to reuse the same stimuli and assertions on the physical board.
+
+The system has two software components. The QEMU fork (``/projects/qemu``, branch ``e200-vle-mpc5744p``) holds the SIL bridge (``hw/misc/e200_sil.c``) and the board nets (``hw/misc/e200_board.c``). This repository holds the Rust laboratory client (crates ``qsi-protocol``, ``qsi-client``, ``qsi-signal``, ``qsi-capture``, ``qsi-test`` and the ``qemu-sil`` CLI). They talk JSON Lines over a Unix socket.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Document overview
+
+[TEXT]
+STATEMENT: >>>
+Section 3 states the system requirements, each one testable statement with its acceptance criteria in the comment. The software requirements that allocate them are in ``requirements/srs/SRS001.sdoc``; the test cases are in ``requirements/std/STD001.sdoc``. The requirements derive from Phases 3 to 13 and the definition of done of the development plan.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Referenced documents
+
+[TEXT]
+STATEMENT: >>>
+- MIL-STD-498, Software Development and Documentation, 5 December 1994.
+- e200 SIL Laboratory development plan, ``plans/qemu-sil-development-plan.html``, 2026-12-08, this repository at commit c1d603f.
+- qemu-sil handoff, ``HANDOFF.md``, 2026-12-08, this repository at commit c1d603f.
+- e200 SIL bridge protocol, ``docs/system/ppc/e200-sil.rst``, QEMU fork branch ``e200-vle-mpc5744p``, last changed at commit 76697269afd4.
+
+The board schematics and MCU reference manuals that govern hardware-dependent behaviour are not yet identified by number and revision in this repository; recording them is the subject of SSS018.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Requirements
+
+[[SECTION]]
+TITLE: Required states and modes
+
+[TEXT]
+STATEMENT: >>>
+The laboratory runs in one of two modes chosen at connection: ``free`` (the machine runs and reports changes as they happen) and ``lockstep`` (the machine stops at each quantum boundary until the client continues it). Requirements apply in both modes unless they say otherwise.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System capability requirements
+
+[[SECTION]]
+TITLE: Physical access
+
+[REQUIREMENT]
+UID: SSS001
+STATUS: Draft
+TITLE: Stimulus and observation through board signals only
+STATEMENT: >>>
+The system shall stimulate and observe guest firmware only through connector pins, board nets, parts, LEDs and MCU pads, and shall not read or write guest memory or MCU registers to do so.
+<<<
+COMMENT: >>>
+Acceptance: every laboratory request names a signal; no laboratory interface reads or writes guest memory or registers; QMP is used only for machine lifecycle (status, reset, continue, quit).
+<<<
+
+[REQUIREMENT]
+UID: SSS002
+STATUS: Draft
+TITLE: READY is the only pin inventory
+STATEMENT: >>>
+The system shall take the name and connectivity of every connector pin, net, part, LED and pad from the QEMU READY inventory of the session, and the client shall hold no second pin database.
+<<<
+COMMENT: >>>
+Acceptance: renaming a net in the board netlist changes the names the client accepts without rebuilding the client.
+<<<
+
+[REQUIREMENT]
+UID: SSS003
+STATUS: Draft
+TITLE: GPIO through board nets
+STATEMENT: >>>
+The system shall drive, release, sample and observe every externally accessible pad through the board net it connects to, whatever function the guest firmware has selected for the pad.
+<<<
+COMMENT: >>>
+Acceptance: for each pad in READY, drive high, drive low, release, sample and edge observation either work or are refused with an explicit reason.
+<<<
+
+[REQUIREMENT]
+UID: SSS019
+STATUS: Draft
+TITLE: Native transports stay on their QEMU backends
+STATEMENT: >>>
+The system shall keep UART, CAN and network traffic on QEMU's existing backends (``-serial``, ``canbusN``, ``-netdev``) and shall not carry it on the SIL socket.
+<<<
+COMMENT: >>>
+Acceptance: the SIL protocol has no message that carries UART, CAN or network payload.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Buses
+
+[REQUIREMENT]
+UID: SSS004
+STATUS: Draft
+TITLE: I2C laboratory
+STATEMENT: >>>
+The system shall present each I2C bus both as independently observable and controllable SDA and SCL nets and as decoded transactions, with programmable target devices and bus faults.
+<<<
+COMMENT: >>>
+Acceptance: on a target with an I2C bus, the plan Phase 4 demonstrations (register device, clock stretching, recovery after a stuck line) pass.
+<<<
+
+[REQUIREMENT]
+UID: SSS005
+STATUS: Draft
+TITLE: SPI laboratory
+STATEMENT: >>>
+The system shall present each SPI/DSPI bus both as independently observable and controllable SCK, MOSI/SOUT, MISO/SIN and chip-select nets and as decoded frames, with programmable devices and bus faults.
+<<<
+COMMENT: >>>
+Acceptance: on a target with DSPI, the plan Phase 5 demonstrations (loopback, sensor, fault) pass.
+<<<
+
+[REQUIREMENT]
+UID: SSS006
+STATUS: Draft
+TITLE: One authoritative bus state
+STATEMENT: >>>
+The system shall carry physical-signal operations and transaction operations on a bus through one authoritative net state, so that a physical fault on a bus net affects the transactions on that bus.
+<<<
+COMMENT: >>>
+Acceptance: SCL or SDA held low makes an I2C transaction fail; a MISO fault changes the data the guest DSPI receives; incorrect pad routing prevents communication.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Protocol and time
+
+[REQUIREMENT]
+UID: SSS007
+STATUS: Draft
+TITLE: SIL protocol version 2
+STATEMENT: >>>
+The system shall exchange laboratory messages between client and QEMU as the JSON Lines protocol version 2 defined in ``docs/system/ppc/e200-sil.rst``.
+<<<
+COMMENT: >>>
+Acceptance: the client's protocol tests (framing, sequence and reference numbers, every message type, every ERROR code) pass, and the client interoperates with the bridge in the end-to-end tests.
+<<<
+
+[REQUIREMENT]
+UID: SSS008
+STATUS: Draft
+TITLE: Timed behaviour in virtual time
+STATEMENT: >>>
+The system shall time every stimulus, fault, sample, waveform, bus response, assertion window and replay in QEMU virtual time and never by host sleeps.
+<<<
+COMMENT: >>>
+Acceptance: pulse widths, fault durations and waveform periods measured from OBSERVE timestamps equal the requested values when the host is loaded or stalled.
+<<<
+
+[REQUIREMENT]
+UID: SSS009
+STATUS: Draft
+TITLE: Deterministic repetition
+STATEMENT: >>>
+The system shall produce identical canonical traces from repeated lockstep runs with the same firmware, initial state, scenario, QEMU revision and configuration.
+<<<
+COMMENT: >>>
+Acceptance: two runs of each determinism scenario under ``-icount`` give byte-identical canonical traces.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Signals and peripherals
+
+[REQUIREMENT]
+UID: SSS010
+STATUS: Draft
+TITLE: Signal generation
+STATEMENT: >>>
+The system shall generate constant, step, pulse, PWM, sine, triangle, sawtooth, ramp, replayed and seeded-noise stimuli as levels or voltages on board nets.
+<<<
+COMMENT: >>>
+Acceptance: each waveform kind of plan Phase 9 is observed on a net with the requested parameters; analog stimuli reach the ADC only through a net or pad voltage.
+<<<
+
+[REQUIREMENT]
+UID: SSS011
+STATUS: Draft
+TITLE: Peripheral outputs at the pins
+STATEMENT: >>>
+The system shall make firmware peripheral outputs, including hardware PWM, observable at the routed pad and connector, and shall report a pad whose peripheral signal is not modelled as peripheral-owned instead of reporting a level for it.
+<<<
+COMMENT: >>>
+Acceptance: firmware FlexPWM/eTimer/eMIOS output appears as edges on its routed pad; a pad owned by an unmodelled peripheral is reported with direction ``periph``.
+<<<
+
+[REQUIREMENT]
+UID: SSS012
+STATUS: Draft
+TITLE: Identified board models
+STATEMENT: >>>
+The system shall model each supported development board from its schematic for an identified board revision and shall report board, revision, SoC and netlist hash in READY.
+<<<
+COMMENT: >>>
+Acceptance: READY carries ``board``, ``rev``, ``soc`` and ``map_hash``; a HELLO naming another board or map is refused.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Capture, scenarios and replay
+
+[REQUIREMENT]
+UID: SSS013
+STATUS: Draft
+TITLE: Capture and measurement
+STATEMENT: >>>
+The system shall capture observed signals in VCD, Sigrok ``.sr``, CSV, JSONL and native ``.qsi`` formats with virtual-time timestamps, and shall measure frequency, period, duty cycle, pulse width and jitter from captured edges.
+<<<
+COMMENT: >>>
+Acceptance: each format is written from one capture and validated (``.qsi`` round trip, VCD and ``.sr`` by an external tool); measurements of synthetic edge sets are exact.
+<<<
+
+[REQUIREMENT]
+UID: SSS014
+STATUS: Draft
+TITLE: Declarative scenarios
+STATEMENT: >>>
+The system shall run declarative test scenarios that apply timed stimuli, evaluate assertions in virtual-time windows and report the results as JUnit XML, exiting non-zero when any assertion fails.
+<<<
+COMMENT: >>>
+Acceptance: a passing and a failing scenario give exit status 0 and non-zero and matching JUnit XML.
+<<<
+
+[REQUIREMENT]
+UID: SSS020
+STATUS: Draft
+TITLE: Scenarios reusable on hardware
+STATEMENT: >>>
+The system shall run the same scenario file against the SIL backend or a configured HIL backend, with the timebase and tolerances the backend needs declared in the scenario.
+<<<
+COMMENT: >>>
+Acceptance: one scenario runs unchanged on both backends, or is refused with the backend limitation named.
+<<<
+
+[REQUIREMENT]
+UID: SSS021
+STATUS: Draft
+TITLE: Trace replay and closed-loop plant
+STATEMENT: >>>
+The system shall replay recorded traces as stimuli and shall let an external plant model advance the simulation to a synchronisation point, read outputs, apply inputs and advance again.
+<<<
+COMMENT: >>>
+Acceptance: a replayed trace is observed on its mapped nets at the recorded times; a plant loop runs through repeated synchronisation points deterministically.
+<<<
+
+[REQUIREMENT]
+UID: SSS022
+STATUS: Draft
+TITLE: Reset and migration
+STATEMENT: >>>
+The system shall return laboratory state to a defined state on every reset, and shall refuse any snapshot or migration it does not support with an explicit reason.
+<<<
+COMMENT: >>>
+Acceptance: after each reset kind the nets match RESET_DONE ``signals``; a migration with the bridge attached is refused with a reason.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Errors and verification
+
+[REQUIREMENT]
+UID: SSS015
+STATUS: Draft
+TITLE: Unsupported operations are explicit
+STATEMENT: >>>
+The system shall answer an operation it does not support with an explicit error naming the operation, and shall never report it as success.
+<<<
+COMMENT: >>>
+Acceptance: every operation listed under READY ``unsupported`` or absent from READY ``features`` fails with an error naming it.
+<<<
+
+[REQUIREMENT]
+UID: SSS023
+STATUS: Draft
+TITLE: Regression outcomes distinguished
+STATEMENT: >>>
+The system's automated regression tests shall report each test as passed, failed, skipped for a missing dependency, or skipped as unsupported, and shall never count a skipped test as passed.
+<<<
+COMMENT: >>>
+Acceptance: running the check targets without QEMU or a HIL fixture reports those tests as skipped with the missing dependency named.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System external interface requirements
+
+[TEXT]
+STATEMENT: >>>
+The client and QEMU interface is the SIL protocol of SSS007 on a Unix socket chardev. Machine lifecycle uses a separate QMP socket (SSS001). UART, CAN and network use QEMU's own backends (SSS019).
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System internal interface requirements
+
+[TEXT]
+STATEMENT: >>>
+None beyond SSS007.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System internal data requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Adaptation requirements
+
+[TEXT]
+STATEMENT: >>>
+Board connectivity is adapted per board revision through the board netlist, reported in READY (SSS002, SSS012).
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Safety requirements
+
+[TEXT]
+STATEMENT: >>>
+The laboratory is a development and test instrument. It is not a safety-related system and makes no claim of ISO 26262 tool qualification, certification or safety compliance. Potentially destructive physical faults on a HIL fixture stay disabled unless the configured fixture supports them (plan Phase 15).
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Security and privacy requirements
+
+[TEXT]
+STATEMENT: >>>
+None. The SIL socket and QMP socket are local Unix sockets protected by file permissions.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System environment requirements
+
+[TEXT]
+STATEMENT: >>>
+Linux host with QEMU built for ``ppc-softmmu`` and a Rust toolchain of the workspace MSRV (1.83).
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Computer resource requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System quality factors
+
+[TEXT]
+STATEMENT: >>>
+Determinism (SSS009) and explicit failure (SSS015, SSS023) are the governing quality factors.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Design and construction constraints
+
+[REQUIREMENT]
+UID: SSS016
+STATUS: Draft
+TITLE: Same firmware image
+STATEMENT: >>>
+The system shall run the firmware ELF built for the physical board without SIL-specific conditional compilation, symbols or firmware cooperation.
+<<<
+COMMENT: >>>
+Acceptance: the end-to-end firmware images are built by the board build, with no SIL configuration, and pass in QEMU.
+<<<
+
+[REQUIREMENT]
+UID: SSS017
+STATUS: Draft
+TITLE: Independent builds
+STATEMENT: >>>
+The laboratory client shall build and test without the QEMU source tree, and QEMU shall build without a Rust toolchain.
+<<<
+COMMENT: >>>
+Acceptance: ``cargo test --workspace`` passes in a checkout with no QEMU tree; a QEMU build on a host with no Rust toolchain succeeds.
+<<<
+
+[REQUIREMENT]
+UID: SSS018
+STATUS: Draft
+TITLE: Hardware behaviour traceable to references
+STATEMENT: >>>
+Each hardware-dependent behaviour of the system shall be traceable to the reference document, revision, section and table that governs it.
+<<<
+COMMENT: >>>
+Acceptance: every hardware-dependent function of the bridge and board model carries a reference comment naming document, revision, section and table, and ``docs/traceability.md`` lists them.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Personnel-related requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Training-related requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Logistics-related requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Other requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Packaging requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Precedence and criticality of requirements
+
+[TEXT]
+STATEMENT: >>>
+SSS001, SSS002, SSS008 and SSS015 are the plan's non-negotiable boundaries and take precedence where a requirement conflicts with them.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Qualification provisions
+
+[TEXT]
+STATEMENT: >>>
+Each requirement is qualified by test, through the software requirements that allocate it and the test cases in ``requirements/std/STD001.sdoc``.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Requirements traceability
+
+[TEXT]
+STATEMENT: >>>
+Every requirement here is allocated to one or more requirements in ``requirements/srs/SRS001.sdoc`` through their Parent relations; StrictDoc's traceability view (``requirements_html/sss/SSS001-TRACE.html``) shows the links. ``docs/traceability.md`` maps the plan's proposed identifiers to UIDs.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Notes
+
+[TEXT]
+STATEMENT: >>>
+Abbreviations: SIL, software in the loop; HIL, hardware in the loop; READY, the inventory message QEMU sends after HELLO; QMP, QEMU Machine Protocol.
+
+UIDs are numbered in the order they were written, not the order of this document.
+<<<
+
+[[/SECTION]]
