@@ -216,9 +216,9 @@ impl Frame {
     /// Check the envelope every message has (`v`, `type`, `seq`, and on
     /// QEMU's messages `t` and `ref`) and keep the object.
     ///
-    /// `seq` counts from 0 (`sil_msg()`, `e200_sil.c:152-160` at
+    /// `seq` counts from 0 (`sil_msg()`, `e200_sil.c:152-161` at
     /// 76697269af); `t` is the virtual time in nanoseconds; `ref` is an
-    /// integer from 0 or JSON null (`sil_reply()`, lines 162-173). Any
+    /// integer from 0 or JSON null (`sil_reply()`, lines 164-174). Any
     /// other type for these fields is a malformed frame, not a missing
     /// value.
     pub fn from_value(raw: Value) -> Result<Self, ProtocolError> {
