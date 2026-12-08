@@ -1,0 +1,68 @@
+# e200 fork only. Example scenario for qemu-sil test run.
+#
+# Firmware: tests/e200/devkit_sil.c in the QEMU tree. Its main loop copies
+# J1-4 (PA4, input with pull-down) to J1-2 (PA3, output). The scenario
+# drives J1-4 and checks that J1-2 follows: a level held at a random time
+# (three seeded repetitions), then a 1 kHz, 25 % waveform. The loop polls,
+# so J1-2 lags J1-4 by one pass of the loop; the windows leave margin for
+# that and the PWM duty tolerance is wide.
+version: 2
+name: gpio_loopback
+description: J1-2 follows J1-4.
+timebase: simulation
+quantum: 1ms
+duration: 120ms
+seed: 7
+repeat: 3
+
+parameters:
+  rise_at: {uniform: [5ms, 20ms]}
+
+requires:
+  machine: devkit-mpc5744p
+  capabilities: [digital.drive, digital.observe, pwm.generate, pwm.measure]
+  pins: [J1-2, J1-4]
+  on_missing: skip
+
+aliases:
+  STIM: J1-4
+  ECHO: J1-2
+
+setup:
+  - digital: {pin: STIM, value: low}
+  - wait_until: {pin: ECHO, equals: low, timeout: 20ms, poll: 1ms}
+
+capture:
+  channels: [STIM, ECHO]
+  output: gpio_loopback.jsonl
+
+stimuli:
+  - at: "${rise_at}"
+    digital: {pin: STIM, value: high}
+  - at: 60ms
+    digital: {pin: STIM, value: low}
+  - at: 100ms
+    pwm: {pin: STIM, frequency: 1kHz, duty: 25%, duration: 10ms}
+
+assertions:
+  - name: echo_high
+    window: {start: 25ms, end: 58ms}
+    digital: {pin: ECHO, equals: high}
+  - name: echo_low
+    window: {start: 65ms, end: 98ms}
+    digital: {pin: ECHO, equals: low}
+  - name: one_rise_and_fall
+    window: {start: 0ms, end: 98ms}
+    digital:
+      pin: ECHO
+      edges: {edge: any, min: 2, max: 2}
+  - name: echo_waveform
+    window: {start: 101ms, end: 109ms}
+    pwm:
+      pin: ECHO
+      active: high
+      duty_cycle: {min: 20%, max: 30%}
+      frequency: {min: 950Hz, max: 1050Hz}
+
+teardown:
+  - release_all: true
