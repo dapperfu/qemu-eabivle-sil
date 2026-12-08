@@ -4,6 +4,7 @@
 //! Not an upstream QEMU file. Speaks protocol version 2 on the harness
 //! chardev; QMP is only for machine lifecycle.
 
+mod capture;
 mod cli;
 mod fault;
 mod generate;
@@ -12,15 +13,10 @@ mod timing;
 use anyhow::{bail, Context, Result};
 use clap::Parser;
 use cli::{Cli, Command};
-use qsi_capture::{
-    measure_channel, write_event_csv, write_sigrok, write_vcd, write_wide_csv, CaptureEvent,
-    JsonlWriter, NativeHeader, NativeWriter, SigrokOptions, VcdOptions,
-};
+use qsi_capture::CaptureEvent;
 use qsi_client::{Client, DigitalState, Event, Hello, Microvolts, Qmp};
-use qsi_protocol::{parse_duration_ns, parse_period_ns};
 use qsi_test::{load_scenario, run_scenario, write_junit, Outcome};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -46,7 +42,7 @@ async fn run() -> Result<i32> {
         Command::Pin(cmd) => pin_cmd(&cli.socket, cmd).await?,
         Command::Analog(cmd) => analog_cmd(&cli.socket, cmd).await?,
         Command::Fault(cmd) => fault::run(&cli.socket, cmd).await?,
-        Command::Capture(cmd) => capture_cmd(&cli.socket, cmd).await?,
+        Command::Capture(cmd) => capture::run(&cli.socket, cmd).await?,
         Command::Generate(cmd) => generate::run(&cli.socket, cmd).await?,
         Command::Convert(cmd) => convert_cmd(cmd)?,
         Command::Test(cmd) => return test_cmd(&cli.socket, cmd).await,
@@ -166,173 +162,6 @@ async fn analog_cmd(socket: &Path, cmd: cli::AnalogCmd) -> Result<()> {
     Ok(())
 }
 
-async fn capture_cmd(socket: &Path, cmd: cli::CaptureCmd) -> Result<()> {
-    let hello = if cmd.lockstep {
-        Hello::lockstep(
-            cmd.quantum
-                .as_deref()
-                .map(parse_duration_ns)
-                .transpose()
-                .map_err(anyhow::Error::msg)?
-                .unwrap_or(1_000_000),
-        )
-    } else {
-        Hello::default()
-    };
-    let mut client = connect_hello(socket, hello).await?;
-    let duration = parse_duration_ns(&cmd.duration).map_err(anyhow::Error::msg)?;
-    let pins = if cmd.all_pins {
-        Vec::new()
-    } else {
-        cmd.pins
-            .split(',')
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-    };
-
-    let mut events = Vec::new();
-    if cmd.lockstep {
-        let t0 = match client.last_sync() {
-            Some(Event::Sync { t, .. }) => *t,
-            _ => 0,
-        };
-        let until = t0 + duration;
-        while match client.last_sync() {
-            Some(Event::Sync { t, .. }) => *t < until,
-            _ => false,
-        } {
-            let now = match client.last_sync() {
-                Some(Event::Sync { t, .. }) => *t,
-                _ => break,
-            };
-            client
-                .step(Some((now + client.ready().unwrap().quantum_ns).min(until)))
-                .await?;
-            for ev in client.drain_pending() {
-                if let Event::Observe(o) = ev {
-                    if pins.is_empty() || pin_match(&o, &pins) {
-                        events.push(CaptureEvent::from_observe(o));
-                    }
-                }
-            }
-        }
-    } else {
-        let end = tokio::time::Instant::now() + std::time::Duration::from_nanos(duration as u64);
-        while tokio::time::Instant::now() < end {
-            match tokio::time::timeout(std::time::Duration::from_millis(50), client.next_event())
-                .await
-            {
-                Ok(Ok(Event::Observe(o))) => {
-                    if pins.is_empty() || pin_match(&o, &pins) {
-                        let mut ev = CaptureEvent::from_observe(o);
-                        ev.wall_ns = Some(
-                            SystemTime::now()
-                                .duration_since(UNIX_EPOCH)
-                                .unwrap_or_default()
-                                .as_nanos() as i64,
-                        );
-                        events.push(ev);
-                    }
-                }
-                Ok(Ok(_)) => {}
-                Ok(Err(e)) => return Err(e.into()),
-                Err(_) => {}
-            }
-        }
-    }
-
-    write_capture(
-        &cmd.output,
-        &events,
-        cmd.sample_rate.as_deref(),
-        cmd.interval.as_deref(),
-    )?;
-    for pin in &pins {
-        let m = measure_channel(&events, pin);
-        if let Some(hz) = m.frequency_hz() {
-            println!(
-                "{pin}: rising={} falling={} freq={:.3}Hz duty={:.1}%",
-                m.rising,
-                m.falling,
-                hz,
-                m.mean_duty().unwrap_or(0.0) * 100.0
-            );
-        }
-    }
-    println!("wrote {} events to {}", events.len(), cmd.output.display());
-    Ok(())
-}
-
-fn pin_match(o: &qsi_protocol::Observe, pins: &[String]) -> bool {
-    pins.iter().any(|p| {
-        o.pin_name() == p
-            || o.id == *p
-            || o.pad.as_deref() == Some(p)
-            || o.net.as_deref() == Some(p)
-    })
-}
-
-fn write_capture(
-    path: &Path,
-    events: &[CaptureEvent],
-    sample_rate: Option<&str>,
-    interval: Option<&str>,
-) -> Result<()> {
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    match ext {
-        "vcd" => write_vcd(path, events, &VcdOptions::default())?,
-        "csv" => {
-            if let Some(iv) = interval {
-                let ns = parse_duration_ns(iv).map_err(anyhow::Error::msg)?;
-                write_wide_csv(path, events, ns)?;
-            } else {
-                write_event_csv(path, events)?;
-            }
-        }
-        "jsonl" => {
-            let mut w = JsonlWriter::create(path)?;
-            for ev in events {
-                w.write_event(ev)?;
-            }
-            w.flush()?;
-        }
-        "qsi" => {
-            let mut w = NativeWriter::create(path, &NativeHeader::default())?;
-            for ev in events {
-                w.write_event(ev)?;
-            }
-            w.flush()?;
-        }
-        "sr" => {
-            let hz = sample_rate
-                .map(|s| {
-                    // Accept 10MHz or bare integer Hz.
-                    if let Ok(p) = parse_period_ns(s) {
-                        Ok((1_000_000_000 / p) as u64)
-                    } else {
-                        s.trim()
-                            .trim_end_matches("Hz")
-                            .trim_end_matches("hz")
-                            .parse::<u64>()
-                            .map_err(|e| anyhow::anyhow!("{e}"))
-                    }
-                })
-                .transpose()?
-                .unwrap_or(1_000_000);
-            let report = write_sigrok(path, events, &SigrokOptions { sample_rate_hz: hz })?;
-            if report.hidden_edges > 0 {
-                eprintln!(
-                    "warning: {} transitions share a sample bin at {hz} Hz; keep the event capture",
-                    report.hidden_edges
-                );
-            }
-        }
-        _ => bail!("unsupported capture format for {}", path.display()),
-    }
-    Ok(())
-}
-
 fn convert_cmd(cmd: cli::ConvertCmd) -> Result<()> {
     let text = std::fs::read_to_string(&cmd.input)?;
     let mut events = Vec::new();
@@ -352,7 +181,7 @@ fn convert_cmd(cmd: cli::ConvertCmd) -> Result<()> {
             events.push(CaptureEvent::from_observe(obs));
         }
     }
-    write_capture(&cmd.output, &events, cmd.sample_rate.as_deref(), None)?;
+    capture::write_capture(&cmd.output, &events, cmd.sample_rate.as_deref(), None)?;
     Ok(())
 }
 

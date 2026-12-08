@@ -108,10 +108,14 @@ pub struct CaptureCmd {
     pub sample_rate: Option<String>,
     #[arg(long)]
     pub interval: Option<String>,
+    /// Step the machine in lockstep for a repeatable capture.
     #[arg(long)]
     pub lockstep: bool,
     #[arg(long)]
     pub quantum: Option<String>,
+    /// With --lockstep: QEMU sends each quantum's edges as one EDGE_BATCH.
+    #[arg(long)]
+    pub batch: bool,
 }
 
 // How a command that schedules stimuli meets virtual time. (A plain
