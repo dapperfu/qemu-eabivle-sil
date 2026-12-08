@@ -4,6 +4,7 @@
 //! harness socket; it only writes what a client already observed.
 
 mod csv_out;
+mod i2c;
 mod jsonl;
 mod measure;
 mod native;
@@ -12,6 +13,10 @@ mod sigrok;
 mod vcd_out;
 
 pub use csv_out::{write_event_csv, write_wide_csv};
+pub use i2c::{
+    decode_i2c, I2cConfig, I2cDecode, I2cError, I2cEvent, I2cEventKind, I2cLine, I2cSegment,
+    I2cSynth, I2cTiming, I2cTransaction,
+};
 pub use jsonl::JsonlWriter;
 pub use measure::{measure_channel, Measurement};
 pub use native::{NativeHeader, NativeWriter, QSI_VERSION};
