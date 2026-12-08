@@ -29,7 +29,10 @@ pub use native::{NativeHeader, NativeWriter, QSI_VERSION};
 pub use pwm::{decode_pwm, PwmCycle, PwmDecode};
 pub use report::{ExportReport, Loss, LossKind};
 pub use signal::{logic_level, merge_edges, Edge, Glitch, MergedEdge, Signal};
-pub use sigrok::{write_sigrok, SigrokOptions};
+pub use sigrok::{
+    read_sigrok, sigrok_cli_check, write_sigrok, SigrokCliCheck, SigrokOptions, SigrokSession,
+    SIGROK_MAX_SAMPLES,
+};
 pub use spi::{
     decode_spi, BitOrder, SpiConfig, SpiDecode, SpiError, SpiEvent, SpiEventKind, SpiSynth,
     SpiTransaction,
