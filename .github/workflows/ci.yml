@@ -34,6 +34,12 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
 
+# An explicit bash shell runs steps with -o pipefail, so "make … | tee"
+# fails when make fails. The implicit default (bash -e) would hide it.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   rust:
     name: Rust ${{ matrix.rust }}
