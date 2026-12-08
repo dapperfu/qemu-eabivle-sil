@@ -9,6 +9,7 @@
 
 use crate::signal::{merge_edges, Signal};
 use crate::CaptureError;
+use serde::Serialize;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum BitOrder {
@@ -70,7 +71,8 @@ impl SpiConfig {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SpiError {
     /// Chip select deasserted after this many bits of a word.
     PartialWord { bits: u8 },
@@ -82,7 +84,8 @@ pub enum SpiError {
     DataEdgeAtSample,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SpiEventKind {
     Select,
     Deselect,
@@ -93,7 +96,7 @@ pub enum SpiEventKind {
     Error(SpiError),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct SpiEvent {
     pub start_ns: i64,
     pub end_ns: i64,
@@ -101,7 +104,7 @@ pub struct SpiEvent {
 }
 
 /// One chip-select assertion (or the whole capture without CS).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct SpiTransaction {
     pub start_ns: i64,
     pub end_ns: i64,
