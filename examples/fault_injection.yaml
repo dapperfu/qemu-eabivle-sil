@@ -1,0 +1,66 @@
+# e200 fork only. Example scenario for qemu-sil test run.
+#
+# Firmware: tests/e200/devkit_sil.c in the QEMU tree; J1-2 (PA3) follows
+# J1-4 (PA4, input with pull-down). Two faults, each with a duration so
+# the runner clears it (FAULT none) on time:
+#
+#   10 ms  J1-4 stuck high for 20 ms with nothing driving it: J1-2 goes
+#          high, and low again once the fault clears.
+#   50 ms  J1-4 driven high; at 70 ms pad PA4 opened for 20 ms: the external
+#          driver no longer reaches the pad, the pad's pull-down wins and
+#          J1-2 goes low; it goes high again when the pad reconnects.
+version: 2
+name: fault_injection
+description: Stuck and open faults on J1-4 seen through the J1-2 loopback.
+timebase: simulation
+quantum: 1ms
+duration: 120ms
+
+requires:
+  machine: devkit-mpc5744p
+  capabilities: [digital.drive, digital.observe, fault.schedule]
+  pins: [J1-2, J1-4, pad:PA4]
+  on_missing: skip
+
+aliases:
+  STIM: J1-4
+  ECHO: J1-2
+
+setup:
+  - release: STIM
+  - wait_until: {pin: ECHO, equals: low, timeout: 20ms, poll: 1ms}
+
+capture:
+  channels: [ECHO]
+  output: fault_injection.vcd
+
+stimuli:
+  - at: 10ms
+    fault: {pin: STIM, type: stuck_high, duration: 20ms}
+  - at: 50ms
+    digital: {pin: STIM, value: high}
+  - at: 70ms
+    fault: {pin: pad:PA4, type: open, duration: 20ms}
+
+assertions:
+  - name: idle_low
+    window: {start: 0ms, end: 9ms}
+    digital: {pin: ECHO, equals: low}
+  - name: stuck_high_seen
+    window: {start: 15ms, end: 29ms}
+    digital: {pin: ECHO, equals: high}
+  - name: stuck_cleared
+    window: {start: 35ms, end: 49ms}
+    digital: {pin: ECHO, equals: low}
+  - name: driven_high
+    window: {start: 55ms, end: 69ms}
+    digital: {pin: ECHO, equals: high}
+  - name: open_pad_pulls_down
+    window: {start: 75ms, end: 89ms}
+    digital: {pin: ECHO, equals: low}
+  - name: pad_reconnected
+    window: {start: 95ms, end: 120ms}
+    digital: {pin: ECHO, equals: high}
+
+teardown:
+  - release_all: true

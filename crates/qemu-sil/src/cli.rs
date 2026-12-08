@@ -47,7 +47,9 @@ pub enum Command {
     /// Cut pre/post-trigger windows from a recorded capture.
     Trigger(crate::decode::TriggerCmd),
     #[command(subcommand)]
-    Test(TestCmd),
+    Test(crate::test_cmd::TestCmd),
+    /// Play a trace onto board signals in virtual time.
+    Replay(crate::replay::ReplayCmd),
     #[command(subcommand)]
     Qmp(QmpCmd),
     #[command(subcommand)]
@@ -283,17 +285,6 @@ pub struct ConvertCmd {
     pub output: PathBuf,
     #[arg(long)]
     pub sample_rate: Option<String>,
-}
-
-#[derive(Debug, Subcommand)]
-pub enum TestCmd {
-    Run {
-        path: PathBuf,
-        #[arg(long)]
-        junit: Option<PathBuf>,
-        #[arg(long)]
-        out_dir: Option<PathBuf>,
-    },
 }
 
 #[derive(Debug, Subcommand)]

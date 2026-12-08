@@ -1,36 +1,81 @@
 # e200 fork only. Example scenario for qemu-sil test run.
-version: 1
+#
+# Firmware: DEVKIT-MPC5744P-Examples, Buttons_Pot_CAN_MPC5744P.
+# The potentiometer (RV1) feeds ADC1_AN6 (pad PE12, 12-bit, 3.3 V
+# reference). The PIT_0 interrupt runs a software PWM on the green
+# LED (net LED_GREEN, pad PC12, active low: LED on = pad low) of 255 steps
+# of 1569 PIT counts at 40 MHz, a period of 10.007 ms (99.98 Hz). The duty
+# is the ADC code shifted right by 4, out of 255, and a new duty takes
+# effect at the next period.
+#
+#   input   ADC code              duty steps   LED-on (pad-low) duty
+#   1.0 V   1.0/3.3*4096 = 1241   77           77/255  = 30.20 %
+#   2.5 V   2.5/3.3*4096 = 3103   193          193/255 = 75.69 %
+#   3.0 V   3.0/3.3*4096 = 3723   232          232/255 = 90.98 %
+#
+# The windows start 30 ms after each step (three periods) so the firmware
+# has read the new code and finished the period it was in.
+#
+# These expected values come from the firmware source, not from a run:
+# the QEMU PIT clock rate and interrupt latency have not been checked
+# against hardware, so a frequency or duty miss may be a model gap.
+# Hardware (eTimer/FlexPWM) output is not modelled: READY lists PWM_CONFIG
+# as unsupported, and this firmware does not use it.
+version: 2
 name: analog_control_response
+description: Pot voltage sets the green LED software PWM duty.
 timebase: simulation
-duration: 300ms
 quantum: 1ms
+duration: 300ms
+
+requires:
+  machine: devkit-mpc5744p
+  capabilities: [analog.drive, analog.observe, pwm.measure]
+  pins: [net:ADC1_AN6, pad:PC12]
+  on_missing: skip
 
 aliases:
   SENSOR_INPUT: net:ADC1_AN6
-  PWM_OUTPUT: J1-2
+  PWM_OUTPUT: pad:PC12
 
 capture:
-  pins:
-    - SENSOR_INPUT
-    - PWM_OUTPUT
-  output: analog_control_response.jsonl
+  channels: [PWM_OUTPUT]
+  analog: [SENSOR_INPUT]
+  output: analog_control_response.vcd
 
 stimuli:
   - at: 0ms
-    pin: SENSOR_INPUT
-    voltage: 1.0V
+    analog: {pin: SENSOR_INPUT, voltage: 1.0V}
   - at: 100ms
-    pin: SENSOR_INPUT
-    voltage: 2.5V
+    analog: {pin: SENSOR_INPUT, voltage: 2.5V}
   - at: 200ms
-    pin: SENSOR_INPUT
-    voltage: 4.0V
+    analog: {pin: SENSOR_INPUT, voltage: 3.0V}
 
 assertions:
-  - type: analog_range
-    pin: SENSOR_INPUT
-    window:
-      start: 0ms
-      end: 90ms
-    minimum: 0.9V
-    maximum: 1.1V
+  - name: input_1v0
+    window: {start: 10ms, end: 90ms}
+    analog: {pin: SENSOR_INPUT, min: 0.99V, max: 1.01V}
+  - name: duty_at_1v0
+    window: {start: 30ms, end: 90ms}
+    pwm:
+      pin: PWM_OUTPUT
+      active: low
+      duty_cycle: {min: 29.7%, max: 30.7%}
+      frequency: {min: 99Hz, max: 101Hz}
+  - name: duty_at_2v5
+    window: {start: 130ms, end: 190ms}
+    pwm:
+      pin: PWM_OUTPUT
+      active: low
+      duty_cycle: {min: 75.2%, max: 76.2%}
+      frequency: {min: 99Hz, max: 101Hz}
+  - name: duty_at_3v0
+    window: {start: 230ms, end: 290ms}
+    pwm:
+      pin: PWM_OUTPUT
+      active: low
+      duty_cycle: {min: 90.5%, max: 91.5%}
+      frequency: {min: 99Hz, max: 101Hz}
+
+teardown:
+  - release_all: true

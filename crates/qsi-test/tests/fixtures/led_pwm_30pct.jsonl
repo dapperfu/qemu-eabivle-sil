@@ -1,0 +1,11 @@
+{"v": 2, "type": "OBSERVE", "seq": 0, "t": 0, "id": "net:LED_GREEN", "value": "high", "net": "LED_GREEN", "pad": "PC12", "cause": "mcu"}
+{"v": 2, "type": "OBSERVE", "seq": 1, "t": 10000000, "id": "net:LED_GREEN", "value": "low", "net": "LED_GREEN", "pad": "PC12", "cause": "mcu"}
+{"v": 2, "type": "OBSERVE", "seq": 2, "t": 13000000, "id": "net:LED_GREEN", "value": "high", "net": "LED_GREEN", "pad": "PC12", "cause": "mcu"}
+{"v": 2, "type": "OBSERVE", "seq": 3, "t": 20000000, "id": "net:LED_GREEN", "value": "low", "net": "LED_GREEN", "pad": "PC12", "cause": "mcu"}
+{"v": 2, "type": "OBSERVE", "seq": 4, "t": 23000000, "id": "net:LED_GREEN", "value": "high", "net": "LED_GREEN", "pad": "PC12", "cause": "mcu"}
+{"v": 2, "type": "OBSERVE", "seq": 5, "t": 30000000, "id": "net:LED_GREEN", "value": "low", "net": "LED_GREEN", "pad": "PC12", "cause": "mcu"}
+{"v": 2, "type": "OBSERVE", "seq": 6, "t": 33000000, "id": "net:LED_GREEN", "value": "high", "net": "LED_GREEN", "pad": "PC12", "cause": "mcu"}
+{"v": 2, "type": "OBSERVE", "seq": 7, "t": 40000000, "id": "net:LED_GREEN", "value": "low", "net": "LED_GREEN", "pad": "PC12", "cause": "mcu"}
+{"v": 2, "type": "OBSERVE", "seq": 8, "t": 43000000, "id": "net:LED_GREEN", "value": "high", "net": "LED_GREEN", "pad": "PC12", "cause": "mcu"}
+{"v": 2, "type": "OBSERVE", "seq": 9, "t": 50000000, "id": "net:LED_GREEN", "value": "low", "net": "LED_GREEN", "pad": "PC12", "cause": "mcu"}
+{"v": 2, "type": "OBSERVE", "seq": 10, "t": 53000000, "id": "net:LED_GREEN", "value": "high", "net": "LED_GREEN", "pad": "PC12", "cause": "mcu"}

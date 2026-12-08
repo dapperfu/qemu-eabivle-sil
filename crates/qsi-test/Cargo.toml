@@ -7,9 +7,10 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
-description = "YAML SIL scenarios and assertions for qemu-sil"
+description = "YAML SIL scenarios, assertions, trace replay and plant co-simulation for qemu-sil"
 
 [dependencies]
+csv.workspace = true
 qsi-capture.workspace = true
 qsi-client.workspace = true
 qsi-protocol.workspace = true
@@ -18,6 +19,8 @@ serde_json.workspace = true
 serde_yaml.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+tracing.workspace = true
+vcd.workspace = true
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -10,6 +10,8 @@ mod cli;
 mod decode;
 mod fault;
 mod generate;
+mod replay;
+mod test_cmd;
 mod timing;
 
 use anyhow::{bail, Context, Result};
@@ -17,8 +19,7 @@ use clap::Parser;
 use cli::{Cli, Command};
 use qsi_capture::CaptureEvent;
 use qsi_client::{Client, DigitalState, Event, Hello, Microvolts, Qmp};
-use qsi_test::{load_scenario, run_scenario, write_junit, Outcome};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -50,7 +51,8 @@ async fn run() -> Result<i32> {
         Command::Decode(cmd) => decode::decode_cmd(cmd)?,
         Command::Measure(cmd) => decode::measure_cmd(cmd)?,
         Command::Trigger(cmd) => decode::trigger_cmd(cmd)?,
-        Command::Test(cmd) => return test_cmd(&cli.socket, cmd).await,
+        Command::Test(cmd) => return test_cmd::test_cmd(&cli.socket, cmd).await,
+        Command::Replay(cmd) => replay::replay_cmd(&cli.socket, cmd).await?,
         Command::Qmp(cmd) => qmp_cmd(cli.qmp.as_deref(), cmd).await?,
         Command::Can(cmd) => can_cmd(&cli.socket, cmd).await?,
         Command::Info => {
@@ -189,67 +191,6 @@ fn convert_cmd(cmd: cli::ConvertCmd) -> Result<()> {
     }
     capture::write_capture(&cmd.output, &events, cmd.sample_rate.as_deref(), None)?;
     Ok(())
-}
-
-async fn test_cmd(socket: &Path, cmd: cli::TestCmd) -> Result<i32> {
-    match cmd {
-        cli::TestCmd::Run {
-            path,
-            junit,
-            out_dir,
-        } => {
-            let paths = collect_scenarios(&path)?;
-            let mut reports = Vec::new();
-            let mut status = 0;
-            for p in paths {
-                let sc = load_scenario(&p)?;
-                let mut client = Client::connect(socket).await?;
-                let report = run_scenario(&mut client, &sc, out_dir.as_deref()).await?;
-                match report.outcome {
-                    Outcome::Pass => println!("PASS {}", report.name),
-                    Outcome::Fail => {
-                        println!("FAIL {}", report.name);
-                        for a in &report.assertions {
-                            if a.outcome != Outcome::Pass {
-                                println!("  {} {}: {}", a.kind, a.pin, a.detail);
-                            }
-                        }
-                        status = 1;
-                    }
-                    Outcome::Inconclusive => {
-                        println!("INCONCLUSIVE {}", report.name);
-                        status = 1;
-                    }
-                }
-                reports.push(report);
-            }
-            if let Some(j) = junit {
-                write_junit(j, &reports)?;
-            }
-            Ok(status)
-        }
-    }
-}
-
-fn collect_scenarios(path: &Path) -> Result<Vec<PathBuf>> {
-    if path.is_file() {
-        return Ok(vec![path.to_path_buf()]);
-    }
-    let mut out = Vec::new();
-    for entry in std::fs::read_dir(path)? {
-        let entry = entry?;
-        let p = entry.path();
-        if p.extension().and_then(|e| e.to_str()) == Some("yaml")
-            || p.extension().and_then(|e| e.to_str()) == Some("yml")
-        {
-            out.push(p);
-        }
-    }
-    out.sort();
-    if out.is_empty() {
-        bail!("no YAML scenarios in {}", path.display());
-    }
-    Ok(out)
 }
 
 async fn qmp_cmd(qmp: Option<&Path>, cmd: cli::QmpCmd) -> Result<()> {

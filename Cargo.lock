@@ -506,6 +506,7 @@ dependencies = [
 name = "qsi-test"
 version = "0.1.0"
 dependencies = [
+ "csv",
  "qsi-capture",
  "qsi-client",
  "qsi-protocol",
@@ -514,6 +515,8 @@ dependencies = [
  "serde_yaml",
  "thiserror 1.0.69",
  "tokio",
+ "tracing",
+ "vcd",
 ]
 
 [[package]]
