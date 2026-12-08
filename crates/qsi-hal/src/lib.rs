@@ -30,8 +30,10 @@
 
 mod capability;
 mod error;
+mod ids;
 mod units;
 
 pub use capability::{Capability, CapabilitySet, Support};
 pub use error::{BusError, HalError};
+pub use ids::{EndpointKind, NetName, PadName, PhysicalKey, Signal, SignalName};
 pub use units::{DutyCycle, Hertz, Microvolts, Nanos, SimTime, When};
