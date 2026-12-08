@@ -10,6 +10,7 @@ mod i2c;
 mod jsonl;
 mod measure;
 mod native;
+mod pcap;
 mod pwm;
 mod report;
 mod signal;
@@ -31,6 +32,9 @@ pub use i2c::{
 pub use jsonl::JsonlWriter;
 pub use measure::{measure_channel, Measurement};
 pub use native::{NativeHeader, NativeWriter, QSI_VERSION};
+pub use pcap::{
+    pcap_unsupported, write_pcap_can, write_pcap_i2c, LINKTYPE_CAN_SOCKETCAN, LINKTYPE_I2C_LINUX,
+};
 pub use pwm::{decode_pwm, PwmCycle, PwmDecode};
 pub use report::{ExportReport, Loss, LossKind};
 pub use signal::{logic_level, merge_edges, Edge, Glitch, MergedEdge, Signal};
