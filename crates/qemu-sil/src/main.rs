@@ -14,9 +14,7 @@ use qsi_capture::{
     JsonlWriter, NativeHeader, NativeWriter, SigrokOptions, VcdOptions,
 };
 use qsi_client::{Client, DigitalState, Event, FaultKind, Hello, Microvolts, Qmp, Wave, WaveShape};
-use qsi_protocol::{
-    high_ns_from_duty, parse_duration_ns, parse_period_ns, Drive,
-};
+use qsi_protocol::{high_ns_from_duty, parse_duration_ns, parse_period_ns, Drive};
 use qsi_signal::{expand_pulse, expand_wave, prefer_compact};
 use qsi_test::{load_scenario, run_scenario, write_junit, Outcome};
 use std::path::{Path, PathBuf};
@@ -138,13 +136,7 @@ async fn pin_cmd(socket: &Path, cmd: cli::PinCmd) -> Result<()> {
                                     || o.net.as_deref() == Some(p)
                             })
                         {
-                            println!(
-                                "t={} seq={} {} {}",
-                                o.t,
-                                o.seq,
-                                o.pin_name(),
-                                o.value
-                            );
+                            println!("t={} seq={} {} {}", o.t, o.seq, o.pin_name(), o.value);
                         }
                     }
                     Ok(Ok(_)) => {}
@@ -199,9 +191,7 @@ async fn fault_cmd(socket: &Path, cmd: cli::FaultCmd) -> Result<()> {
             if let Some(dur) = duration {
                 let ns = parse_duration_ns(&dur).map_err(anyhow::Error::msg)?;
                 tokio::time::sleep(std::time::Duration::from_nanos(ns as u64)).await;
-                client
-                    .fault(&pin, FaultKind::None, None, None)
-                    .await?;
+                client.fault(&pin, FaultKind::None, None, None).await?;
             }
         }
     }
@@ -248,7 +238,9 @@ async fn capture_cmd(socket: &Path, cmd: cli::CaptureCmd) -> Result<()> {
                 Some(Event::Sync { t, .. }) => *t,
                 _ => break,
             };
-            client.step(Some((now + client.ready().unwrap().quantum_ns).min(until))).await?;
+            client
+                .step(Some((now + client.ready().unwrap().quantum_ns).min(until)))
+                .await?;
             for ev in client.drain_pending() {
                 if let Event::Observe(o) = ev {
                     if pins.is_empty() || pin_match(&o, &pins) {
@@ -282,7 +274,12 @@ async fn capture_cmd(socket: &Path, cmd: cli::CaptureCmd) -> Result<()> {
         }
     }
 
-    write_capture(&cmd.output, &events, cmd.sample_rate.as_deref(), cmd.interval.as_deref())?;
+    write_capture(
+        &cmd.output,
+        &events,
+        cmd.sample_rate.as_deref(),
+        cmd.interval.as_deref(),
+    )?;
     for pin in &pins {
         let m = measure_channel(&events, pin);
         if let Some(hz) = m.frequency_hz() {
@@ -301,7 +298,10 @@ async fn capture_cmd(socket: &Path, cmd: cli::CaptureCmd) -> Result<()> {
 
 fn pin_match(o: &qsi_protocol::Observe, pins: &[String]) -> bool {
     pins.iter().any(|p| {
-        o.pin_name() == p || o.id == *p || o.pad.as_deref() == Some(p) || o.net.as_deref() == Some(p)
+        o.pin_name() == p
+            || o.id == *p
+            || o.pad.as_deref() == Some(p)
+            || o.net.as_deref() == Some(p)
     })
 }
 
@@ -403,11 +403,7 @@ async fn generate_cmd(socket: &Path, cmd: cli::GenerateCmd) -> Result<()> {
             // for delayed edges use deferred times only in lockstep. Here we
             // drive immediately then sleep for width — only for free mode pulse.
             client
-                .drive(
-                    &client.resolve(&pin)?.id,
-                    Drive::Strong(1),
-                    None,
-                )
+                .drive(&client.resolve(&pin)?.id, Drive::Strong(1), None)
                 .await?;
             tokio::time::sleep(std::time::Duration::from_nanos(width as u64)).await;
             client
@@ -432,7 +428,9 @@ async fn generate_cmd(socket: &Path, cmd: cli::GenerateCmd) -> Result<()> {
                 shape: WaveShape::Sine {
                     period_ns: period,
                     step_ns: step,
-                    offset_uv: Microvolts::parse(&offset).map_err(anyhow::Error::msg)?.get(),
+                    offset_uv: Microvolts::parse(&offset)
+                        .map_err(anyhow::Error::msg)?
+                        .get(),
                     amplitude_uv: Microvolts::parse(&amplitude)
                         .map_err(anyhow::Error::msg)?
                         .get(),
@@ -511,12 +509,7 @@ fn convert_cmd(cmd: cli::ConvertCmd) -> Result<()> {
             events.push(CaptureEvent::from_observe(obs));
         }
     }
-    write_capture(
-        &cmd.output,
-        &events,
-        cmd.sample_rate.as_deref(),
-        None,
-    )?;
+    write_capture(&cmd.output, &events, cmd.sample_rate.as_deref(), None)?;
     Ok(())
 }
 
