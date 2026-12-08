@@ -15,7 +15,8 @@ Usage: mirror_html.py EXPORT_HTML_DIR SOURCE_DIR CONFIG OUTPUT_DIR
 Reproducibility steps:
 - StrictDoc gives nodes without a MID a random 32-hex id on every run;
   those ids are renumbered in first-seen order over the sorted output.
-- The search-index timestamp meta tag is fixed to 0.
+- The search-index timestamp meta tag is fixed to 0, and the search
+  index lists, which StrictDoc fills from sets, are sorted.
 - MathJax, Mermaid and PlantUML are not used by these documents; their
   script tags and asset folders are dropped (about 9 MB).
 
@@ -25,6 +26,7 @@ can detect HTML that is out of date without regenerating.
 """
 
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -47,6 +49,23 @@ TIMESTAMP = re.compile(
 SDOC_PAGE = re.compile(r"([A-Za-z0-9_]+)\.sdoc((?:-[A-Z-]+)?)\.html")
 # requirements/<dir>/ at the HTML root -> <dir>/
 ROOT_DOC_DIR = re.compile(r"(?<![A-Za-z0-9_./-])requirements/(?=[a-z]+/)")
+
+
+SEARCH_INDEX = re.compile(r"^(window\.StrictDoc\.search\.index = )(\{.*\});$", re.M)
+
+
+def sort_search_index(text):
+    """Sort the search index: StrictDoc fills its lists from sets."""
+
+    def ordered(match):
+        index = json.loads(match.group(2))
+        for key in index:
+            index[key] = sorted(index[key])
+        return match.group(1) + json.dumps(
+            index, sort_keys=True, separators=(",", ":")
+        ) + ";"
+
+    return SEARCH_INDEX.sub(ordered, text)
 
 
 def mirrored_name(name):
@@ -148,6 +167,8 @@ def main(argv):
             text = DROPPED_SCRIPT.sub("", text)
             text = TIMESTAMP.sub(r"\g<1>0\2", text)
             text = rewrite_links(text, depth_before, depth_after)
+            if os.path.basename(src) == "static_html_search_index.js":
+                text = sort_search_index(text)
             if src.endswith(".html") or os.path.basename(src) in GENERATED_STATIC:
                 text = HEX_ID.sub(renumber, text)
             with open(dst, "w", encoding="utf-8", newline="") as handle:
