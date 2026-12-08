@@ -8,8 +8,9 @@
 //! harness-generated waves and replayed or HIL captures.
 
 use crate::signal::Signal;
+use serde::Serialize;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct PwmCycle {
     /// Active edge that starts the cycle.
     pub start_ns: i64,
