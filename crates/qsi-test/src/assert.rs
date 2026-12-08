@@ -48,7 +48,12 @@ fn window_events<'a>(
         .collect()
 }
 
-fn evaluate_one(sc: &Scenario, a: &AssertionCfg, events: &[CaptureEvent], t0: i64) -> AssertionResult {
+fn evaluate_one(
+    sc: &Scenario,
+    a: &AssertionCfg,
+    events: &[CaptureEvent],
+    t0: i64,
+) -> AssertionResult {
     let pin = alias(sc, &a.pin).to_string();
     let (start, end) = match &a.window {
         Some(w) => (
@@ -125,17 +130,19 @@ fn evaluate_one(sc: &Scenario, a: &AssertionCfg, events: &[CaptureEvent], t0: i6
             let min = parse_percent(a.minimum.as_deref().unwrap_or("0%"));
             let max = parse_percent(a.maximum.as_deref().unwrap_or("100%"));
             match (min, max) {
-                (Ok(lo), Ok(hi)) if duty >= lo && duty <= hi => res(
-                    a,
-                    &pin,
-                    Outcome::Pass,
-                    format!("duty {:.2}%", duty * 100.0),
-                ),
+                (Ok(lo), Ok(hi)) if duty >= lo && duty <= hi => {
+                    res(a, &pin, Outcome::Pass, format!("duty {:.2}%", duty * 100.0))
+                }
                 (Ok(lo), Ok(hi)) => res(
                     a,
                     &pin,
                     Outcome::Fail,
-                    format!("duty {:.2}%, expected {:.2}%..{:.2}%", duty * 100.0, lo * 100.0, hi * 100.0),
+                    format!(
+                        "duty {:.2}%, expected {:.2}%..{:.2}%",
+                        duty * 100.0,
+                        lo * 100.0,
+                        hi * 100.0
+                    ),
                 ),
                 (Err(e), _) | (_, Err(e)) => res(a, &pin, Outcome::Fail, e),
             }
@@ -159,7 +166,10 @@ fn evaluate_one(sc: &Scenario, a: &AssertionCfg, events: &[CaptureEvent], t0: i6
             }
         }
         "analog_range" => {
-            let vals: Vec<i64> = slice.iter().filter_map(|e| e.observe.uv.map(|v| v.get())).collect();
+            let vals: Vec<i64> = slice
+                .iter()
+                .filter_map(|e| e.observe.uv.map(|v| v.get()))
+                .collect();
             if vals.is_empty() {
                 return res(a, &pin, Outcome::Inconclusive, "no analog samples");
             }
@@ -186,7 +196,12 @@ fn evaluate_one(sc: &Scenario, a: &AssertionCfg, events: &[CaptureEvent], t0: i6
                     format!("{} samples in range", vals.len()),
                 )
             } else {
-                res(a, &pin, Outcome::Fail, format!("{bad} samples out of range"))
+                res(
+                    a,
+                    &pin,
+                    Outcome::Fail,
+                    format!("{bad} samples out of range"),
+                )
             }
         }
         other => res(
@@ -222,10 +237,8 @@ fn parse_pct_or_num(s: Option<&str>) -> Option<f64> {
     let s = s?;
     if s.ends_with('%') {
         parse_percent(s).ok().map(|v| v * 100.0)
-    } else if let Ok(v) = s.parse::<f64>() {
-        Some(v)
     } else {
-        None
+        s.parse::<f64>().ok()
     }
 }
 
