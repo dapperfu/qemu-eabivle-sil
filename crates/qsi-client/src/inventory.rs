@@ -3,10 +3,11 @@
 //! Names the bridge reported in `READY`. There is no pin database here:
 //! a name that `READY` does not mention does not resolve.
 
-use qsi_protocol::ProtocolError;
+use qsi_protocol::MAX_LINE;
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
+use thiserror::Error;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Ready {
@@ -45,9 +46,123 @@ pub struct Ready {
     pub on_disconnect: Option<String>,
 }
 
+/// Why a `READY` could not be used.
+#[derive(Debug, Error)]
+pub enum ReadyError {
+    #[error("READY has no {0}")]
+    Missing(&'static str),
+    #[error("READY {field} is invalid: {reason}")]
+    Invalid { field: &'static str, reason: String },
+    /// A value this client cannot work with, for example a timebase that
+    /// is not virtual nanoseconds.
+    #[error("READY {field} is {value}, which this client does not support")]
+    Unsupported { field: &'static str, value: String },
+}
+
+/// The fields `sil_op_hello()` always puts in READY (`hw/misc/e200_sil.c`
+/// lines 1055-1095 at 76697269af). `machine`, `on_disconnect`,
+/// `features`, `unsupported` and the inventory lists are optional here
+/// so that an older bridge still connects.
+const READY_REQUIRED: &[&str] = &[
+    "session",
+    "soc",
+    "board",
+    "rev",
+    "source",
+    "map_hash",
+    "codec",
+    "mode",
+    "quantum_ns",
+    "strict",
+    "observe",
+    "timebase",
+    "io_mv",
+    "max_line",
+    "max_deferred",
+];
+
 impl Ready {
-    pub fn from_value(value: &Value) -> Result<Self, ProtocolError> {
-        serde_json::from_value(value.clone()).map_err(ProtocolError::from)
+    /// Decode and check a READY message.
+    ///
+    /// Only fields QEMU sends today are read. Beyond their JSON types,
+    /// the values this client relies on are checked: `mode` is `free` or
+    /// `lockstep`, `observe` is `events` or `batch` (lines 1063-1067),
+    /// `timebase` is `ns` on the `virtual` clock (lines 1071-1078),
+    /// `quantum_ns` is above 0, `max_line` is at most what the codec
+    /// accepts, and `on_disconnect` is `release` or `hold` when present.
+    pub fn from_value(value: &Value) -> Result<Self, ReadyError> {
+        let obj = value.as_object().ok_or(ReadyError::Invalid {
+            field: "message",
+            reason: "not a JSON object".into(),
+        })?;
+        for field in READY_REQUIRED {
+            if matches!(obj.get(*field), None | Some(Value::Null)) {
+                return Err(ReadyError::Missing(field));
+            }
+        }
+        let ready: Ready =
+            serde_json::from_value(value.clone()).map_err(|e| ReadyError::Invalid {
+                field: "message",
+                reason: e.to_string(),
+            })?;
+        ready.check()?;
+        Ok(ready)
+    }
+
+    fn check(&self) -> Result<(), ReadyError> {
+        if self.mode != "free" && self.mode != "lockstep" {
+            return Err(ReadyError::Unsupported {
+                field: "mode",
+                value: self.mode.clone(),
+            });
+        }
+        if self.observe != "events" && self.observe != "batch" {
+            return Err(ReadyError::Unsupported {
+                field: "observe",
+                value: self.observe.clone(),
+            });
+        }
+        if self.timebase.unit != "ns" {
+            return Err(ReadyError::Unsupported {
+                field: "timebase.unit",
+                value: self.timebase.unit.clone(),
+            });
+        }
+        if self.timebase.clock != "virtual" {
+            return Err(ReadyError::Unsupported {
+                field: "timebase.clock",
+                value: self.timebase.clock.clone(),
+            });
+        }
+        if self.quantum_ns <= 0 {
+            return Err(ReadyError::Invalid {
+                field: "quantum_ns",
+                reason: format!("{} is not above 0", self.quantum_ns),
+            });
+        }
+        if self.max_line == 0 || self.max_line > MAX_LINE as u64 {
+            return Err(ReadyError::Unsupported {
+                field: "max_line",
+                value: self.max_line.to_string(),
+            });
+        }
+        if let Some(d) = &self.on_disconnect {
+            if d != "release" && d != "hold" {
+                return Err(ReadyError::Unsupported {
+                    field: "on_disconnect",
+                    value: d.clone(),
+                });
+            }
+        }
+        Ok(())
+    }
+
+    pub fn is_lockstep(&self) -> bool {
+        self.mode == "lockstep"
+    }
+
+    pub fn is_batch(&self) -> bool {
+        self.observe == "batch"
     }
 
     pub fn has_feature(&self, name: &str) -> bool {
@@ -458,8 +573,8 @@ impl VrefMap {
 mod tests {
     use super::*;
 
-    fn sample() -> Inventory {
-        let ready: Ready = serde_json::from_value(serde_json::json!({
+    fn ready_json() -> Value {
+        serde_json::json!({
             "session": "s",
             "soc": "MPC5744P",
             "machine": "devkit-mpc5744p",
@@ -491,9 +606,107 @@ mod tests {
                 {"pad": "PB3", "net": "PB3", "lqfp": 116, "ball": "B12"}
             ],
             "on_disconnect": "release"
-        }))
-        .unwrap();
-        Inventory::from_ready(ready)
+        })
+    }
+
+    fn sample() -> Inventory {
+        Inventory::from_ready(Ready::from_value(&ready_json()).unwrap())
+    }
+
+    #[test]
+    fn ready_errors_are_structured() {
+        let mut v = ready_json();
+        v.as_object_mut().unwrap().remove("max_deferred");
+        assert!(matches!(
+            Ready::from_value(&v),
+            Err(ReadyError::Missing("max_deferred"))
+        ));
+
+        let mut v = ready_json();
+        v["quantum_ns"] = serde_json::json!("1ms");
+        assert!(matches!(
+            Ready::from_value(&v),
+            Err(ReadyError::Invalid {
+                field: "message",
+                ..
+            })
+        ));
+
+        let mut v = ready_json();
+        v["quantum_ns"] = serde_json::json!(0);
+        assert!(matches!(
+            Ready::from_value(&v),
+            Err(ReadyError::Invalid {
+                field: "quantum_ns",
+                ..
+            })
+        ));
+
+        for (path, value, field) in [
+            ("mode", "turbo", "mode"),
+            ("observe", "stream", "observe"),
+            ("on_disconnect", "drop", "on_disconnect"),
+        ] {
+            let mut v = ready_json();
+            v[path] = serde_json::json!(value);
+            match Ready::from_value(&v) {
+                Err(ReadyError::Unsupported {
+                    field: f,
+                    value: got,
+                }) => {
+                    assert_eq!((f, got.as_str()), (field, value));
+                }
+                other => panic!("{path}: {other:?}"),
+            }
+        }
+
+        let mut v = ready_json();
+        v["timebase"]["clock"] = serde_json::json!("host");
+        assert!(matches!(
+            Ready::from_value(&v),
+            Err(ReadyError::Unsupported {
+                field: "timebase.clock",
+                ..
+            })
+        ));
+
+        let mut v = ready_json();
+        v["max_line"] = serde_json::json!(131072);
+        assert!(matches!(
+            Ready::from_value(&v),
+            Err(ReadyError::Unsupported {
+                field: "max_line",
+                ..
+            })
+        ));
+
+        assert!(Ready::from_value(&serde_json::json!([])).is_err());
+    }
+
+    #[test]
+    fn ready_fields_qemu_sends() {
+        let mut v = ready_json();
+        v["mode"] = serde_json::json!("lockstep");
+        v["observe"] = serde_json::json!("batch");
+        v["timebase"] = serde_json::json!({"unit": "ns", "clock": "virtual",
+                                           "icount": true, "ns_per_insn": 16});
+        v["unsupported"] = serde_json::json!([{"type": "PWM_CONFIG", "reason": "no model"}]);
+        let r = Ready::from_value(&v).unwrap();
+        assert!(r.is_lockstep() && r.is_batch());
+        assert_eq!(r.machine, "devkit-mpc5744p");
+        assert_eq!(r.timebase.ns_per_insn, Some(16));
+        assert_eq!(r.max_deferred, 4096);
+        assert_eq!(r.unsupported[0].kind, "PWM_CONFIG");
+        assert!(r.has_feature("wave"));
+        assert_eq!(r.io_uv(), 3_300_000);
+
+        // An older bridge without machine, on_disconnect or pads.
+        let mut v = ready_json();
+        for key in ["machine", "on_disconnect", "pads", "features"] {
+            v.as_object_mut().unwrap().remove(key);
+        }
+        let r = Ready::from_value(&v).unwrap();
+        assert!(r.on_disconnect.is_none() && r.pads.is_empty());
     }
 
     #[test]

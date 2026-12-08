@@ -2,7 +2,7 @@
 
 //! Unix-socket client for protocol version 2.
 
-use crate::inventory::{Inventory, Ready, ResolveError, Resolved};
+use crate::inventory::{Inventory, Ready, ReadyError, ResolveError, Resolved};
 use qsi_protocol::{
     check_contiguous, hello_line, incoming_seqs, reset_line, sample_line, Continue, Drive,
     FaultKind, Frame, Hello, Observe, ProtocolError, Wave, MAX_LINE, VERSION,
@@ -30,6 +30,8 @@ pub enum Error {
     Timeout,
     #[error(transparent)]
     Resolve(#[from] ResolveError),
+    #[error(transparent)]
+    Ready(#[from] ReadyError),
     #[error("QEMU refused the request: {code}: {message}")]
     Refused { code: String, message: String },
     #[error("capture lost sequence: expected {expected}, got {got}")]
@@ -55,9 +57,12 @@ impl DigitalState {
             "z" | "hz" | "hi-z" | "hiz" | "release" => Self::Z,
             "open-drain-low" | "od-low" | "odl" => Self::OpenDrainLow,
             "open-drain-release" | "od-release" | "odr" => Self::OpenDrainRelease,
-            other => return Err(format!(
-                "digital state is high, low, z, open-drain-low or open-drain-release, not {other}"
-            )),
+            other => {
+                return Err(format!(
+                    "digital state is high, low, z, open-drain-low or \
+                     open-drain-release, not {other}"
+                ))
+            }
         })
     }
 

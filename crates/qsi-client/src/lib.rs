@@ -10,7 +10,8 @@ mod qmp;
 
 pub use client::{Client, DigitalState, Error, Event};
 pub use inventory::{
-    Conn, Endpoint, Inventory, Pad, Part, Ready, ResolveError, Resolved, Unsupported, VrefMap,
+    Conn, Endpoint, Inventory, Pad, Part, Ready, ReadyError, ResolveError, Resolved, Unsupported,
+    VrefMap,
 };
 pub use qmp::Qmp;
 pub use qsi_protocol::{
