@@ -5,8 +5,9 @@
 //! Order of one repetition: substitute parameters, refuse a timebase with
 //! no backend, HELLO (once per connection), check `requires` against
 //! READY, run `setup`, take t0, record, play `stimuli` to t0 + duration,
-//! run `teardown`, evaluate the assertions on the recording. Nothing in
-//! here waits on the host clock.
+//! run `teardown`, evaluate the assertions on the recording up to the
+//! start of `teardown` (what teardown does at t0 + duration is recorded
+//! but not judged). Nothing in here waits on the host clock.
 
 use crate::check::{evaluate_checks, AssertionResult, CheckKind, Outcome};
 use crate::exec::{ExecError, Lockstep, Op};
@@ -150,12 +151,13 @@ async fn run_one(
 
     let result = execute(&mut ls, plan).await;
     let mut events = ls.take_events();
-    events.sort_by_key(|e| e.observe.t);
     match result {
-        Ok((t0, failures)) => {
+        Ok((t0, failures, judged)) => {
+            let mut assessed = events[..judged.min(events.len())].to_vec();
+            assessed.sort_by_key(|e| e.observe.t);
             report.t0 = t0;
             report.assertions =
-                evaluate_checks(&plan.checks, &events, t0, plan.duration_ns, &|p| {
+                evaluate_checks(&plan.checks, &assessed, t0, plan.duration_ns, &|p| {
                     keys.get(p).cloned()
                 });
             if !failures.is_empty() {
@@ -170,6 +172,7 @@ async fn run_one(
             report.reason = Some(describe(&e));
         }
     }
+    events.sort_by_key(|e| e.observe.t);
     if let Some(name) = &plan.capture.output {
         match write_capture(opts.out_dir.as_deref(), name, sc.repeat, rep, &events) {
             Ok(p) => report.capture_path = Some(p),
@@ -261,8 +264,12 @@ fn pins_used(plan: &Plan) -> Vec<String> {
     pins
 }
 
-/// Setup, stimuli, teardown. Returns t0 and the steps that failed.
-async fn execute(ls: &mut Lockstep<'_>, plan: &Plan) -> Result<(i64, Vec<String>), ExecError> {
+/// Setup, stimuli, teardown. Returns t0, the steps that failed and how
+/// many recorded events came before teardown.
+async fn execute(
+    ls: &mut Lockstep<'_>,
+    plan: &Plan,
+) -> Result<(i64, Vec<String>, usize), ExecError> {
     let mut failures = Vec::new();
     run_steps(ls, &plan.setup, &mut failures).await?;
     let t0 = ls.now();
@@ -296,8 +303,9 @@ async fn execute(ls: &mut Lockstep<'_>, plan: &Plan) -> Result<(i64, Vec<String>
             .collect();
         ls.run_timeline(&timeline, t0 + plan.duration_ns).await?;
     }
+    let judged = ls.events().len();
     run_steps(ls, &plan.teardown, &mut failures).await?;
-    Ok((t0, failures))
+    Ok((t0, failures, judged))
 }
 
 async fn run_steps(
