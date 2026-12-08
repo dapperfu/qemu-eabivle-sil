@@ -14,6 +14,7 @@ mod check;
 mod exec;
 mod junit;
 mod params;
+mod replay;
 mod rng;
 mod runner;
 mod schema;
@@ -23,6 +24,11 @@ pub use check::{evaluate_checks, AssertionResult, Check, CheckKind, EdgeKind, Ou
 pub use exec::{Channel, ExecError, Lockstep, Op};
 pub use junit::{junit_xml, write_junit};
 pub use params::Parameters;
+pub use replay::{
+    build_schedule, load_trace, read_csv, read_jsonl, read_vcd, run_replay, ChannelKind,
+    ChannelMap, Interpolation, MissingPolicy, ReplayError, ReplayMapping, ReplayReport,
+    ReplaySchedule, Sample, Trace,
+};
 pub use rng::Rng;
 pub use runner::{run_scenario, RunOptions, ScenarioReport};
 pub use schema::{
