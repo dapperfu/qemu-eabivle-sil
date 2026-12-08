@@ -7,6 +7,7 @@ mod csv_out;
 mod jsonl;
 mod measure;
 mod native;
+mod signal;
 mod sigrok;
 mod vcd_out;
 
@@ -14,6 +15,7 @@ pub use csv_out::{write_event_csv, write_wide_csv};
 pub use jsonl::JsonlWriter;
 pub use measure::{measure_channel, Measurement};
 pub use native::{NativeHeader, NativeWriter, QSI_VERSION};
+pub use signal::{logic_level, merge_edges, Edge, Glitch, MergedEdge, Signal};
 pub use sigrok::{write_sigrok, SigrokOptions};
 pub use vcd_out::{write_vcd, VcdOptions};
 
