@@ -463,17 +463,15 @@ async fn generate_cmd(socket: &Path, cmd: cli::GenerateCmd) -> Result<()> {
 }
 
 async fn schedule_wave(client: &mut Client, pin: &str, wave: &Wave) -> Result<()> {
-    if prefer_compact(wave) {
-        match client.wave(pin, wave, None).await {
-            Ok(_) => return Ok(()),
-            Err(qsi_client::Error::Refused { code, .. }) if code == "unsupported" => {
-                bail!(
-                    "waveform needs {} deferred drives; QEMU has no WAVE yet and the queue holds 4096",
-                    qsi_signal::DEFERRED_SOFT_LIMIT
-                );
-            }
-            Err(e) => return Err(e.into()),
-        }
+    // QEMU plays WAVE since 76697269af; it is the normal path when the
+    // expanded drives would not fit in the bridge's deferred queue.
+    let max_deferred = client
+        .ready()
+        .map(|r| r.max_deferred as usize)
+        .unwrap_or(qsi_signal::BRIDGE_MAX_DEFERRED);
+    if prefer_compact(wave, max_deferred) {
+        client.wave(pin, wave, None).await?;
+        return Ok(());
     }
     let edges = expand_wave(wave).map_err(anyhow::Error::msg)?;
     let id = client.resolve(pin)?.id;
