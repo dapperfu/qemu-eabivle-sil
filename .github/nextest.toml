@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# cargo-nextest settings for CI only. Passed with --config-file so the
+# repository root stays free of tool configuration. `cargo test` (make
+# check) remains the test gate; nextest runs the same tests to produce
+# JUnit at target/nextest/ci/junit.xml.
+
+[profile.ci]
+fail-fast = false
+
+[profile.ci.junit]
+path = "junit.xml"
