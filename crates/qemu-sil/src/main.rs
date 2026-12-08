@@ -49,6 +49,7 @@ async fn run() -> Result<i32> {
         Command::Convert(cmd) => convert_cmd(cmd)?,
         Command::Test(cmd) => return test_cmd(&cli.socket, cmd).await,
         Command::Qmp(cmd) => qmp_cmd(cli.qmp.as_deref(), cmd).await?,
+        Command::Can(cmd) => can_cmd(&cli.socket, cmd).await?,
         Command::Info => {
             let c = connect_hello(&cli.socket, Hello::default()).await?;
             print_info(c.ready().unwrap());
@@ -608,4 +609,102 @@ fn obs_json(o: &qsi_protocol::Observe) -> serde_json::Value {
             "undefined": a.undefined,
         })).collect::<Vec<_>>(),
     })
+}
+
+/// 500k, 125000, 1M: bits per second.
+fn parse_bitrate(text: &str) -> Result<u32> {
+    let text = text.trim();
+    let (digits, scale) = match text.chars().last() {
+        Some('k' | 'K') => (&text[..text.len() - 1], 1e3),
+        Some('M') => (&text[..text.len() - 1], 1e6),
+        _ => (text, 1.0),
+    };
+    let rate = digits
+        .parse::<f64>()
+        .with_context(|| format!("bit rate {text:?}"))?
+        * scale;
+    if !(1.0..=1e6).contains(&rate) || rate.fract() != 0.0 {
+        bail!("bit rate is a whole number of bit/s up to 1M, not {text}");
+    }
+    Ok(rate as u32)
+}
+
+async fn can_cmd(socket: &Path, cmd: cli::CanCmd) -> Result<()> {
+    match cmd {
+        cli::CanCmd::Encode { frame, bitrate } => {
+            let frame = qsi_can::CanFrame::parse(&frame)?;
+            let timing =
+                qsi_can::Timing::new(parse_bitrate(&bitrate)?, 750).map_err(anyhow::Error::msg)?;
+            let wire = qsi_can::bits::wire_bits(&frame);
+            let stuffed = qsi_can::bits::stuffed_bits(&frame).len();
+            let plain = qsi_can::bits::unstuffed_bits(&frame).len();
+            let levels: String = wire.iter().map(|b| if *b { '1' } else { '0' }).collect();
+            println!("frame       {frame}");
+            println!(
+                "bits        {} ({} stuff, {} after the CRC)",
+                wire.len(),
+                stuffed - plain,
+                wire.len() - stuffed
+            );
+            println!("bit time    {} ns", timing.bit_ns);
+            println!("duration    {} ns", wire.len() as i64 * timing.bit_ns);
+            println!("levels      {levels}");
+        }
+        cli::CanCmd::Bridge(cmd) => can_bridge_cmd(socket, cmd).await?,
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+async fn can_bridge_cmd(_socket: &Path, _cmd: cli::CanBridgeCmd) -> Result<()> {
+    bail!("can bridge binds SocketCAN, which only Linux has")
+}
+
+#[cfg(target_os = "linux")]
+async fn can_bridge_cmd(socket: &Path, cmd: cli::CanBridgeCmd) -> Result<()> {
+    let timing = qsi_can::Timing::new(
+        parse_bitrate(&cmd.bitrate)?,
+        (cmd.sample_point * 10.0).round() as u32,
+    )
+    .map_err(anyhow::Error::msg)?;
+    let duration = |text: &Option<String>| {
+        text.as_deref()
+            .map(parse_duration_ns)
+            .transpose()
+            .map_err(anyhow::Error::msg)
+    };
+    let quantum = duration(&cmd.quantum)?.unwrap_or(timing.bit_ns / 8);
+    if quantum < 1 {
+        bail!("the lockstep quantum is at least 1 ns");
+    }
+    let loop_delay_ns = duration(&cmd.loop_delay)?.unwrap_or(2 * quantum);
+    let mut node = qsi_can::NodeConfig::new(timing);
+    node.listen_only = cmd.listen_only;
+    node.ack = !cmd.no_ack && !cmd.listen_only;
+    node.require_ack = !cmd.no_ack_required;
+    node.error_flags = !cmd.no_error_flags;
+    let cfg = qsi_can::BridgeConfig {
+        tx_pin: cmd.tx,
+        rx_pin: cmd.rx,
+        node,
+        echo: !cmd.no_echo,
+        loop_delay_ns,
+        duration_ns: duration(&cmd.duration)?,
+    };
+
+    let mut port = qsi_can::SocketCanPort::open(&cmd.interface)
+        .with_context(|| format!("bind SocketCAN interface {}", cmd.interface))?;
+    let mut client = connect_hello(socket, Hello::lockstep(quantum)).await?;
+    let stats = qsi_can::run_bridge(&mut client, &mut port, &cfg).await?;
+    println!("interface         {}", cmd.interface);
+    println!("virtual time      {} ns", stats.virtual_ns);
+    println!("to controller     {} frames", stats.to_target);
+    println!("to host           {} frames", stats.to_host);
+    println!("bus errors        {}", stats.bus_errors);
+    println!("arbitration lost  {}", stats.arbitration_lost);
+    println!("dropped           {}", stats.dropped);
+    println!("host send errors  {}", stats.host_send_errors);
+    println!("late edges        {}", stats.late_edges);
+    println!("unreadable TX     {}", stats.unreadable_tx);
+    Ok(())
 }

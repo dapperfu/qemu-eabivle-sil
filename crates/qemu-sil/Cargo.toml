@@ -16,6 +16,7 @@ path = "src/main.rs"
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
+qsi-can.workspace = true
 qsi-capture.workspace = true
 qsi-client.workspace = true
 qsi-protocol.workspace = true

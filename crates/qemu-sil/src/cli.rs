@@ -41,6 +41,65 @@ pub enum Command {
     Test(TestCmd),
     #[command(subcommand)]
     Qmp(QmpCmd),
+    #[command(subcommand)]
+    Can(CanCmd),
+}
+
+/// Pin-level CAN: a path beside QEMU's own `canbusN` frame backends.
+#[derive(Debug, Subcommand)]
+pub enum CanCmd {
+    /// Pass frames both ways between a SocketCAN interface and the TX and
+    /// RX pads of a CAN controller, as bit streams in lockstep.
+    Bridge(CanBridgeCmd),
+    /// Print the bit stream of one frame (candump spelling, 123#DEADBEEF).
+    Encode {
+        frame: String,
+        #[arg(long, default_value = "500k")]
+        bitrate: String,
+    },
+}
+
+#[derive(Debug, Parser)]
+pub struct CanBridgeCmd {
+    /// The controller's TX pad: the encoder reads it.
+    #[arg(long)]
+    pub tx: String,
+    /// The controller's RX pad: the encoder drives it.
+    #[arg(long)]
+    pub rx: String,
+    /// SocketCAN interface to bind (can0, vcan0). It must be up.
+    #[arg(long, default_value = "vcan0")]
+    pub interface: String,
+    /// Nominal bit rate: 500k, 125000, 1M.
+    #[arg(long, default_value = "500k")]
+    pub bitrate: String,
+    /// Sample point in percent of the bit.
+    #[arg(long = "sample-point", default_value = "75")]
+    pub sample_point: f64,
+    /// Lockstep quantum. Default: one eighth of a bit.
+    #[arg(long)]
+    pub quantum: Option<String>,
+    /// Bus-to-RX-pad delay, at least one quantum. Default: two quanta.
+    #[arg(long = "loop-delay")]
+    pub loop_delay: Option<String>,
+    /// Do not return the controller's own TX level on its RX pad.
+    #[arg(long = "no-echo")]
+    pub no_echo: bool,
+    /// Do not acknowledge the controller's frames.
+    #[arg(long = "no-ack")]
+    pub no_ack: bool,
+    /// Count a host frame as sent when the controller does not acknowledge it.
+    #[arg(long = "no-ack-required")]
+    pub no_ack_required: bool,
+    /// Do not signal detected errors with an error flag.
+    #[arg(long = "no-error-flags")]
+    pub no_error_flags: bool,
+    /// Decode the TX pad only; never drive a dominant level on RX.
+    #[arg(long = "listen-only")]
+    pub listen_only: bool,
+    /// Virtual time to run for. Default: until the machine stops.
+    #[arg(long)]
+    pub duration: Option<String>,
 }
 
 #[derive(Debug, Subcommand)]
