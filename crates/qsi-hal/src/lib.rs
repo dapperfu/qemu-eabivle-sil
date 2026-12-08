@@ -30,6 +30,8 @@
 
 mod capability;
 mod error;
+mod units;
 
 pub use capability::{Capability, CapabilitySet, Support};
 pub use error::{BusError, HalError};
+pub use units::{DutyCycle, Hertz, Microvolts, Nanos, SimTime, When};
