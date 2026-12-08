@@ -31,11 +31,13 @@
 mod capability;
 mod error;
 mod ids;
+mod observe;
 mod ownership;
 mod units;
 
 pub use capability::{Capability, CapabilitySet, Support};
 pub use error::{BusError, HalError};
 pub use ids::{EndpointKind, NetName, PadName, PhysicalKey, Signal, SignalName};
+pub use observe::{AdcSample, Direction, Edge, LogicValue, Observation, PadState, Pull};
 pub use ownership::{Owner, Pin, ResourceTable};
 pub use units::{DutyCycle, Hertz, Microvolts, Nanos, SimTime, When};
