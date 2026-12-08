@@ -136,17 +136,19 @@ pub enum FaultKind {
 
 impl FaultKind {
     pub fn parse(text: &str) -> Result<Self, String> {
-        Ok(match text.trim().to_ascii_lowercase().replace('-', "_").as_str() {
-            "none" => Self::None,
-            "stuck_low" | "stuck_at_low" => Self::StuckLow,
-            "stuck_high" | "stuck_at_high" => Self::StuckHigh,
-            "short_gnd" | "short_to_ground" | "short_ground" => Self::ShortGnd,
-            "short_supply" | "short_to_supply" => Self::ShortSupply,
-            "open" | "open_circuit" => Self::Open,
-            "contention" => Self::Contention,
-            "analog_out_of_range" => Self::AnalogOutOfRange,
-            other => return Err(format!("unknown fault {other}")),
-        })
+        Ok(
+            match text.trim().to_ascii_lowercase().replace('-', "_").as_str() {
+                "none" => Self::None,
+                "stuck_low" | "stuck_at_low" => Self::StuckLow,
+                "stuck_high" | "stuck_at_high" => Self::StuckHigh,
+                "short_gnd" | "short_to_ground" | "short_ground" => Self::ShortGnd,
+                "short_supply" | "short_to_supply" => Self::ShortSupply,
+                "open" | "open_circuit" => Self::Open,
+                "contention" => Self::Contention,
+                "analog_out_of_range" => Self::AnalogOutOfRange,
+                other => return Err(format!("unknown fault {other}")),
+            },
+        )
     }
 
     pub fn wire(self) -> &'static str {
@@ -281,7 +283,15 @@ impl Wave {
                 offset_uv,
                 amplitude_uv,
                 count,
-            } => insert_periodic(&mut map, "sine", *period_ns, *step_ns, *offset_uv, *amplitude_uv, *count),
+            } => insert_periodic(
+                &mut map,
+                "sine",
+                *period_ns,
+                *step_ns,
+                *offset_uv,
+                *amplitude_uv,
+                *count,
+            ),
             WaveShape::Triangle {
                 period_ns,
                 step_ns,
