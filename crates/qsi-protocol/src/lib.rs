@@ -10,13 +10,9 @@ mod request;
 mod units;
 
 pub use frame::{
-    check_contiguous, incoming_seqs, AdcReading, Frame, Observe, ProtocolError,
-    MAX_LINE, VERSION,
+    check_contiguous, incoming_seqs, AdcReading, Frame, Observe, ProtocolError, MAX_LINE, VERSION,
 };
 pub use request::{
-    hello_line, reset_line, sample_line, Continue, Drive, FaultKind, Hello, Wave,
-    WaveShape,
+    hello_line, reset_line, sample_line, Continue, Drive, FaultKind, Hello, Wave, WaveShape,
 };
-pub use units::{
-    high_ns_from_duty, parse_duration_ns, parse_period_ns, Microvolts, Voltage,
-};
+pub use units::{high_ns_from_duty, parse_duration_ns, parse_period_ns, Microvolts, Voltage};
