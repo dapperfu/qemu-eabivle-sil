@@ -14,6 +14,7 @@
 //! timing. [`lin_unsupported`] is the explicit refusal.
 
 use crate::CaptureError;
+use serde::Serialize;
 
 /// SocketCAN identifier flags (linux/can.h), used in candump logs and in
 /// LINKTYPE_CAN_SOCKETCAN headers.
@@ -22,7 +23,7 @@ pub const CAN_RTR_FLAG: u32 = 0x4000_0000;
 pub const CAN_ERR_FLAG: u32 = 0x2000_0000;
 
 /// One frame of a candump log.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct CanFrame {
     /// Host wall-clock time from the log, nanoseconds since the UNIX epoch.
     pub wall_ns: i64,
