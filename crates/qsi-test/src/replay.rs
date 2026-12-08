@@ -842,6 +842,11 @@ fn channel_ops(
                 pin: pin.into(),
                 uv: Microvolts(*uv),
             },
+            // A button takes DRIVE value 1 (pressed) or 0, not a level.
+            Point::Level(b) if pin.starts_with("part:") => Op::Raw {
+                pin: pin.into(),
+                value: i64::from(*b),
+            },
             Point::Level(b) => Op::Digital {
                 pin: pin.into(),
                 state: if *b {
@@ -1033,6 +1038,34 @@ mod tests {
                     }
                 ),
                 (30_000_000, Op::Release { pin: "J1-4".into() }),
+            ]
+        );
+    }
+
+    #[test]
+    fn buttons_get_raw_values() {
+        let trace = read_csv(CSV.as_bytes(), None, 1e9).unwrap().finish();
+        let m = mapping(
+            "release_at_end: false\nchannels:\n  - {source: brake, pin: part:SW1, kind: digital}\n",
+        );
+        let s = build_schedule(&trace, &m, None, 1).unwrap();
+        assert_eq!(
+            s.ops,
+            vec![
+                (
+                    0,
+                    Op::Raw {
+                        pin: "part:SW1".into(),
+                        value: 0
+                    }
+                ),
+                (
+                    20_000_000,
+                    Op::Raw {
+                        pin: "part:SW1".into(),
+                        value: 1
+                    }
+                ),
             ]
         );
     }
