@@ -4,10 +4,12 @@
 
 mod assert;
 mod junit;
+mod params;
 mod rng;
 mod scenario;
 
 pub use assert::{evaluate, AssertionResult, Outcome};
 pub use junit::write_junit;
+pub use params::Parameters;
 pub use rng::Rng;
 pub use scenario::{load_scenario, run_scenario, Scenario, ScenarioError, ScenarioReport};
