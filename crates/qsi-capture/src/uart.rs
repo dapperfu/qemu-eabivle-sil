@@ -14,6 +14,7 @@
 
 use crate::signal::Signal;
 use crate::CaptureError;
+use serde::Serialize;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Parity {
@@ -64,7 +65,8 @@ impl Default for UartConfig {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum UartEventKind {
     Frame {
         value: u16,
@@ -77,7 +79,7 @@ pub enum UartEventKind {
     FalseStart,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct UartEvent {
     pub start_ns: i64,
     pub end_ns: i64,
