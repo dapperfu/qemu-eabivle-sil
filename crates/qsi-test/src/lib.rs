@@ -1,17 +1,33 @@
-//! Declarative SIL scenarios for the e200 harness.
+//! Declarative SIL scenarios, trace replay and plant co-simulation for
+//! the e200 harness, all in lockstep virtual time.
 //!
 //! e200 fork only. Not an upstream QEMU file.
+//!
+//! - [`load_scenario`] reads YAML version 2 ([`schema`](crate::Scenario)) and
+//!   migrates version 1; [`run_scenario`] runs it and reports each
+//!   repetition; [`write_junit`] writes CI results.
+//! - [`evaluate_checks`] evaluates assertions on recorded events, live or
+//!   from a file.
+//! - [`Lockstep`] is the virtual-time engine underneath.
 
-mod assert;
+mod check;
 mod exec;
 mod junit;
 mod params;
 mod rng;
-mod scenario;
+mod runner;
+mod schema;
+mod v1;
 
-pub use assert::{evaluate, AssertionResult, Outcome};
+pub use check::{evaluate_checks, AssertionResult, Check, CheckKind, EdgeKind, Outcome};
 pub use exec::{Channel, ExecError, Lockstep, Op};
-pub use junit::write_junit;
+pub use junit::{junit_xml, write_junit};
 pub use params::Parameters;
 pub use rng::Rng;
-pub use scenario::{load_scenario, run_scenario, Scenario, ScenarioError, ScenarioReport};
+pub use runner::{run_scenario, RunOptions, ScenarioReport};
+pub use schema::{
+    capability_features, compile, load_scenario, load_scenario_with, missing_requirements,
+    parse_scenario, Action, Assertion, CaptureSpec, Instance, LoadedScenario, OnMissing, Plan,
+    Requires, Scenario, ScenarioError, Step, Timebase, WaitCond, DEFAULT_QUANTUM_NS,
+    SCENARIO_VERSION,
+};

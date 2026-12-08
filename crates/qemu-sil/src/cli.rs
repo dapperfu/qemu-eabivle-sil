@@ -38,7 +38,7 @@ pub enum Command {
     Generate(GenerateCmd),
     Convert(ConvertCmd),
     #[command(subcommand)]
-    Test(TestCmd),
+    Test(crate::test_cmd::TestCmd),
     #[command(subcommand)]
     Qmp(QmpCmd),
 }
@@ -159,17 +159,6 @@ pub struct ConvertCmd {
     pub output: PathBuf,
     #[arg(long)]
     pub sample_rate: Option<String>,
-}
-
-#[derive(Debug, Subcommand)]
-pub enum TestCmd {
-    Run {
-        path: PathBuf,
-        #[arg(long)]
-        junit: Option<PathBuf>,
-        #[arg(long)]
-        out_dir: Option<PathBuf>,
-    },
 }
 
 #[derive(Debug, Subcommand)]
