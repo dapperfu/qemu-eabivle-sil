@@ -46,11 +46,20 @@ pub enum Command {
 #[derive(Debug, Subcommand)]
 pub enum PinCmd {
     List,
-    Get { pin: String },
-    Set { pin: String, state: String },
-    Release { pin: String },
+    Get {
+        pin: String,
+    },
+    Set {
+        pin: String,
+        state: String,
+    },
+    Release {
+        pin: String,
+    },
     /// PIN=state pairs, applied in order with the same virtual time omitted.
-    SetMany { assignments: Vec<String> },
+    SetMany {
+        assignments: Vec<String>,
+    },
     Watch {
         pins: Vec<String>,
         #[arg(long, default_value = "5")]
