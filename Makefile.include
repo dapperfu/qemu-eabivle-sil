@@ -1,25 +1,83 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Top-level make rules for the e200 SIL client.
+# Make rules for building and checking the standalone qemu-sil client
+# from a QEMU e200 fork tree (github.com/dapperfu/qemu, branch
+# e200-vle-mpc5744p). Not an upstream QEMU file. A QEMU build never needs
+# these rules or a Rust toolchain.
 #
-# e200 fork only; not an upstream QEMU file
-# (docs/devel/code-provenance.rst). Included from the QEMU Makefile.
-# These targets do not need a configured build directory: they run Cargo
-# in tools/qemu-sil and write under tools/qemu-sil/target.
+# In the QEMU top-level Makefile, point SIL_SRC at an absolute path to a
+# checkout of github.com/dapperfu/qemu-eabivle-sil and include this file:
+#
+#   SIL_SRC ?= /projects/qemu-eabivle-sil
+#   -include $(SIL_SRC)/Makefile.include
+#
+# Targets (each runs make in $(SIL_SRC); Cargo output stays in
+# $(SIL_SRC)/target, never in the QEMU build directory):
+#
+#   qemu-sil               release CLI -> $(SIL_SRC)/target/release/qemu-sil
+#   check-qemu-sil         cargo test of the client workspace
+#   qemu-sil-clippy        clippy, warnings are errors
+#   qemu-sil-fmt           rustfmt check
+#   qemu-sil-clean         remove $(SIL_SRC)/target
+#   check-qemu-sil-smoke   the client's check-sil against this QEMU build
+#
+# A missing checkout, a relative SIL_SRC or a missing cargo stops the
+# target with a message saying what to install or pass, and recipe
+# status 77 (missing dependency), distinct from a test failure (1).
 
-SIL_SRC := $(SRC_PATH)/tools/qemu-sil
-SIL_BIN_DIR := $(SIL_SRC)/target/release
-SIL_BIN := $(SIL_BIN_DIR)/qemu-sil
+# This file's directory, captured before any later include changes
+# MAKEFILE_LIST. It is the default SIL_SRC when the include path was right.
+qemu_sil_include_dir := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 
-.PHONY: qemu-sil check-qemu-sil qemu-sil-clippy qemu-sil-clean
+SIL_SRC ?= $(qemu_sil_include_dir)
+SIL_CARGO ?= cargo
+# QEMU's top-level Makefile defines BUILD_DIR; the smoke test uses the
+# qemu-system-ppc built there unless QEMU_BIN says otherwise.
+QEMU_BIN ?= $(if $(BUILD_DIR),$(BUILD_DIR)/qemu-system-ppc)
+
+define qemu_sil_require
+@case '$(SIL_SRC)' in /*) ;; *) \
+  echo "$@: SIL_SRC='$(SIL_SRC)' must be an absolute path to a" \
+       "qemu-eabivle-sil checkout" >&2; \
+  exit 77;; esac; \
+if [ ! -f '$(SIL_SRC)/Cargo.toml' ] || [ ! -f '$(SIL_SRC)/Makefile' ]; then \
+  echo "$@: missing dependency: SIL_SRC=$(SIL_SRC) is not a" \
+       "qemu-eabivle-sil checkout" >&2; \
+  echo "$@: git clone https://github.com/dapperfu/qemu-eabivle-sil" \
+       "and pass SIL_SRC=/absolute/path/to/it" >&2; \
+  exit 77; \
+fi; \
+command -v $(firstword $(SIL_CARGO)) >/dev/null 2>&1 || { \
+  echo "$@: missing dependency: '$(firstword $(SIL_CARGO))' not found;" \
+       "install Rust 1.83 or later (https://rustup.rs) or pass SIL_CARGO=" >&2; \
+  exit 77; }
+endef
+
+qemu_sil_make = $(MAKE) -C '$(SIL_SRC)' CARGO='$(SIL_CARGO)'
+
+.PHONY: qemu-sil check-qemu-sil qemu-sil-clippy qemu-sil-fmt \
+	qemu-sil-clean check-qemu-sil-smoke
+
 qemu-sil:
-	$(MAKE) -C $(SIL_SRC) qemu-sil PROFILE=release
+	$(qemu_sil_require)
+	+$(qemu_sil_make) qemu-sil PROFILE=release
 
 check-qemu-sil:
-	$(MAKE) -C $(SIL_SRC) check
+	$(qemu_sil_require)
+	+$(qemu_sil_make) check
 
 qemu-sil-clippy:
-	$(MAKE) -C $(SIL_SRC) clippy
+	$(qemu_sil_require)
+	+$(qemu_sil_make) clippy
+
+qemu-sil-fmt:
+	$(qemu_sil_require)
+	+$(qemu_sil_make) fmt
 
 qemu-sil-clean:
-	$(MAKE) -C $(SIL_SRC) clean
+	$(qemu_sil_require)
+	+$(qemu_sil_make) clean
+
+check-qemu-sil-smoke:
+	$(qemu_sil_require)
+	+$(qemu_sil_make) check-sil $(if $(QEMU_BIN),QEMU_BIN='$(QEMU_BIN)')
