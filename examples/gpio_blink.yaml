@@ -1,0 +1,65 @@
+# e200 fork only. Example scenario for qemu-sil test run.
+#
+# Firmware: Blink6 (FreeRTOS). Five tasks each toggle one pin of J1 at a
+# fixed rate; the outputs drive high-side LEDs (on = high):
+#
+#   J1-12 / PA8   toggle every 250 ms      2 Hz
+#   J1-10 / PA7   toggle every 125 ms      4 Hz
+#   J1-8  / PA6   toggle every 62.5 ms     8 Hz
+#   J1-6  / PA5   toggle every 31.25 ms   16 Hz
+#   J1-4  / PA4   toggle every 15.625 ms  32 Hz
+#   J1-16 / PB6   held low
+#
+# Every toggle is a pure square wave: 50 % duty. The fastest and slowest
+# are checked; the FreeRTOS tick sets how close the rates come, so the
+# tolerances are 2 %. Rates come from the firmware source and have not
+# been checked against a QEMU run.
+version: 2
+name: gpio_blink
+description: Blink6 toggles J1-4 at 32 Hz and J1-12 at 2 Hz.
+timebase: simulation
+quantum: 1ms
+duration: 1100ms
+
+requires:
+  machine: devkit-mpc5744p
+  capabilities: [digital.observe, pwm.measure, reset]
+  pins: [J1-4, J1-12, J1-16]
+  on_missing: skip
+
+aliases:
+  FAST: J1-4
+  SLOW: J1-12
+  IDLE: J1-16
+
+setup:
+  - reset: true
+  # The scheduler is running once the fast task has toggled.
+  - wait_until: {pin: FAST, equals: high, timeout: 100ms, poll: 1ms}
+
+capture:
+  channels: [FAST, SLOW, IDLE]
+  output: gpio_blink.vcd
+
+assertions:
+  - name: fast_square_wave
+    window: {start: 100ms, end: 1100ms}
+    pwm:
+      pin: FAST
+      active: high
+      duty_cycle: {min: 49%, max: 51%}
+      frequency: {min: 31.36Hz, max: 32.64Hz}
+  - name: slow_toggles
+    # 1 s of a 2 Hz square wave: four edges, five with a boundary on one.
+    window: {start: 100ms, end: 1100ms}
+    digital:
+      pin: SLOW
+      edges: {edge: any, min: 3, max: 5}
+  - name: slow_rises
+    window: {start: 100ms, end: 1100ms}
+    digital:
+      pin: SLOW
+      edges: {edge: rising, min: 1, max: 3}
+  - name: idle_low
+    window: {start: 0ms, end: 1100ms}
+    digital: {pin: IDLE, equals: low}
