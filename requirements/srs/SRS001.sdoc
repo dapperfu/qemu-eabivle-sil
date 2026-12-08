@@ -1,0 +1,1144 @@
+[DOCUMENT]
+TITLE: Software Requirements Specification: e200 SIL Laboratory Software
+VERSION: 0.1
+DATE: 2026-12-08
+
+[[SECTION]]
+TITLE: Scope
+
+[[SECTION]]
+TITLE: Identification
+
+[TEXT]
+STATEMENT: >>>
+This Software Requirements Specification (SRS) applies to the e200 SIL Laboratory Software CSCI, version 0.1. The CSCI has two components: the ``qemu-sil`` laboratory client of this repository (crates ``qsi-protocol``, ``qsi-client``, ``qsi-signal``, ``qsi-capture``, ``qsi-test``, ``qemu-sil``) and the SIL bridge and board-net model of the QEMU e200 fork (``hw/misc/e200_sil.c``, ``hw/misc/e200_board.c``, branch ``e200-vle-mpc5744p``).
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: System overview
+
+[TEXT]
+STATEMENT: >>>
+See ``requirements/sss/SSS001.sdoc``, section Scope. Each requirement here names the system requirement it allocates as its Parent.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Document overview
+
+[TEXT]
+STATEMENT: >>>
+Section 3 states the software requirements, each one testable statement with acceptance criteria in its comment. The test cases that verify them are in ``requirements/std/STD001.sdoc``. ``docs/traceability.md`` maps the development plan's proposed identifiers (SIL-GPIO-001 and the rest) to these UIDs and lists which component implements each requirement.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Referenced documents
+
+[TEXT]
+STATEMENT: >>>
+- MIL-STD-498, Software Development and Documentation, 5 December 1994.
+- System/Subsystem Specification, ``requirements/sss/SSS001.sdoc``, version 0.1.
+- e200 SIL Laboratory development plan, ``plans/qemu-sil-development-plan.html``, 2026-12-08, this repository at commit c1d603f.
+- qemu-sil handoff, ``HANDOFF.md``, 2026-12-08, this repository at commit c1d603f.
+- e200 SIL bridge protocol, ``docs/system/ppc/e200-sil.rst``, QEMU fork branch ``e200-vle-mpc5744p``, last changed at commit 76697269afd4. Message, field and ERROR code names below are that document's.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Requirements
+
+[[SECTION]]
+TITLE: Required states and modes
+
+[REQUIREMENT]
+UID: SRS001
+STATUS: Draft
+TITLE: Lockstep quantum handshake
+STATEMENT: >>>
+In lockstep mode the client shall send every request for a quantum before the CONTINUE whose ``ref`` is that quantum's SYNC ``seq``, and shall send exactly one CONTINUE per SYNC.
+<<<
+COMMENT: >>>
+Acceptance: against a scripted bridge peer, the requests a scenario schedules within each quantum precede that quantum's CONTINUE, and the number of CONTINUEs equals the number of SYNCs.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS008
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: CSCI capability requirements
+
+[[SECTION]]
+TITLE: Signal names and inventory
+
+[REQUIREMENT]
+UID: SRS002
+STATUS: Draft
+TITLE: Names resolved against READY
+STATEMENT: >>>
+The client shall resolve connector-pin, ``net:``, ``pad:``, ``part:`` and ``led:`` signal names only against the READY inventory of the connected session, resolving every alias of one physical net to that net.
+<<<
+COMMENT: >>>
+Acceptance: with a READY fixture, a connector pin and the net it belongs to resolve to the same net; no name is accepted that the fixture does not contain; the client source holds no pin table.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS002
+
+[REQUIREMENT]
+UID: SRS003
+STATUS: Draft
+TITLE: Unknown names rejected before sending
+STATEMENT: >>>
+The client shall reject a signal name absent from the READY inventory with an error naming the signal, and shall send no request for it.
+<<<
+COMMENT: >>>
+Acceptance: ``pin set net:NO_SUCH_NET high`` exits non-zero with the name in the message, and the peer receives no DRIVE.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS002
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: GPIO and pads
+
+[REQUIREMENT]
+UID: SRS004
+STATUS: Draft
+TITLE: External drive reaches a GPIO input
+STATEMENT: >>>
+When the client drives a net strong high or strong low, a guest GPIO input whose pad is connected to that net shall read the driven level from the next quantum boundary onward.
+<<<
+COMMENT: >>>
+Acceptance: end-to-end, firmware that copies a GPIO input to a GPIO output shows the output follow each driven level within one quantum, for both levels.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS003
+
+[REQUIREMENT]
+UID: SRS005
+STATUS: Draft
+TITLE: Released open drain permits the pull-up
+STATEMENT: >>>
+When the harness releases its drive on a net whose remaining drivers are a pull-up and open-drain outputs that are all off, the net shall resolve high.
+<<<
+COMMENT: >>>
+Acceptance: qtest drives the net low, releases it with the open-drain outputs off, and SAMPLE_RESULT reports value 1.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS003
+
+[REQUIREMENT]
+UID: SRS006
+STATUS: Draft
+TITLE: Pin state reported as received
+STATEMENT: >>>
+``pin get`` shall report the value, voltage, direction, function and contention that SAMPLE_RESULT carries, and shall show a field that the reply does not carry as unavailable instead of a default value.
+<<<
+COMMENT: >>>
+Acceptance: for SAMPLE_RESULT fixtures with and without ``uv``, ``function`` and ``direction``, the output shows each present value and marks each absent one unavailable.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS003
+
+[REQUIREMENT]
+UID: SRS007
+STATUS: Draft
+TITLE: Edge observation in arrival order
+STATEMENT: >>>
+``pin watch`` shall report every OBSERVE for the watched signals with its virtual time ``t``, value, net and cause, in the order the OBSERVEs arrive.
+<<<
+COMMENT: >>>
+Acceptance: a scripted sequence of OBSERVEs, including several with the same ``t``, is printed in full and in order.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS003
+
+[REQUIREMENT]
+UID: SRS008
+STATUS: Draft
+TITLE: QMP restricted to lifecycle
+STATEMENT: >>>
+The client shall issue only the QMP commands ``qmp_capabilities``, ``query-status``, ``system_reset``, ``cont`` and ``quit``, and shall reject any other QMP command before sending it.
+<<<
+COMMENT: >>>
+Acceptance: unit test of the QMP client: the listed commands are sent; any other command name returns an error and nothing is written to the socket.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS001
+
+[REQUIREMENT]
+UID: SRS009
+STATUS: Draft
+TITLE: No serial or network payload on the SIL socket
+STATEMENT: >>>
+The client's SIL request set shall be exactly HELLO, RESET, DRIVE, SAMPLE, FAULT, CONTINUE and WAVE, with no request that carries UART, CAN or network payload.
+<<<
+COMMENT: >>>
+Acceptance: a codec test enumerates the request builders and finds exactly these types.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS019
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: I2C
+
+[REQUIREMENT]
+UID: SRS010
+STATUS: Draft
+TITLE: START decoded
+STATEMENT: >>>
+The I2C analyzer shall decode a START or repeated START whenever SDA falls while SCL is high, stamped with the virtual time of the SDA edge.
+<<<
+COMMENT: >>>
+Acceptance: synthetic SDA/SCL edge streams with START, repeated START and STOP decode to the expected conditions at the expected times; an SDA fall while SCL is low decodes to no condition.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS004
+
+[REQUIREMENT]
+UID: SRS011
+STATUS: Draft
+TITLE: Address, data and acknowledge decoded
+STATEMENT: >>>
+The I2C analyzer shall decode the address byte with its R/W bit, each data byte, and the ACK or NACK bit after each byte, from SDA sampled on SCL rising edges.
+<<<
+COMMENT: >>>
+Acceptance: synthetic streams for a write and a read transaction, one ending in NACK, decode to the expected address, direction, bytes and acknowledge bits.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS004
+
+[REQUIREMENT]
+UID: SRS012
+STATUS: Draft
+TITLE: Stuck SDA affects the bus
+STATEMENT: >>>
+While SDA is faulted ``stuck_low``, an I2C transaction on that bus shall end in an error and shall not be reported as successful.
+<<<
+COMMENT: >>>
+Acceptance: fault test: with SDA stuck low, a transfer reports a bus error, arbitration loss or timeout; after the fault is released (``none``) the same transfer succeeds.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS006
+
+[REQUIREMENT]
+UID: SRS013
+STATUS: Draft
+TITLE: I2C transfers on the bus nets
+STATEMENT: >>>
+The client's I2C read and write operations shall be carried out on the SDA and SCL nets of the named bus, and shall report an address or data NACK as an error giving the index of the refused byte.
+<<<
+COMMENT: >>>
+Acceptance: a write to an absent address fails with a NACK at byte 0; the SDA and SCL OBSERVEs captured during a transfer decode (SRS010, SRS011) to that transfer.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS004
+
+[REQUIREMENT]
+UID: SRS014
+STATUS: Draft
+TITLE: Programmable I2C target
+STATEMENT: >>>
+An attached virtual I2C target shall answer at its configured address with its configured register map, return the configured reset values after attach and after reset, and leave read-only fields unchanged by writes.
+<<<
+COMMENT: >>>
+Acceptance: guest firmware reads the reset values, writes a writable and a read-only register, and reads back the written value and the unchanged value respectively.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS004
+
+[REQUIREMENT]
+UID: SRS015
+STATUS: Draft
+TITLE: Clock stretching
+STATEMENT: >>>
+A virtual I2C target configured with a stretch time shall hold SCL low for that virtual-time duration, and the analyzer shall report the stretch with its duration.
+<<<
+COMMENT: >>>
+Acceptance: with a configured stretch, the SCL low time captured equals the configured time and the decoded transaction records it.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS004
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: SPI and DSPI
+
+[REQUIREMENT]
+UID: SRS016
+STATUS: Draft
+TITLE: CPOL and CPHA honoured
+STATEMENT: >>>
+The SPI analyzer shall sample MOSI and MISO on the edge the configured mode selects (mode 0 rising, mode 1 falling, mode 2 falling, mode 3 rising) with SCK idle at the mode's CPOL level.
+<<<
+COMMENT: >>>
+Acceptance: a test parameterised over modes 0 to 3 decodes the same synthetic frame correctly in its own mode and incorrectly in a mode with the other sampling edge.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS005
+
+[REQUIREMENT]
+UID: SRS017
+STATUS: Draft
+TITLE: Frame width not fixed at eight bits
+STATEMENT: >>>
+The SPI analyzer and transfer operation shall use the configured frame width, decoding exactly that many bits per frame in the configured bit order.
+<<<
+COMMENT: >>>
+Acceptance: frames of 8, 12 and 16 bits, MSB-first and LSB-first, decode to the expected values.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS005
+
+[REQUIREMENT]
+UID: SRS018
+STATUS: Draft
+TITLE: Frames attributed to chip selects
+STATEMENT: >>>
+The SPI analyzer shall attribute each decoded frame to the chip-select net asserted, at its configured polarity, while the frame is clocked, and shall report clocking with no chip select asserted as an error.
+<<<
+COMMENT: >>>
+Acceptance: a stream alternating two chip selects attributes each frame to its select; clocking with none asserted is reported.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS005
+
+[REQUIREMENT]
+UID: SRS019
+STATUS: Draft
+TITLE: Incorrect pad routing prevents communication
+STATEMENT: >>>
+When guest firmware has not routed a DSPI signal to its pad, an SPI transfer through that pad shall exchange no data with the DSPI and shall not be reported as successful.
+<<<
+COMMENT: >>>
+Acceptance: end-to-end with firmware that skips the pad routing of SOUT or SIN, the transfer fails or the received data differ, and nothing reports success; with routing, the same transfer succeeds.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS006
+
+[REQUIREMENT]
+UID: SRS020
+STATUS: Draft
+TITLE: MISO fault reaches the guest
+STATEMENT: >>>
+While MISO is faulted ``stuck_high`` or ``stuck_low``, every bit the guest DSPI receives shall be 1 or 0 respectively.
+<<<
+COMMENT: >>>
+Acceptance: fault test: with a device that answers a known pattern, the guest receives all ones under ``stuck_high``, all zeros under ``stuck_low``, and the pattern after release.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS006
+
+[REQUIREMENT]
+UID: SRS021
+STATUS: Draft
+TITLE: Programmable SPI device
+STATEMENT: >>>
+An attached virtual SPI device shall answer on its chip select with the configured response to each received command, at its configured frame width and response latency.
+<<<
+COMMENT: >>>
+Acceptance: guest firmware sends each configured command and receives the configured response; the response edges start after the configured latency.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS005
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Physical and transaction model
+
+[REQUIREMENT]
+UID: SRS022
+STATUS: Draft
+TITLE: Bus fidelity reported as advertised
+STATEMENT: >>>
+The client shall report for each bus the fidelity level READY advertises (transaction, routed transaction, edge-resolved, fault-coupled or hardware-correlated), and shall report no level for a bus whose READY entry advertises none.
+<<<
+COMMENT: >>>
+Acceptance: READY fixtures with each level and with none produce the matching report; the client never reports a level above the advertised one.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS006
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Protocol
+
+[REQUIREMENT]
+UID: SRS023
+STATUS: Draft
+TITLE: Request framing
+STATEMENT: >>>
+Each request the client sends shall be one JSON object on one UTF-8 line ending in a line feed, carrying ``v`` 2, ``type`` and ``seq``, and no longer than READY's ``max_line`` (65536 bytes before READY).
+<<<
+COMMENT: >>>
+Acceptance: codec tests check every request type's encoding; a request that would exceed the limit returns an error and nothing is sent.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS007
+
+[REQUIREMENT]
+UID: SRS024
+STATUS: Draft
+TITLE: Malformed input reported, not fatal
+STATEMENT: >>>
+The client shall report a line from QEMU that is not UTF-8, not a JSON object, over-length, of unknown type or without ``v`` 2 as a protocol error identifying the line, without panicking.
+<<<
+COMMENT: >>>
+Acceptance: codec tests feed each malformation, a partial frame and an empty line; each yields a protocol error and the next valid line still decodes.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS007
+
+[REQUIREMENT]
+UID: SRS025
+STATUS: Draft
+TITLE: Sequence and reference numbers
+STATEMENT: >>>
+The client shall send strictly increasing ``seq`` on each connection, match every ACK, ERROR and SAMPLE_RESULT to its request by ``ref``, and report an answer whose ``ref`` names no outstanding request as a protocol error.
+<<<
+COMMENT: >>>
+Acceptance: client tests with a scripted peer: answers out of order reach the right requests; a duplicate or unknown ``ref`` is reported.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS007
+
+[REQUIREMENT]
+UID: SRS026
+STATUS: Draft
+TITLE: ERROR replies fail their request
+STATEMENT: >>>
+The client shall report each ERROR reply, with its ``code`` and ``message``, as the failure of the request its ``ref`` names, and the CLI shall exit non-zero for it.
+<<<
+COMMENT: >>>
+Acceptance: for each ERROR code of the protocol, a scripted peer's ERROR makes the matching request fail with that code and the CLI exit non-zero.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS015
+
+[REQUIREMENT]
+UID: SRS027
+STATUS: Draft
+TITLE: HELLO identity checks
+STATEMENT: >>>
+The client shall send HELLO with ``version`` 2 and the expected ``board``, ``rev`` and ``map_hash`` when the user gives them, and shall report ``version_mismatch``, ``board_mismatch`` or ``map_mismatch`` as a connection failure.
+<<<
+COMMENT: >>>
+Acceptance: a scripted peer refusing HELLO with each code makes the connection fail with that code; a matching HELLO yields READY.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS007
+
+[REQUIREMENT]
+UID: SRS028
+STATUS: Draft
+TITLE: WAVE for waveforms that overflow the queue
+STATEMENT: >>>
+When expanding a waveform into timed DRIVEs would exceed READY's ``max_deferred``, the client shall send it as one WAVE request, and shall not report WAVE as unavailable when READY lists the ``wave`` feature.
+<<<
+COMMENT: >>>
+Acceptance: with ``max_deferred`` 4096, a waveform of more than 4096 transitions is sent as a WAVE with the equivalent parameters; a shorter one may be expanded.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS010
+
+[REQUIREMENT]
+UID: SRS029
+STATUS: Draft
+TITLE: EDGE_BATCH preserves timestamps
+STATEMENT: >>>
+The client shall expand each EDGE_BATCH into its OBSERVE events with every event's ``t``, signal and value unchanged and in batch order, delivered before the SYNC that follows the batch.
+<<<
+COMMENT: >>>
+Acceptance: capture test: an EDGE_BATCH fixture, including events with equal ``t``, yields the same event list as the equivalent separate OBSERVEs.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS013
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Virtual time
+
+[REQUIREMENT]
+UID: SRS030
+STATUS: Draft
+TITLE: Pulses use simulation time
+STATEMENT: >>>
+``generate pulse`` shall schedule the leading and trailing edges as timed requests at virtual times ``delay`` and ``delay + width``, so that the observed pulse width equals the requested width whatever the host load.
+<<<
+COMMENT: >>>
+Acceptance: determinism test: OBSERVE timestamps give exactly the requested width, also when the client process is stalled between the two edges.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS008
+
+[REQUIREMENT]
+UID: SRS031
+STATUS: Draft
+TITLE: Fault activation and release in virtual time
+STATEMENT: >>>
+``fault inject`` with ``--at`` and ``--duration`` shall activate the fault at virtual time ``at`` and release it with fault ``none`` at ``at + duration``.
+<<<
+COMMENT: >>>
+Acceptance: the two FAULT requests carry ``t`` equal to ``at`` and ``at + duration``; the OBSERVEs of the faulted net change at those times.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS008
+
+[REQUIREMENT]
+UID: SRS032
+STATUS: Draft
+TITLE: No host sleeps for timed behaviour
+STATEMENT: >>>
+The client shall not use host sleeps or host timers to time stimuli, faults, samples, waveforms, assertion windows or replay; it shall use them only for connection timeouts and user-interface updates.
+<<<
+COMMENT: >>>
+Acceptance: a source check finds no sleep or timer outside the connection-timeout and user-interface allow list, and the determinism tests (SRS033) pass.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS008
+
+[REQUIREMENT]
+UID: SRS033
+STATUS: Draft
+TITLE: Repeated runs give identical traces
+STATEMENT: >>>
+Two lockstep runs of the same scenario with the same firmware, initial state, QEMU revision and configuration shall produce byte-identical canonical traces.
+<<<
+COMMENT: >>>
+Acceptance: ``make check-determinism`` runs each determinism scenario twice under ``-icount`` and compares the canonical traces byte for byte, with different observation batch sizes where equivalence is expected.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS009
+
+[REQUIREMENT]
+UID: SRS034
+STATUS: Draft
+TITLE: Same-time requests keep scenario order
+STATEMENT: >>>
+The client shall send requests scheduled for the same virtual time in the order the scenario lists them, so that they take effect in that order.
+<<<
+COMMENT: >>>
+Acceptance: a scenario with several stimuli at one time sends them with increasing ``seq`` in listed order, and the OBSERVEs follow that order.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS008
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Signal generation and analog
+
+[REQUIREMENT]
+UID: SRS035
+STATUS: Draft
+TITLE: PWM generation parameters
+STATEMENT: >>>
+``generate pwm`` with frequency, duty cycle and phase shall produce a square wave whose period, high time and first rising edge offset are the requested values rounded to the nearest nanosecond.
+<<<
+COMMENT: >>>
+Acceptance: OBSERVE timestamps for several frequency, duty and phase combinations match the rounded values exactly.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS010
+
+[REQUIREMENT]
+UID: SRS036
+STATUS: Draft
+TITLE: Analog waveform values
+STATEMENT: >>>
+Sine, triangle, sawtooth and ramp generation shall drive at each step time the voltage the waveform parameters define, rounded to the nearest microvolt.
+<<<
+COMMENT: >>>
+Acceptance: unit tests compare the generated step times and microvolt values to reference values computed independently for each shape.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS010
+
+[REQUIREMENT]
+UID: SRS037
+STATUS: Draft
+TITLE: Reproducible seeded noise
+STATEMENT: >>>
+Noise generation with the same seed and parameters shall yield an identical sample sequence on every run.
+<<<
+COMMENT: >>>
+Acceptance: two generations with one seed are identical; a generation with another seed differs.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS010
+
+[REQUIREMENT]
+UID: SRS038
+STATUS: Draft
+TITLE: Analog drive range
+STATEMENT: >>>
+The client shall reject an analog drive outside 0 to READY's ``io_mv`` before sending it, unless it is requested as the ``analog_out_of_range`` fault.
+<<<
+COMMENT: >>>
+Acceptance: ``analog set`` above ``io_mv`` or below 0 fails with nothing sent; the same voltage as an ``analog_out_of_range`` fault is sent.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS010
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Peripheral-owned pins
+
+[REQUIREMENT]
+UID: SRS039
+STATUS: Draft
+TITLE: Hardware PWM output at the pad
+STATEMENT: >>>
+The output of a guest FlexPWM, eTimer or eMIOS channel routed to a pad shall appear as OBSERVE edges on that pad's net.
+<<<
+COMMENT: >>>
+Acceptance: end-to-end, firmware configuring a hardware PWM channel produces OBSERVE edges whose measured frequency and duty match the configuration.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS011
+
+[REQUIREMENT]
+UID: SRS040
+STATUS: Draft
+TITLE: Peripheral-owned pads shown as such
+STATEMENT: >>>
+For a pad reported with direction ``periph``, the client shall present the pad as owned by a peripheral and shall not present its sampled level as that peripheral's signal.
+<<<
+COMMENT: >>>
+Acceptance: ``pin get`` and ``pin list`` on a SAMPLE_RESULT fixture with direction ``periph`` show the owning function and mark the level as not a peripheral signal.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS011
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Board identity
+
+[REQUIREMENT]
+UID: SRS041
+STATUS: Draft
+TITLE: Board identity recorded
+STATEMENT: >>>
+The client shall record READY's ``board``, ``rev``, ``soc`` and ``map_hash`` in every capture file and test report it writes.
+<<<
+COMMENT: >>>
+Acceptance: each capture format that has a header or metadata field, and the JUnit report, contain the four values from the READY fixture.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS012
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Capture and measurement
+
+[REQUIREMENT]
+UID: SRS042
+STATUS: Draft
+TITLE: Native capture round trip
+STATEMENT: >>>
+A capture written as ``.qsi`` and read back shall reproduce every recorded event with its timestamp and fields exactly.
+<<<
+COMMENT: >>>
+Acceptance: round-trip test over a capture with digital, analog, contention and fault events.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS013
+
+[REQUIREMENT]
+UID: SRS043
+STATUS: Draft
+TITLE: Lossy conversions reported
+STATEMENT: >>>
+Converting a capture to a format that cannot hold part of its content shall print a warning naming what was dropped.
+<<<
+COMMENT: >>>
+Acceptance: converting a capture with analog values to a digital-only format warns that the analog values were dropped; a lossless conversion prints no warning.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS013
+
+[REQUIREMENT]
+UID: SRS044
+STATUS: Draft
+TITLE: Edge measurements in virtual time
+STATEMENT: >>>
+The client shall compute frequency, period, duty cycle, pulse width and jitter from captured edge timestamps in virtual nanoseconds.
+<<<
+COMMENT: >>>
+Acceptance: for synthetic edge lists with known values, every measurement is exact; for fewer edges than a measurement needs, it reports that it cannot measure.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS013
+
+[REQUIREMENT]
+UID: SRS045
+STATUS: Draft
+TITLE: Captures read by external tools
+STATEMENT: >>>
+VCD and Sigrok ``.sr`` captures written by the client shall load in ``sigrok-cli`` without error and show the captured edges.
+<<<
+COMMENT: >>>
+Acceptance: CI converts reference captures with ``sigrok-cli`` and compares the edges to the source; the test is reported skipped, not passed, when ``sigrok-cli`` is missing.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS013
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Scenarios, replay and reset
+
+[REQUIREMENT]
+UID: SRS046
+STATUS: Draft
+TITLE: Version 1 scenarios still run
+STATEMENT: >>>
+The scenario runner shall run version 1 scenario files unchanged.
+<<<
+COMMENT: >>>
+Acceptance: ``examples/analog_control.yaml`` and the version 1 test fixtures load and run with the results they had before any version 2 change.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS014
+
+[REQUIREMENT]
+UID: SRS047
+STATUS: Draft
+TITLE: Missing capabilities skip, never pass
+STATEMENT: >>>
+A scenario whose ``requires`` names a machine or capability that READY does not advertise shall be reported as skipped with the missing item named, and shall not be counted as passed.
+<<<
+COMMENT: >>>
+Acceptance: a scenario requiring an absent capability reports skipped with its name, in the console and in JUnit.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS015
+
+[REQUIREMENT]
+UID: SRS048
+STATUS: Draft
+TITLE: Assertions evaluated in their window
+STATEMENT: >>>
+Each scenario assertion shall be evaluated only on events whose virtual time lies within its window, and a failing assertion shall make ``test run`` exit non-zero.
+<<<
+COMMENT: >>>
+Acceptance: an assertion that holds inside its window and fails just outside it passes; moving the window to include the violation fails it and the exit status is non-zero.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS014
+
+[REQUIREMENT]
+UID: SRS049
+STATUS: Draft
+TITLE: JUnit report matches results
+STATEMENT: >>>
+``test run --junit`` shall write one test case per assertion, with status passed, failed or skipped matching the console result.
+<<<
+COMMENT: >>>
+Acceptance: a run with passing, failing and skipped assertions produces JUnit XML whose counts and per-case statuses match the console and validate against the JUnit schema used by CI.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS014
+
+[REQUIREMENT]
+UID: SRS050
+STATUS: Draft
+TITLE: Scenario backend chosen at run time
+STATEMENT: >>>
+The scenario runner shall run a scenario against the backend selected at run time, SIL or a configured HIL backend, without changes to the scenario file, and shall refuse a scenario whose timebase the backend cannot provide.
+<<<
+COMMENT: >>>
+Acceptance: one scenario runs on the SIL backend and on a simulated HIL backend; a ``timebase: simulation`` scenario on a wall-clock-only backend is refused with the reason.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS020
+
+[REQUIREMENT]
+UID: SRS051
+STATUS: Draft
+TITLE: Trace replay timing
+STATEMENT: >>>
+Replay of a CSV, JSONL or ``.qsi`` trace shall apply each sample as a stimulus at its recorded time plus the configured offset in virtual time, using the configured interpolation.
+<<<
+COMMENT: >>>
+Acceptance: replaying a reference trace with zero-order hold and with linear interpolation produces DRIVE requests whose ``t`` and values match independently computed expectations.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS021
+
+[REQUIREMENT]
+UID: SRS052
+STATUS: Draft
+TITLE: Closed-loop synchronisation API
+STATEMENT: >>>
+The client API shall let a caller advance to a synchronisation point, read the outputs observed up to it, apply inputs that take effect at that point's virtual time, and advance again.
+<<<
+COMMENT: >>>
+Acceptance: a test plant that feeds an output back as an input sees each input take effect at the synchronisation time it was applied at, in two identical runs.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS021
+
+[REQUIREMENT]
+UID: SRS053
+STATUS: Draft
+TITLE: Client state on harness reset
+STATEMENT: >>>
+After sending RESET, the client shall discard the scheduled requests it holds and shall send no further DRIVE, FAULT, SAMPLE or WAVE until RESET_DONE arrives.
+<<<
+COMMENT: >>>
+Acceptance: with a scripted peer that delays RESET_DONE, requests issued meanwhile wait, and requests scheduled before the reset are not sent.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS022
+
+[REQUIREMENT]
+UID: SRS054
+STATUS: Draft
+TITLE: Migration with the bridge refused
+STATEMENT: >>>
+A migration or snapshot save of a machine with the SIL bridge attached shall be refused with a reason naming the bridge state that cannot be migrated.
+<<<
+COMMENT: >>>
+Acceptance: QEMU test: ``migrate`` and ``savevm`` with the bridge attached fail with the reason in the error.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS022
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Unsupported operations and test outcomes
+
+[REQUIREMENT]
+UID: SRS055
+STATUS: Draft
+TITLE: Unsupported operations return explicit errors
+STATEMENT: >>>
+Every client operation the connected backend does not support, being absent from READY ``features`` or listed in READY ``unsupported``, shall return an error naming the operation and the reason, and the CLI shall exit non-zero.
+<<<
+COMMENT: >>>
+Acceptance: backend test with a READY fixture lacking each feature in turn; each dependent operation fails with its name and reason, and ``PWM_CONFIG`` fails with the ``unsupported`` reason READY gives.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS015
+
+[REQUIREMENT]
+UID: SRS056
+STATUS: Draft
+TITLE: Regression outcomes distinguished
+STATEMENT: >>>
+Each ``make check-*`` target shall report every test as passed, failed, skipped for a named missing dependency, or skipped as unsupported, and shall not count a skipped test as passed.
+<<<
+COMMENT: >>>
+Acceptance: running the check targets without ``QEMU_BIN`` or ``HIL_CONFIG`` reports the dependent tests as skipped with the variable named, and the pass count excludes them.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS023
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: CSCI external interface requirements
+
+[TEXT]
+STATEMENT: >>>
+The client and bridge interface is the SIL protocol (SRS023 to SRS029); QMP use is limited by SRS008.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: CSCI internal interface requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: CSCI internal data requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Adaptation requirements
+
+[TEXT]
+STATEMENT: >>>
+Board-specific names and connectivity come from READY at run time (SRS002).
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Safety requirements
+
+[TEXT]
+STATEMENT: >>>
+None. The CSCI is test equipment; see the SSS safety section.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Security and privacy requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: CSCI environment requirements
+
+[TEXT]
+STATEMENT: >>>
+Linux host; Rust 1.83 or later for the client; QEMU built for ``ppc-softmmu`` for the bridge.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Computer resource requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Software quality factors
+
+[TEXT]
+STATEMENT: >>>
+Determinism (SRS033) and explicit failure (SRS026, SRS055, SRS056).
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Design and implementation constraints
+
+[REQUIREMENT]
+UID: SRS057
+STATUS: Draft
+TITLE: Client builds without QEMU
+STATEMENT: >>>
+The client workspace shall build and pass ``cargo test --workspace`` with no QEMU source tree present, and tests that need QEMU shall take the QEMU binary only from an explicit ``QEMU_BIN``.
+<<<
+COMMENT: >>>
+Acceptance: CI builds and tests the workspace in a checkout with no QEMU tree; no build script or test refers to a QEMU source path.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS017
+
+[REQUIREMENT]
+UID: SRS058
+STATUS: Draft
+TITLE: No firmware cooperation
+STATEMENT: >>>
+The laboratory software shall require no symbol, section, memory location or conditional compilation in guest firmware.
+<<<
+COMMENT: >>>
+Acceptance: the end-to-end firmware images build with the board build alone, and no laboratory source refers to a firmware symbol or address.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS016
+
+[REQUIREMENT]
+UID: SRS059
+STATUS: Draft
+TITLE: Reference comments on hardware-dependent code
+STATEMENT: >>>
+Each hardware-dependent function or block of the bridge and board model shall be preceded by a comment giving the reference document, revision, section and table it follows.
+<<<
+COMMENT: >>>
+Acceptance: a review checklist over ``hw/misc/e200_sil.c`` and ``hw/misc/e200_board.c`` finds a complete reference comment before each hardware-dependent function or block, with no field left as a placeholder.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS018
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Personnel-related requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Training-related requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Logistics-related requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Other requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Packaging requirements
+
+[TEXT]
+STATEMENT: >>>
+None.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Precedence and criticality of requirements
+
+[TEXT]
+STATEMENT: >>>
+SRS003, SRS008, SRS032 and SRS055 carry the plan's non-negotiable boundaries and take precedence where another requirement conflicts with them.
+<<<
+
+[[/SECTION]]
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Qualification provisions
+
+[TEXT]
+STATEMENT: >>>
+Every requirement is qualified by test. ``requirements/std/STD001.sdoc`` holds one test case per requirement and names its level: unit, component (scripted bridge peer), QEMU qtest, or end-to-end with firmware.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Requirements traceability
+
+[TEXT]
+STATEMENT: >>>
+Each requirement names the SSS requirement it allocates as its Parent. Code cites the UID it implements and tests the UID they verify (``// Implements: SRS004``, ``// Verifies: SRS004``); ``docs/traceability.md`` gives the convention, the plan-identifier mapping and the ``git grep`` queries.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Notes
+
+[TEXT]
+STATEMENT: >>>
+Several requirements describe capabilities the plan has not yet built (for example SRS010 to SRS022 for buses and SRS039 for hardware PWM). Their status is Draft; the implementation and verification status of each is tracked in ``docs/traceability.md``, not here.
+<<<
+
+[[/SECTION]]
