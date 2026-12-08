@@ -1,0 +1,23 @@
+# e200 fork only. Mapping for: qemu-sil replay examples/replay/pot_sweep.csv
+#   --map examples/replay/pot_sweep_map.yaml --timebase simulation --interpolation linear
+#
+# Plays a recorded potentiometer sweep onto the ADC1_AN6 net (RV1's wiper,
+# PE12, plans/devkit-mpc5744p-nets.tsv) and a button trace onto SW1, as a
+# plant for the Buttons_Pot_CAN_MPC5744P firmware. Voltages stay inside
+# VDD_AREF (3.3 V): the bridge refuses a drive beyond the I/O supply.
+time_column: time_s
+time_unit: s
+offset: 10ms            # let the firmware reach its main loop first
+step: 5ms               # linear points every 5 ms between samples
+repeat: 2
+period: 250ms
+release_at_end: true
+channels:
+  - source: pot_v
+    pin: net:ADC1_AN6
+    kind: analog
+    unit: V
+    missing: hold       # the empty cell at 100 ms holds 1.0 V, no ramp across it
+  - source: sw1
+    pin: part:SW1
+    kind: digital       # 1 pressed, 0 released; changes play at their own times
