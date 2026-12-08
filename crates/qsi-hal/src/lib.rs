@@ -30,6 +30,7 @@
 
 mod backend;
 mod capability;
+mod digital;
 mod error;
 mod fidelity;
 mod ids;
@@ -39,6 +40,7 @@ mod units;
 
 pub use backend::{BackendInfo, LabBackend, SessionMode};
 pub use capability::{Capability, CapabilitySet, Support};
+pub use digital::{DigitalDrive, DigitalIo, DigitalLevel, Transition};
 pub use error::{BusError, HalError};
 pub use fidelity::{Fidelity, FidelityReport};
 pub use ids::{EndpointKind, NetName, PadName, PhysicalKey, Signal, SignalName};
