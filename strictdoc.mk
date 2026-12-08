@@ -27,11 +27,16 @@ SDOC_HTML := requirements_html
 SDOC_BUILD := target/strictdoc
 STRICTDOC_FORMATS ?= html,html2pdf,json,reqif-sdoc
 STRICTDOC_PORT ?= 5111
+# Chrome or Chromium for the PDF export (html2pdf4doc does not find a
+# distribution's Chromium by itself).
+STRICTDOC_CHROME ?= $(firstword $(shell command -v chromium \
+	chromium-browser google-chrome google-chrome-stable 2>/dev/null))
 # MIL-STD-498 data items this project uses (CLAUDE.md: a directory only
 # for a type in use).
 SDOC_TYPES := sss srs std
-# Hash randomisation changes StrictDoc's search-index order.
-SDOC_ENV := PYTHONHASHSEED=0
+# Hash randomisation changes StrictDoc's search-index order. The venv's
+# bin/ goes first on PATH: PDF export runs its html2pdf4doc tool.
+SDOC_ENV := PYTHONHASHSEED=0 PATH="$(SDOC_VENV)/bin:$$PATH"
 SDOC_RUN = cd $(SDOC_ROOT) && $(SDOC_ENV) $(SDOC_BIN)
 SDOC_HOOKS = $(shell git -C $(SDOC_ROOT) rev-parse --git-path hooks)
 
@@ -73,6 +78,7 @@ strictdoc-export: strictdoc-validate
 	rm -rf $(SDOC_ROOT)/$(SDOC_BUILD)/export
 	$(SDOC_RUN) export --config $(SDOC_CONFIG) \
 		--formats $(STRICTDOC_FORMATS) \
+		$(if $(STRICTDOC_CHROME),--chrome-binary $(STRICTDOC_CHROME)) \
 		--output-dir $(SDOC_BUILD)/export $(SDOC_SRC)
 	@echo "exported $(STRICTDOC_FORMATS) to $(SDOC_BUILD)/export"
 
@@ -82,12 +88,12 @@ strictdoc-serve: $(SDOC_BIN)
 
 strictdoc-tree:
 	@cd $(SDOC_ROOT) && for f in $$(find $(SDOC_SRC) -name '*.sdoc' | sort); do \
-		printf '%s  %s (v%s, %s)\n' "$$f" \
+		printf '%s\n  %s (version %s, %s)\n' "$$f" \
 			"$$(sed -n 's/^TITLE: //p' $$f | head -1)" \
 			"$$(sed -n 's/^VERSION: //p' $$f | head -1)" \
 			"$$(sed -n 's/^DATE: //p' $$f | head -1)"; \
-		sed -n 's/^UID: /    /p' $$f | tr '\n' ' ' | fold -s -w 72 | \
-			sed 's/^/    /'; echo; \
+		sed -n 's/^UID: //p' $$f | paste -sd' ' | fold -s -w 70 | \
+			sed 's/^/    /'; \
 	done
 
 strictdoc-help:
