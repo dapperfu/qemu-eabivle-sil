@@ -31,7 +31,10 @@ pub use i2c::{
     I2cSynth, I2cTiming, I2cTransaction,
 };
 pub use jsonl::JsonlWriter;
-pub use measure::{measure_channel, Measurement};
+pub use measure::{
+    bus_stats, edge_delays, i2c_bus_stats, measure_channel, phase_deg, response_latency,
+    spi_bus_stats, uart_bus_stats, BusStats, Condition, EdgeKind, Latency, Measurement, Stats,
+};
 pub use native::{NativeHeader, NativeWriter, QSI_VERSION};
 pub use pcap::{
     pcap_unsupported, write_pcap_can, write_pcap_i2c, LINKTYPE_CAN_SOCKETCAN, LINKTYPE_I2C_LINUX,
