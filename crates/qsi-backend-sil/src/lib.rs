@@ -21,6 +21,8 @@
 
 mod backend;
 mod convert;
+mod i2c;
 mod inventory;
 
 pub use backend::{SilBackend, SilConfig};
+pub use i2c::SilI2c;
