@@ -6,7 +6,10 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
-pub fn write_event_csv(path: impl AsRef<Path>, events: &[CaptureEvent]) -> Result<(), CaptureError> {
+pub fn write_event_csv(
+    path: impl AsRef<Path>,
+    events: &[CaptureEvent],
+) -> Result<(), CaptureError> {
     let mut w = csv::Writer::from_path(path)?;
     w.write_record(["simulation_time_ns", "pin", "signal_type", "value", "unit"])?;
     for ev in events {
@@ -60,7 +63,8 @@ pub fn write_wide_csv(
     let t0 = events.iter().map(|e| e.observe.t).min().unwrap_or(0);
     let t1 = events.iter().map(|e| e.observe.t).max().unwrap_or(t0);
 
-    let mut state: BTreeMap<String, String> = pins.iter().map(|p| (p.clone(), String::new())).collect();
+    let mut state: BTreeMap<String, String> =
+        pins.iter().map(|p| (p.clone(), String::new())).collect();
     let mut ev_i = 0;
     let mut out = BufWriter::new(File::create(path)?);
     write!(out, "simulation_time_ns")?;
