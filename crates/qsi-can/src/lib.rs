@@ -1,0 +1,36 @@
+// e200 fork only. Not an upstream QEMU file.
+
+//! Pin-level CAN encoder for the e200 software-in-the-loop harness.
+//!
+//! e200 fork only (github.com/dapperfu/qemu, branch e200-vle-mpc5744p).
+//! Not an upstream QEMU file.
+//!
+//! This is a second CAN path beside QEMU's own `can-bus` objects. QEMU's
+//! path hands whole frames to the controller model. This one works at the
+//! two pads of a CAN controller, the way a transceiver does:
+//!
+//! - it reads the controller's TX pad as a bit stream and decodes frames,
+//! - it drives the controller's RX pad with the bit stream of the bus,
+//! - it binds a Linux SocketCAN interface (`can0`, `vcan0`) and passes
+//!   frames both ways between that interface and the pads.
+//!
+//! [`bits`] is the wire coding, [`Node`] a bit-level CAN node,
+//! [`Transceiver`] the pad side, and [`run_bridge`] the duplexer on a
+//! running machine. Classic CAN only: no CAN FD.
+
+pub mod bits;
+mod bridge;
+mod frame;
+mod node;
+#[cfg(target_os = "linux")]
+mod socket;
+mod transceiver;
+mod waveform;
+
+pub use bridge::{run_bridge, BridgeConfig, BridgeError, BridgeStats, FramePort};
+pub use frame::{CanFrame, CanId, FrameError};
+pub use node::{BusError, Node, NodeConfig, NodeEvent, Timing};
+#[cfg(target_os = "linux")]
+pub use socket::SocketCanPort;
+pub use transceiver::Transceiver;
+pub use waveform::{Edge, Waveform};

@@ -8,6 +8,7 @@ members = [
     "crates/qsi-client",
     "crates/qsi-capture",
     "crates/qsi-signal",
+    "crates/qsi-can",
     "crates/qsi-test",
     "crates/qemu-sil",
 ]
@@ -22,6 +23,7 @@ rust-version = "1.83"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 csv = "1"
+qsi-can = { path = "crates/qsi-can" }
 qsi-capture = { path = "crates/qsi-capture" }
 qsi-client = { path = "crates/qsi-client" }
 qsi-protocol = { path = "crates/qsi-protocol" }
