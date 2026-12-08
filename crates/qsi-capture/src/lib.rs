@@ -3,6 +3,7 @@
 //! e200 fork only. Not an upstream QEMU file. This crate never opens the
 //! harness socket; it only writes what a client already observed.
 
+mod can;
 mod csv_out;
 mod export;
 mod i2c;
@@ -17,6 +18,10 @@ mod spi;
 mod uart;
 mod vcd_out;
 
+pub use can::{
+    lin_unsupported, parse_candump, parse_candump_line, CanFrame, CAN_EFF_FLAG, CAN_ERR_FLAG,
+    CAN_RTR_FLAG,
+};
 pub use csv_out::{write_event_csv, write_wide_csv};
 pub use export::{export_capture, ExportOptions, DEFAULT_SIGROK_RATE_HZ};
 pub use i2c::{
