@@ -58,7 +58,8 @@ pub fn write_sigrok(
     };
 
     // Detect edges that fall into the same sample bin as a prior edge.
-    let mut last_bin: BTreeMap<String, Option<usize>> = pins.iter().map(|p| (p.clone(), None)).collect();
+    let mut last_bin: BTreeMap<String, Option<usize>> =
+        pins.iter().map(|p| (p.clone(), None)).collect();
     for ev in events.iter().filter(|e| e.observe.uv.is_none()) {
         let pin = ev.channel().to_string();
         let bin = sample_at(ev.observe.t.max(0) as u64);
@@ -70,11 +71,18 @@ pub fn write_sigrok(
         last_bin.insert(pin, Some(bin));
     }
 
-    let mut probes: Vec<Vec<u8>> = pins.iter().map(|_| vec![0u8; n_samples as usize]).collect();
+    // Packed units of 1 sample across probes, little-endian bit packing
+    // per sigrok: for <=8 probes, one byte per sample.
+    if pins.len() > 8 {
+        return Err(CaptureError::Format(
+            "sigrok export supports at most 8 digital channels here".into(),
+        ));
+    }
+    let mut logic = Cursor::new(Vec::with_capacity(n_samples as usize));
     let mut ev_i = 0;
     let sorted: Vec<&CaptureEvent> = events.iter().filter(|e| e.observe.uv.is_none()).collect();
-    for s in 0..n_samples as usize {
-        let t = t0 + s as u64 * period_ns;
+    for s in 0..n_samples {
+        let t = t0 + s * period_ns;
         while ev_i < sorted.len() && sorted[ev_i].observe.t as u64 <= t {
             let e = sorted[ev_i];
             let level = match e.observe.value.as_str() {
@@ -84,18 +92,25 @@ pub fn write_sigrok(
             levels.insert(e.channel().to_string(), level);
             ev_i += 1;
         }
+        let mut byte = 0u8;
         for (i, pin) in pins.iter().enumerate() {
-            probes[i][s] = *levels.get(pin).unwrap_or(&0);
+            if *levels.get(pin).unwrap_or(&0) != 0 {
+                byte |= 1 << i;
+            }
         }
+        logic.get_mut().push(byte);
     }
 
     let file = File::create(path)?;
     let mut zip = ZipWriter::new(file);
-    let opts_zip = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let opts_zip =
+        SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     zip.start_file("version", opts_zip)?;
     zip.write_all(b"2")?;
     zip.start_file("metadata", opts_zip)?;
-    let mut meta = String::from("[global]\nsigrok version=0.5.0\n\n[device 1]\ncapturefile=logic-1\ntotal probes=");
+    let mut meta = String::from(
+        "[global]\nsigrok version=0.5.0\n\n[device 1]\ncapturefile=logic-1\ntotal probes=",
+    );
     meta.push_str(&pins.len().to_string());
     meta.push('\n');
     meta.push_str(&format!("samplerate={} Hz\n", opts.sample_rate_hz));
@@ -105,23 +120,6 @@ pub fn write_sigrok(
     }
     zip.write_all(meta.as_bytes())?;
 
-    // Packed units of 1 sample across probes, little-endian bit packing
-    // per sigrok: for <=8 probes, one byte per sample.
-    if pins.len() > 8 {
-        return Err(CaptureError::Format(
-            "sigrok export supports at most 8 digital channels here".into(),
-        ));
-    }
-    let mut logic = Cursor::new(Vec::with_capacity(n_samples as usize));
-    for s in 0..n_samples as usize {
-        let mut byte = 0u8;
-        for (i, _) in pins.iter().enumerate() {
-            if probes[i][s] != 0 {
-                byte |= 1 << i;
-            }
-        }
-        logic.get_mut().push(byte);
-    }
     zip.start_file("logic-1-1", opts_zip)?;
     zip.write_all(logic.get_ref())?;
     zip.finish()?;
