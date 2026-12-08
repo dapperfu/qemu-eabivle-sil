@@ -50,7 +50,8 @@ impl Frame {
         let v = obj
             .get("v")
             .and_then(Value::as_u64)
-            .ok_or_else(|| ProtocolError::Invalid("v is not an integer".into()))? as u32;
+            .ok_or_else(|| ProtocolError::Invalid("v is not an integer".into()))?
+            as u32;
         let kind = obj
             .get("type")
             .and_then(Value::as_str)
@@ -188,7 +189,10 @@ impl Observe {
                             code: one.get("code")?.as_u64()?,
                             bits: one.get("bits")?.as_u64()? as u32,
                             vref_uv: one.get("vref_uv")?.as_i64()?,
-                            undefined: one.get("undefined").and_then(Value::as_bool).unwrap_or(false),
+                            undefined: one
+                                .get("undefined")
+                                .and_then(Value::as_bool)
+                                .unwrap_or(false),
                         })
                     })
                     .collect()
@@ -205,10 +209,19 @@ impl Observe {
                 Some(Value::Number(n)) => n.as_i64().map(Microvolts),
                 _ => None,
             },
-            direction: raw.get("direction").and_then(Value::as_str).map(str::to_string),
-            function: raw.get("function").and_then(Value::as_str).map(str::to_string),
+            direction: raw
+                .get("direction")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            function: raw
+                .get("function")
+                .and_then(Value::as_str)
+                .map(str::to_string),
             cause: raw.get("cause").and_then(Value::as_str).map(str::to_string),
-            contention: raw.get("contention").and_then(Value::as_bool).unwrap_or(false),
+            contention: raw
+                .get("contention")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             fault: raw.get("fault").and_then(Value::as_str).map(str::to_string),
             adc,
         })
@@ -248,7 +261,8 @@ mod tests {
 
     #[test]
     fn round_trip_and_null_ref() {
-        let line = r#"{"v":2,"type":"ERROR","seq":3,"t":10,"ref":null,"code":"bad_json","message":"no"}"#;
+        let line =
+            r#"{"v":2,"type":"ERROR","seq":3,"t":10,"ref":null,"code":"bad_json","message":"no"}"#;
         let frame = Frame::parse(line).unwrap();
         assert_eq!(frame.kind, "ERROR");
         assert_eq!(frame.request_id, None);
