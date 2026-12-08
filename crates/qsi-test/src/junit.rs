@@ -17,10 +17,7 @@ pub fn write_junit(path: impl AsRef<Path>, reports: &[ScenarioReport]) -> std::i
         .iter()
         .filter(|r| r.outcome == Outcome::Inconclusive)
         .count();
-    writeln!(
-        f,
-        r#"<?xml version="1.0" encoding="UTF-8"?>"#
-    )?;
+    writeln!(f, r#"<?xml version="1.0" encoding="UTF-8"?>"#)?;
     writeln!(
         f,
         r#"<testsuite name="qemu-sil" tests="{tests}" failures="{failures}" errors="{errors}">"#
