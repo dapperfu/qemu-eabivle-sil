@@ -260,6 +260,142 @@ pub enum WaveShape {
 }
 
 impl Wave {
+    /// Refuse what QEMU would refuse, before it goes on the wire.
+    ///
+    /// The checks are those of `sil_op_wave()` (`hw/misc/e200_sil.c`
+    /// lines 1350-1408 at commit 76697269af): square needs
+    /// `period_ns > 0`, `0 <= high_ns <= period_ns` and `count > 0`; the
+    /// periodic analog shapes need `period_ns > 0`,
+    /// `0 < step_ns <= period_ns` and `count > 0`; ramp needs
+    /// `duration_ns > 0` and `step_ns > 0`. A schedule whose end does not
+    /// fit in an `i64` of nanoseconds is refused as well.
+    ///
+    /// ```
+    /// use qsi_protocol::{Wave, WaveShape};
+    /// let w = Wave { shape: WaveShape::Square { period_ns: 10, high_ns: 11, count: 1 },
+    ///                release: false };
+    /// assert!(w.validate().is_err());
+    /// ```
+    pub fn validate(&self) -> Result<(), ProtocolError> {
+        let bad = |what: &str| Err(ProtocolError::Invalid(format!("WAVE {what}")));
+        match &self.shape {
+            WaveShape::Square {
+                period_ns,
+                high_ns,
+                count,
+            } => {
+                if *period_ns <= 0 || *high_ns < 0 || high_ns > period_ns || *count == 0 {
+                    return bad(
+                        "square needs period_ns > 0, 0 <= high_ns <= period_ns and count > 0",
+                    );
+                }
+            }
+            WaveShape::Sine {
+                period_ns,
+                step_ns,
+                count,
+                ..
+            }
+            | WaveShape::Triangle {
+                period_ns,
+                step_ns,
+                count,
+                ..
+            }
+            | WaveShape::Sawtooth {
+                period_ns,
+                step_ns,
+                count,
+                ..
+            } => {
+                if *period_ns <= 0 || *step_ns <= 0 || step_ns > period_ns || *count == 0 {
+                    return bad("needs period_ns > 0, 0 < step_ns <= period_ns and count > 0");
+                }
+            }
+            WaveShape::Ramp {
+                duration_ns,
+                step_ns,
+                ..
+            } => {
+                if *duration_ns <= 0 || *step_ns <= 0 {
+                    return bad("ramp needs duration_ns > 0 and step_ns > 0");
+                }
+            }
+        }
+        if self.end_ns().is_none() {
+            return bad("ends beyond the range of virtual time");
+        }
+        Ok(())
+    }
+
+    /// Nanoseconds from the start of the wave to the instant the bridge
+    /// stops it (and releases the net when `release` is set).
+    ///
+    /// From `sil_wave_timer()` and `sil_wave_rearm()` (`e200_sil.c`
+    /// lines 1172-1309 at 76697269af): a square ends at the start of
+    /// period `count`; a sine, triangle or sawtooth plays
+    /// `period_ns / step_ns` samples per period and ends one step after
+    /// its last sample, at `(period_ns / step_ns) * count * step_ns`; a
+    /// ramp plays `duration_ns / step_ns + 1` samples and ends one step
+    /// after the last. `None` when that does not fit in an `i64` or the
+    /// parameters are not positive.
+    ///
+    /// ```
+    /// use qsi_protocol::{Wave, WaveShape};
+    /// let ramp = Wave { shape: WaveShape::Ramp { from_uv: 0, to_uv: 1,
+    ///                   duration_ns: 1000, step_ns: 300 }, release: true };
+    /// assert_eq!(ramp.end_ns(), Some(1200));
+    /// ```
+    pub fn end_ns(&self) -> Option<i64> {
+        match &self.shape {
+            WaveShape::Square {
+                period_ns, count, ..
+            } => {
+                if *period_ns <= 0 {
+                    return None;
+                }
+                i64::try_from(*count).ok()?.checked_mul(*period_ns)
+            }
+            WaveShape::Sine {
+                period_ns,
+                step_ns,
+                count,
+                ..
+            }
+            | WaveShape::Triangle {
+                period_ns,
+                step_ns,
+                count,
+                ..
+            }
+            | WaveShape::Sawtooth {
+                period_ns,
+                step_ns,
+                count,
+                ..
+            } => {
+                if *period_ns <= 0 || *step_ns <= 0 {
+                    return None;
+                }
+                (period_ns / step_ns)
+                    .checked_mul(i64::try_from(*count).ok()?)?
+                    .checked_mul(*step_ns)
+            }
+            WaveShape::Ramp {
+                duration_ns,
+                step_ns,
+                ..
+            } => {
+                if *duration_ns <= 0 || *step_ns <= 0 {
+                    return None;
+                }
+                (duration_ns / step_ns)
+                    .checked_add(1)?
+                    .checked_mul(*step_ns)
+            }
+        }
+    }
+
     pub fn line(&self, seq: i64, id: &str, t: Option<i64>) -> Result<String, ProtocolError> {
         let mut map = object(seq, "WAVE");
         map.insert("id".into(), json!(id));
@@ -375,5 +511,46 @@ mod tests {
         let line = fault.line(4, "J1-2", None, Some(20)).unwrap();
         let frame = Frame::parse(&line).unwrap();
         assert_eq!(frame.i64("t"), Some(20));
+    }
+
+    #[test]
+    fn wave_checks_match_the_bridge() {
+        let square = |period_ns, high_ns, count| Wave {
+            shape: WaveShape::Square {
+                period_ns,
+                high_ns,
+                count,
+            },
+            release: false,
+        };
+        assert!(square(10, 0, 1).validate().is_ok());
+        assert!(square(10, 10, 1).validate().is_ok());
+        assert!(square(0, 0, 1).validate().is_err());
+        assert!(square(10, -1, 1).validate().is_err());
+        assert!(square(10, 3, 0).validate().is_err());
+        assert!(square(i64::MAX, 1, 2).validate().is_err());
+        assert_eq!(square(1_000, 250, 3).end_ns(), Some(3_000));
+
+        let sine = |period_ns, step_ns| Wave {
+            shape: WaveShape::Sine {
+                period_ns,
+                step_ns,
+                offset_uv: 0,
+                amplitude_uv: 1,
+                count: 2,
+            },
+            release: true,
+        };
+        assert!(sine(100, 0).validate().is_err());
+        assert!(sine(100, 101).validate().is_err());
+        // 3 samples a period (100 / 30), 2 periods, ends one step after.
+        assert_eq!(sine(100, 30).end_ns(), Some(180));
+
+        let line = sine(100, 30).line(7, "net:X", Some(55)).unwrap();
+        let frame = Frame::parse(&line).unwrap();
+        assert_eq!(frame.kind, "WAVE");
+        assert_eq!(frame.i64("t"), Some(55));
+        assert_eq!(frame.bool("release"), Some(true));
+        assert_eq!(frame.str("shape"), Some("sine"));
     }
 }

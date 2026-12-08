@@ -17,5 +17,9 @@ thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
+[dev-dependencies]
+# The fake-bridge test plans pulses and faults the way the CLI does.
+qsi-signal.workspace = true
+
 [lints.rust]
 unsafe_code = "forbid"

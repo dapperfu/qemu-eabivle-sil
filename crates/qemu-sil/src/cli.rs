@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // e200 fork only. Not an upstream QEMU file.
 
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 use std::path::PathBuf;
 
 #[derive(Debug, Parser)]
@@ -135,16 +135,22 @@ pub enum AnalogCmd {
 
 #[derive(Debug, Subcommand)]
 pub enum FaultCmd {
+    /// Inject a fault now or at a virtual time, and release it after a
+    /// virtual duration.
     Inject {
         pin: String,
         #[arg(long = "type")]
         type_: String,
+        /// Virtual time from now to the activation.
         #[arg(long)]
         at: Option<String>,
+        /// Virtual time from activation to release.
         #[arg(long)]
         duration: Option<String>,
         #[arg(long)]
         mv: Option<i64>,
+        #[command(flatten)]
+        timing: TimingArgs,
     },
 }
 
@@ -162,14 +168,40 @@ pub struct CaptureCmd {
     pub sample_rate: Option<String>,
     #[arg(long)]
     pub interval: Option<String>,
+    /// Step the machine in lockstep for a repeatable capture.
     #[arg(long)]
     pub lockstep: bool,
     #[arg(long)]
     pub quantum: Option<String>,
+    /// With --lockstep: QEMU sends each quantum's edges as one EDGE_BATCH.
+    #[arg(long)]
+    pub batch: bool,
 }
 
+// How a command that schedules stimuli meets virtual time. (A plain
+// comment: clap would show a doc comment as each subcommand's about.)
+#[derive(Debug, Args)]
+pub struct TimingArgs {
+    /// Step the machine in lockstep from this command, so the run is
+    /// repeatable. Without it the machine runs free and the command waits
+    /// for virtual time to reach the end of its schedule.
+    #[arg(long)]
+    pub lockstep: bool,
+    /// Lockstep quantum (default 1ms).
+    #[arg(long)]
+    pub quantum: Option<String>,
+    /// Keep the last levels on the board when this command disconnects
+    /// (HELLO on_disconnect=hold). The default lets go of them.
+    #[arg(long)]
+    pub hold: bool,
+}
+
+/// Stimuli in virtual time: timed DRIVEs, or one WAVE when they would not
+/// fit in the bridge's deferred queue. The command stays connected until
+/// the stimulus has played.
 #[derive(Debug, Subcommand)]
 pub enum GenerateCmd {
+    /// Square wave on a digital pin, released at the end.
     Pwm {
         pin: String,
         #[arg(long)]
@@ -178,14 +210,29 @@ pub enum GenerateCmd {
         duty: String,
         #[arg(long, default_value = "1s")]
         duration: String,
+        /// Virtual time from now to the first period.
+        #[arg(long)]
+        delay: Option<String>,
+        #[command(flatten)]
+        timing: TimingArgs,
     },
+    /// One pulse, or COUNT pulses every PERIOD, driven low after each.
     Pulse {
         pin: String,
         #[arg(long)]
         width: String,
+        /// Virtual time from now to the first rising edge.
         #[arg(long)]
         delay: Option<String>,
+        /// Rising edge to rising edge; needed for more than one pulse.
+        #[arg(long)]
+        period: Option<String>,
+        #[arg(long, default_value_t = 1)]
+        count: u64,
+        #[command(flatten)]
+        timing: TimingArgs,
     },
+    /// Analog sine, one sample every update interval.
     Sine {
         pin: String,
         #[arg(long)]
@@ -198,7 +245,12 @@ pub enum GenerateCmd {
         update_interval: String,
         #[arg(long, default_value = "1s")]
         duration: String,
+        #[arg(long)]
+        delay: Option<String>,
+        #[command(flatten)]
+        timing: TimingArgs,
     },
+    /// Analog ramp from one voltage to another.
     Ramp {
         pin: String,
         #[arg(long = "from")]
@@ -209,6 +261,10 @@ pub enum GenerateCmd {
         duration: String,
         #[arg(long = "update-interval", default_value = "100us")]
         update_interval: String,
+        #[arg(long)]
+        delay: Option<String>,
+        #[command(flatten)]
+        timing: TimingArgs,
     },
 }
 
