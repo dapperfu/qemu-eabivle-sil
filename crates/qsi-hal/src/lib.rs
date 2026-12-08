@@ -24,6 +24,15 @@
 //! - [`PadState`], [`Edge`], [`Observation`]: what the target reports,
 //!   with unreported fields `None`.
 //! - [`Fidelity`] / [`FidelityReport`]: what an operation reaches.
+//!
+//! ```
+//! use qsi_hal::{Capability, CapabilitySet, SignalName};
+//!
+//! let name = SignalName::parse("conn:J1:2").unwrap();
+//! assert_eq!(name.to_string(), "conn:J1-2");
+//! let caps = CapabilitySet::new();
+//! assert!(caps.require(Capability::I2cDevice).unwrap_err().is_unsupported());
+//! ```
 
 #![deny(missing_docs)]
 #![deny(warnings)]
@@ -39,6 +48,7 @@ mod ids;
 mod observe;
 mod ownership;
 mod pwm;
+mod spi;
 mod units;
 
 pub use analog::{AnalogIo, AnalogMeasurement, Waveform};
@@ -55,4 +65,8 @@ pub use ids::{EndpointKind, NetName, PadName, PhysicalKey, Signal, SignalName};
 pub use observe::{AdcSample, Direction, Edge, LogicValue, Observation, PadState, Pull};
 pub use ownership::{Owner, Pin, ResourceTable};
 pub use pwm::{PwmIo, PwmMeasurement, PwmSignal};
+pub use spi::{
+    BitOrder, ChipSelectPolarity, SpiBus, SpiConfig, SpiDecoder, SpiDevice, SpiEvent, SpiFault,
+    SpiMode, SpiNets, SpiTransferResult,
+};
 pub use units::{DutyCycle, Hertz, Microvolts, Nanos, SimTime, When};
