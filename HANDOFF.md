@@ -37,6 +37,11 @@ instrument that can later drive the same claims on the real DEVKIT.
   `READY` inventory (`conns`, `nets`, `parts`, `pads`).
 - UART, CAN and network stay on their existing QEMU backends (`-serial`,
   `canbusN`, SocketCAN / candump). They are not on the SIL socket.
+- The **CAN encoder** (`can bridge`, `crates/qsi-can`) is the one
+  exception, and a separate path from `canbusN`: it carries CAN as levels
+  on a controller's TX and RX pads over the SIL socket and binds its own
+  SocketCAN interface. See `docs/can-encoder.md`, including what QEMU
+  must still provide before FlexCAN can use it.
 - This work is **fork-only**. QEMU does not accept AI-generated
   contributions (`docs/devel/code-provenance.rst`). Do not prepare
   upstream patches from it.
