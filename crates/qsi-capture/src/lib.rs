@@ -12,6 +12,7 @@ mod measure;
 mod native;
 mod pcap;
 mod pwm;
+mod read;
 mod report;
 mod signal;
 mod sigrok;
@@ -40,6 +41,7 @@ pub use pcap::{
     pcap_unsupported, write_pcap_can, write_pcap_i2c, LINKTYPE_CAN_SOCKETCAN, LINKTYPE_I2C_LINUX,
 };
 pub use pwm::{decode_pwm, PwmCycle, PwmDecode};
+pub use read::{parse_event_lines, read_capture};
 pub use report::{ExportReport, Loss, LossKind};
 pub use signal::{logic_level, merge_edges, Edge, Glitch, MergedEdge, Signal};
 pub use sigrok::{
