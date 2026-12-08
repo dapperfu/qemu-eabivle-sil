@@ -14,6 +14,7 @@ use crate::signal::{logic_level, Signal};
 use crate::spi::SpiDecode;
 use crate::uart::UartDecode;
 use crate::CaptureEvent;
+use serde::Serialize;
 
 #[derive(Clone, Debug, Default)]
 pub struct Measurement {
@@ -82,7 +83,7 @@ fn is_high(value: &str) -> Option<bool> {
 }
 
 /// Summary statistics. `stddev` is the population standard deviation.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 pub struct Stats {
     pub count: usize,
     pub min: f64,
@@ -238,7 +239,7 @@ impl Condition {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Latency {
     pub latencies_ns: Vec<i64>,
     pub stats: Option<Stats>,
@@ -275,7 +276,7 @@ pub fn response_latency(
 }
 
 /// Transaction timing and errors of a decoded bus.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct BusStats {
     pub transactions: usize,
     pub duration: Option<Stats>,
