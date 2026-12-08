@@ -132,7 +132,7 @@ pub trait PwmIo {
     /// # Errors
     ///
     /// [`HalError::Unsupported`] when the backend cannot run to a time.
-    async fn measure(
+    async fn measure_pwm(
         &mut self,
         signal: &Signal,
         until: SimTime,
