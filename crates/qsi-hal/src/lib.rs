@@ -28,6 +28,7 @@
 #![deny(missing_docs)]
 #![deny(warnings)]
 
+mod analog;
 mod backend;
 mod capability;
 mod digital;
@@ -38,6 +39,7 @@ mod observe;
 mod ownership;
 mod units;
 
+pub use analog::{AnalogIo, AnalogMeasurement, Waveform};
 pub use backend::{BackendInfo, LabBackend, SessionMode};
 pub use capability::{Capability, CapabilitySet, Support};
 pub use digital::{DigitalDrive, DigitalIo, DigitalLevel, Transition};
