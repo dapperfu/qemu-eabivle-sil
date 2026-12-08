@@ -14,7 +14,8 @@ mod units;
 pub use codec::LineDecoder;
 pub use error::{ErrorCode, WireError};
 pub use frame::{
-    check_contiguous, incoming_seqs, AdcReading, Frame, Observe, ProtocolError, MAX_LINE, VERSION,
+    check_contiguous, incoming_seqs, AdcReading, Frame, MessageKind, Observe, ProtocolError,
+    SeqTracker, MAX_LINE, VERSION,
 };
 pub use request::{
     hello_line, reset_line, sample_line, Continue, Drive, FaultKind, Hello, Wave, WaveShape,
