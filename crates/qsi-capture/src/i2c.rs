@@ -10,6 +10,7 @@
 
 use crate::signal::{merge_edges, Signal};
 use crate::CaptureError;
+use serde::Serialize;
 
 /// Minimum timing to check, in nanoseconds. A zero field is not checked.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -58,13 +59,15 @@ pub struct I2cConfig {
     pub timing: Option<I2cTiming>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum I2cLine {
     Scl,
     Sda,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum I2cError {
     /// START or STOP arrived after this many bits of a byte.
     IncompleteByte { bits: u8 },
@@ -86,7 +89,8 @@ pub enum I2cError {
     MissingStop,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum I2cEventKind {
     Start,
     RepeatedStart,
@@ -111,7 +115,7 @@ pub enum I2cEventKind {
     Error(I2cError),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct I2cEvent {
     pub start_ns: i64,
     pub end_ns: i64,
@@ -119,7 +123,7 @@ pub struct I2cEvent {
 }
 
 /// One addressed message: from a START or repeated START to the next.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct I2cSegment {
     pub start_ns: i64,
     pub end_ns: i64,
@@ -131,7 +135,7 @@ pub struct I2cSegment {
 }
 
 /// START to STOP, possibly with repeated STARTs.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct I2cTransaction {
     pub start_ns: i64,
     pub end_ns: i64,
