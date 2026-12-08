@@ -37,6 +37,7 @@ mod fidelity;
 mod ids;
 mod observe;
 mod ownership;
+mod pwm;
 mod units;
 
 pub use analog::{AnalogIo, AnalogMeasurement, Waveform};
@@ -48,4 +49,5 @@ pub use fidelity::{Fidelity, FidelityReport};
 pub use ids::{EndpointKind, NetName, PadName, PhysicalKey, Signal, SignalName};
 pub use observe::{AdcSample, Direction, Edge, LogicValue, Observation, PadState, Pull};
 pub use ownership::{Owner, Pin, ResourceTable};
+pub use pwm::{PwmIo, PwmMeasurement, PwmSignal};
 pub use units::{DutyCycle, Hertz, Microvolts, Nanos, SimTime, When};
