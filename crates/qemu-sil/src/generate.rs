@@ -1,0 +1,210 @@
+// e200 fork only. Not an upstream QEMU file.
+
+//! `qemu-sil generate`: pulses and waveforms placed in virtual time.
+//!
+//! Each stimulus becomes a [`qsi_protocol::Schedule`]: timed `DRIVE`s when
+//! they fit in the bridge's deferred queue (READY `max_deferred`), else a
+//! compact `WAVE`. Nothing is timed by the host.
+
+use crate::cli::{GenerateCmd, TimingArgs};
+use crate::timing;
+use anyhow::{bail, Result};
+use qsi_client::{Microvolts, Wave, WaveShape};
+use qsi_protocol::{high_ns_from_duty, parse_duration_ns, parse_period_ns, Schedule};
+use qsi_signal::{plan_pulse, plan_wave, PulseTrain};
+use std::path::Path;
+
+pub(crate) async fn run(socket: &Path, cmd: GenerateCmd) -> Result<()> {
+    let (pin, timing_args, build): (String, TimingArgs, Plan) = match cmd {
+        GenerateCmd::Pwm {
+            pin,
+            frequency,
+            duty,
+            duration,
+            delay,
+            timing,
+        } => {
+            let period = ns(parse_period_ns(&frequency))?;
+            let high = ns(high_ns_from_duty(&duty, period))?;
+            let dur = ns(parse_duration_ns(&duration))?;
+            let wave = Wave {
+                shape: WaveShape::Square {
+                    period_ns: period,
+                    high_ns: high,
+                    count: periods(dur, period)?,
+                },
+                release: true,
+            };
+            (pin, timing, Plan::Wave(opt_ns(delay)?, wave))
+        }
+        GenerateCmd::Pulse {
+            pin,
+            width,
+            delay,
+            period,
+            count,
+            timing,
+        } => {
+            let train = PulseTrain {
+                delay_ns: opt_ns(delay)?,
+                width_ns: ns(parse_duration_ns(&width))?,
+                period_ns: period
+                    .as_deref()
+                    .map(parse_duration_ns)
+                    .transpose()
+                    .map_err(anyhow::Error::msg)?,
+                count,
+            };
+            (pin, timing, Plan::Pulse(train))
+        }
+        GenerateCmd::Sine {
+            pin,
+            offset,
+            amplitude,
+            frequency,
+            update_interval,
+            duration,
+            delay,
+            timing,
+        } => {
+            let period = ns(parse_period_ns(&frequency))?;
+            let dur = ns(parse_duration_ns(&duration))?;
+            let wave = Wave {
+                shape: WaveShape::Sine {
+                    period_ns: period,
+                    step_ns: ns(parse_duration_ns(&update_interval))?,
+                    offset_uv: uv(&offset)?,
+                    amplitude_uv: uv(&amplitude)?,
+                    count: periods(dur, period)?,
+                },
+                release: false,
+            };
+            (pin, timing, Plan::Wave(opt_ns(delay)?, wave))
+        }
+        GenerateCmd::Ramp {
+            pin,
+            from,
+            to,
+            duration,
+            update_interval,
+            delay,
+            timing,
+        } => {
+            let wave = Wave {
+                shape: WaveShape::Ramp {
+                    from_uv: uv(&from)?,
+                    to_uv: uv(&to)?,
+                    duration_ns: ns(parse_duration_ns(&duration))?,
+                    step_ns: ns(parse_duration_ns(&update_interval))?,
+                },
+                release: false,
+            };
+            (pin, timing, Plan::Wave(opt_ns(delay)?, wave))
+        }
+    };
+
+    let mut client = timing::connect(socket, timing::hello(&timing_args, false)?).await?;
+    let id = client.resolve_drivable(&pin)?.id;
+    let schedule = build.schedule(&id, client.max_deferred())?;
+    let submitted = timing::play(&mut client, &schedule, &id).await?;
+    println!("{pin}: {}", timing::describe(&schedule, &submitted));
+    Ok(())
+}
+
+/// What to place on the pin, before its protocol id is known.
+enum Plan {
+    Pulse(PulseTrain),
+    Wave(i64, Wave),
+}
+
+impl Plan {
+    fn schedule(&self, id: &str, max_deferred: usize) -> Result<Schedule> {
+        Ok(match self {
+            Plan::Pulse(train) => plan_pulse(id, train, max_deferred)?,
+            Plan::Wave(delay, wave) => plan_wave(id, *delay, wave, max_deferred)?,
+        })
+    }
+}
+
+fn ns(r: Result<i64, String>) -> Result<i64> {
+    r.map_err(anyhow::Error::msg)
+}
+
+fn opt_ns(text: Option<String>) -> Result<i64> {
+    let delay = text
+        .as_deref()
+        .map(parse_duration_ns)
+        .transpose()
+        .map_err(anyhow::Error::msg)?
+        .unwrap_or(0);
+    if delay < 0 {
+        bail!("--delay is a time from now, not negative");
+    }
+    Ok(delay)
+}
+
+fn uv(text: &str) -> Result<i64> {
+    Ok(Microvolts::parse(text).map_err(anyhow::Error::msg)?.get())
+}
+
+/// Whole periods in `duration_ns`, at least one.
+fn periods(duration_ns: i64, period_ns: i64) -> Result<u64> {
+    if period_ns <= 0 || duration_ns <= 0 {
+        bail!("duration and period must be positive");
+    }
+    Ok(u64::try_from((duration_ns / period_ns).max(1))?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use qsi_protocol::{Action, Drive};
+
+    #[test]
+    fn pulse_plan_is_in_virtual_time() {
+        let plan = Plan::Pulse(PulseTrain {
+            delay_ns: 5_000,
+            width_ns: 1_000,
+            period_ns: Some(4_000),
+            count: 2,
+        });
+        let s = plan.schedule("J1-2", 4096).unwrap();
+        let steps: Vec<(i64, &Action)> = s
+            .steps()
+            .iter()
+            .map(|st| (st.offset_ns, &st.action))
+            .collect();
+        assert_eq!(
+            steps,
+            vec![
+                (5_000, &Action::Drive(Drive::Strong(1))),
+                (6_000, &Action::Drive(Drive::Strong(0))),
+                (9_000, &Action::Drive(Drive::Strong(1))),
+                (10_000, &Action::Drive(Drive::Strong(0))),
+            ]
+        );
+    }
+
+    #[test]
+    fn long_pwm_is_one_wave() {
+        let wave = Wave {
+            shape: WaveShape::Square {
+                period_ns: 1_000,
+                high_ns: 500,
+                count: periods(10_000_000, 1_000).unwrap(),
+            },
+            release: true,
+        };
+        let s = Plan::Wave(0, wave).schedule("J1-2", 4096).unwrap();
+        assert_eq!(s.steps().len(), 1);
+        assert_eq!(s.end_ns(), 10_000_000);
+    }
+
+    #[test]
+    fn options_are_checked() {
+        assert!(opt_ns(Some("-1ms".into())).is_err());
+        assert_eq!(opt_ns(None).unwrap(), 0);
+        assert!(periods(0, 10).is_err());
+        assert_eq!(periods(5, 10).unwrap(), 1);
+    }
+}

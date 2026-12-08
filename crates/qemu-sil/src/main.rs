@@ -5,6 +5,8 @@
 //! chardev; QMP is only for machine lifecycle.
 
 mod cli;
+mod generate;
+mod timing;
 
 use anyhow::{bail, Context, Result};
 use clap::Parser;
@@ -13,9 +15,8 @@ use qsi_capture::{
     measure_channel, write_event_csv, write_sigrok, write_vcd, write_wide_csv, CaptureEvent,
     JsonlWriter, NativeHeader, NativeWriter, SigrokOptions, VcdOptions,
 };
-use qsi_client::{Client, DigitalState, Event, FaultKind, Hello, Microvolts, Qmp, Wave, WaveShape};
-use qsi_protocol::{high_ns_from_duty, parse_duration_ns, parse_period_ns, Drive};
-use qsi_signal::{expand_pulse, expand_wave, prefer_compact};
+use qsi_client::{Client, DigitalState, Event, FaultKind, Hello, Microvolts, Qmp};
+use qsi_protocol::{parse_duration_ns, parse_period_ns};
 use qsi_test::{load_scenario, run_scenario, write_junit, Outcome};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -45,7 +46,7 @@ async fn run() -> Result<i32> {
         Command::Analog(cmd) => analog_cmd(&cli.socket, cmd).await?,
         Command::Fault(cmd) => fault_cmd(&cli.socket, cmd).await?,
         Command::Capture(cmd) => capture_cmd(&cli.socket, cmd).await?,
-        Command::Generate(cmd) => generate_cmd(&cli.socket, cmd).await?,
+        Command::Generate(cmd) => generate::run(&cli.socket, cmd).await?,
         Command::Convert(cmd) => convert_cmd(cmd)?,
         Command::Test(cmd) => return test_cmd(&cli.socket, cmd).await,
         Command::Qmp(cmd) => qmp_cmd(cli.qmp.as_deref(), cmd).await?,
@@ -361,129 +362,6 @@ fn write_capture(
             }
         }
         _ => bail!("unsupported capture format for {}", path.display()),
-    }
-    Ok(())
-}
-
-async fn generate_cmd(socket: &Path, cmd: cli::GenerateCmd) -> Result<()> {
-    let mut client = connect_hello(socket, Hello::default()).await?;
-    match cmd {
-        cli::GenerateCmd::Pwm {
-            pin,
-            frequency,
-            duty,
-            duration,
-        } => {
-            let period = parse_period_ns(&frequency).map_err(anyhow::Error::msg)?;
-            let high = high_ns_from_duty(&duty, period).map_err(anyhow::Error::msg)?;
-            let dur = parse_duration_ns(&duration).map_err(anyhow::Error::msg)?;
-            let count = (dur / period).max(1) as u64;
-            let wave = Wave {
-                shape: WaveShape::Square {
-                    period_ns: period,
-                    high_ns: high,
-                    count,
-                },
-                release: true,
-            };
-            schedule_wave(&mut client, &pin, &wave).await?;
-        }
-        cli::GenerateCmd::Pulse { pin, width, delay } => {
-            let width = parse_duration_ns(&width).map_err(anyhow::Error::msg)?;
-            let delay = delay
-                .as_deref()
-                .map(parse_duration_ns)
-                .transpose()
-                .map_err(anyhow::Error::msg)?
-                .unwrap_or(0);
-            let edges = expand_pulse(width, delay).map_err(anyhow::Error::msg)?;
-            // Absolute times need a base; without lockstep, apply relative to "now"
-            // by omitting t on the first edge and using host sleep for the rest
-            // is wrong. Send timed drives with t omitted for immediate, and
-            // for delayed edges use deferred times only in lockstep. Here we
-            // drive immediately then sleep for width — only for free mode pulse.
-            client
-                .drive(&client.resolve(&pin)?.id, Drive::Strong(1), None)
-                .await?;
-            tokio::time::sleep(std::time::Duration::from_nanos(width as u64)).await;
-            client
-                .drive(&client.resolve(&pin)?.id, Drive::Strong(0), None)
-                .await?;
-            let _ = edges;
-            let _ = delay;
-        }
-        cli::GenerateCmd::Sine {
-            pin,
-            offset,
-            amplitude,
-            frequency,
-            update_interval,
-            duration,
-        } => {
-            let period = parse_period_ns(&frequency).map_err(anyhow::Error::msg)?;
-            let step = parse_duration_ns(&update_interval).map_err(anyhow::Error::msg)?;
-            let dur = parse_duration_ns(&duration).map_err(anyhow::Error::msg)?;
-            let count = (dur / period).max(1) as u64;
-            let wave = Wave {
-                shape: WaveShape::Sine {
-                    period_ns: period,
-                    step_ns: step,
-                    offset_uv: Microvolts::parse(&offset)
-                        .map_err(anyhow::Error::msg)?
-                        .get(),
-                    amplitude_uv: Microvolts::parse(&amplitude)
-                        .map_err(anyhow::Error::msg)?
-                        .get(),
-                    count,
-                },
-                release: false,
-            };
-            schedule_wave(&mut client, &pin, &wave).await?;
-        }
-        cli::GenerateCmd::Ramp {
-            pin,
-            from,
-            to,
-            duration,
-            update_interval,
-        } => {
-            let wave = Wave {
-                shape: WaveShape::Ramp {
-                    from_uv: Microvolts::parse(&from).map_err(anyhow::Error::msg)?.get(),
-                    to_uv: Microvolts::parse(&to).map_err(anyhow::Error::msg)?.get(),
-                    duration_ns: parse_duration_ns(&duration).map_err(anyhow::Error::msg)?,
-                    step_ns: parse_duration_ns(&update_interval).map_err(anyhow::Error::msg)?,
-                },
-                release: false,
-            };
-            schedule_wave(&mut client, &pin, &wave).await?;
-        }
-    }
-    Ok(())
-}
-
-async fn schedule_wave(client: &mut Client, pin: &str, wave: &Wave) -> Result<()> {
-    // QEMU plays WAVE since 76697269af; it is the normal path when the
-    // expanded drives would not fit in the bridge's deferred queue.
-    let max_deferred = client
-        .ready()
-        .map(|r| r.max_deferred as usize)
-        .unwrap_or(qsi_signal::BRIDGE_MAX_DEFERRED);
-    if prefer_compact(wave, max_deferred) {
-        client.wave(pin, wave, None).await?;
-        return Ok(());
-    }
-    let edges = expand_wave(wave).map_err(anyhow::Error::msg)?;
-    let id = client.resolve(pin)?.id;
-    // Without a known virtual-time base, apply the first edge now and the
-    // rest as soon as possible with increasing host delays only when the
-    // bridge is in free mode and t is omitted — that is not simulation
-    // time. Require timed drives relative to a SAMPLE of current time.
-    let now = client.sample(&id).await?.t;
-    for edge in edges {
-        client
-            .drive(&id, edge.drive, Some(now + edge.t_offset_ns))
-            .await?;
     }
     Ok(())
 }
