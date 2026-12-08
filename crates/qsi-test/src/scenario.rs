@@ -1,7 +1,7 @@
 // e200 fork only. Not an upstream QEMU file.
 
 use crate::assert::{evaluate, AssertionResult, Outcome};
-use qsi_capture::{measure_channel, CaptureEvent};
+use qsi_capture::CaptureEvent;
 use qsi_client::{Client, DigitalState, Event, Hello};
 use qsi_protocol::{parse_duration_ns, Drive, FaultKind, Microvolts};
 use serde::Deserialize;
@@ -258,9 +258,6 @@ pub async fn run_scenario(
     } else {
         None
     };
-
-    // Keep measure_channel linked for assertion helpers.
-    let _ = watch.iter().map(|p| measure_channel(&events, p)).count();
 
     Ok(ScenarioReport {
         name: sc.name.clone(),
