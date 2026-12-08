@@ -28,3 +28,8 @@
 #![deny(missing_docs)]
 #![deny(warnings)]
 
+mod capability;
+mod error;
+
+pub use capability::{Capability, CapabilitySet, Support};
+pub use error::{BusError, HalError};
