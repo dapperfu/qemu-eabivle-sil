@@ -31,7 +31,9 @@ pub fn expand_square(
         return Err(SignalError::Invalid("period must be positive".into()));
     }
     if high_ns < 0 || high_ns > period_ns {
-        return Err(SignalError::Invalid("high time is outside the period".into()));
+        return Err(SignalError::Invalid(
+            "high time is outside the period".into(),
+        ));
     }
     let mut out = Vec::new();
     for i in 0..count {
@@ -92,11 +94,15 @@ fn analog_samples(
     sample: impl Fn(i64) -> i64,
 ) -> Result<Vec<TimedDrive>, SignalError> {
     if period_ns <= 0 || step_ns <= 0 {
-        return Err(SignalError::Invalid("period and step must be positive".into()));
+        return Err(SignalError::Invalid(
+            "period and step must be positive".into(),
+        ));
     }
     let steps_per = period_ns / step_ns;
     if steps_per <= 0 {
-        return Err(SignalError::Invalid("step is longer than the period".into()));
+        return Err(SignalError::Invalid(
+            "step is longer than the period".into(),
+        ));
     }
     let mut out = Vec::new();
     for i in 0..count {
@@ -173,7 +179,9 @@ pub fn expand_ramp(
     step_ns: i64,
 ) -> Result<Vec<TimedDrive>, SignalError> {
     if duration_ns <= 0 || step_ns <= 0 {
-        return Err(SignalError::Invalid("duration and step must be positive".into()));
+        return Err(SignalError::Invalid(
+            "duration and step must be positive".into(),
+        ));
     }
     let steps = duration_ns / step_ns;
     let mut out = Vec::with_capacity((steps + 1) as usize);
@@ -198,9 +206,20 @@ pub const DEFERRED_SOFT_LIMIT: usize = 4096;
 
 pub fn prefer_compact(wave: &Wave) -> bool {
     let edges = match &wave.shape {
-        WaveShape::Square { count, high_ns, period_ns, .. } => {
-            let per = if *high_ns == 0 || *high_ns == *period_ns { 1 } else { 2 };
-            (*count as usize).saturating_mul(per).saturating_add(usize::from(wave.release))
+        WaveShape::Square {
+            count,
+            high_ns,
+            period_ns,
+            ..
+        } => {
+            let per = if *high_ns == 0 || *high_ns == *period_ns {
+                1
+            } else {
+                2
+            };
+            (*count as usize)
+                .saturating_mul(per)
+                .saturating_add(usize::from(wave.release))
         }
         WaveShape::Sine {
             period_ns,
