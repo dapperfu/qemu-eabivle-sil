@@ -7,10 +7,12 @@
 //! represent, edges merged by resampling. An empty loss list means the
 //! conversion kept everything the format was asked to carry.
 
+use serde::Serialize;
 use std::fmt;
 
 /// What kind of information an export lost.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum LossKind {
     /// Analog (microvolt) samples not written.
     AnalogDropped,
@@ -46,7 +48,7 @@ impl LossKind {
 }
 
 /// One loss: what, where, how many, and a sentence for a person.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Loss {
     pub kind: LossKind,
     /// Channel the loss applies to; `None` for the whole export.
@@ -57,7 +59,7 @@ pub struct Loss {
 }
 
 /// What an exporter wrote and what it lost.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct ExportReport {
     /// Format name, for example `vcd` or `sigrok`.
     pub format: String,
