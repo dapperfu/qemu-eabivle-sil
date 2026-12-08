@@ -18,7 +18,9 @@ This script checks what StrictDoc does not know about:
 - every SRS requirement names an SSS parent, every STD case names the
   SRS or IRS requirement it verifies;
 - orphans: an SSS requirement with no SRS or IRS child, or an SRS/IRS
-  requirement no STD case verifies.
+  requirement no STD case verifies. An orphan is reported once the
+  document type that should hold the child exists, so the SSS, SRS and
+  STD can each be added in a commit of its own.
 
 Usage: check_taxa.py REQUIREMENTS_DIR
 Exit status 0 when every check passes, 1 otherwise.
@@ -172,6 +174,7 @@ def main(argv):
                     continue
                 requirements[uid] = (series, where, node["parents"])
 
+    present = {series for series, _where, _parents in requirements.values()}
     replaced_by = {}
     children = {}
     for uid, (series, where, parents) in sorted(requirements.items()):
@@ -220,10 +223,11 @@ def main(argv):
         if latest(uid) != uid:
             continue  # replaced; its successor carries the links
         kids = [requirements[k][0] for k in children.get(uid, [])]
-        if series == "SSS" and not {"SRS", "IRS"} & set(kids):
+        if (series == "SSS" and {"SRS", "IRS"} & present
+                and not {"SRS", "IRS"} & set(kids)):
             errors.append("%s: orphan: no SRS or IRS requirement allocates %s"
                           % (where, uid))
-        if series in ("SRS", "IRS") and "STD" not in kids:
+        if series in ("SRS", "IRS") and "STD" in present and "STD" not in kids:
             errors.append("%s: orphan: no STD case verifies %s" % (where, uid))
 
     for message in errors:
