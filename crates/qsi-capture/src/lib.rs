@@ -9,6 +9,7 @@ mod jsonl;
 mod measure;
 mod native;
 mod pwm;
+mod report;
 mod signal;
 mod sigrok;
 mod spi;
@@ -24,6 +25,7 @@ pub use jsonl::JsonlWriter;
 pub use measure::{measure_channel, Measurement};
 pub use native::{NativeHeader, NativeWriter, QSI_VERSION};
 pub use pwm::{decode_pwm, PwmCycle, PwmDecode};
+pub use report::{ExportReport, Loss, LossKind};
 pub use signal::{logic_level, merge_edges, Edge, Glitch, MergedEdge, Signal};
 pub use sigrok::{write_sigrok, SigrokOptions};
 pub use spi::{
