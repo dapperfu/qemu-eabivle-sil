@@ -116,7 +116,7 @@ pub fn high_ns_from_duty(duty: &str, period_ns: i64) -> Result<i64, String> {
     }
     // Thousandths of a percent: 25% -> 25000, 25.5% -> 25500.
     let milli_pct = parse_fixed(num, 1_000)?;
-    if milli_pct < 0 || milli_pct > 100_000 {
+    if !(0..=100_000).contains(&milli_pct) {
         return Err("duty is outside 0% to 100%".into());
     }
     let high = (i128::from(period_ns) * i128::from(milli_pct) + 50_000) / 100_000;
