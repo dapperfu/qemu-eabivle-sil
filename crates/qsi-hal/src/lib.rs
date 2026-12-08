@@ -30,6 +30,7 @@
 
 mod capability;
 mod error;
+mod fidelity;
 mod ids;
 mod observe;
 mod ownership;
@@ -37,6 +38,7 @@ mod units;
 
 pub use capability::{Capability, CapabilitySet, Support};
 pub use error::{BusError, HalError};
+pub use fidelity::{Fidelity, FidelityReport};
 pub use ids::{EndpointKind, NetName, PadName, PhysicalKey, Signal, SignalName};
 pub use observe::{AdcSample, Direction, Edge, LogicValue, Observation, PadState, Pull};
 pub use ownership::{Owner, Pin, ResourceTable};
