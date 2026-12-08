@@ -37,7 +37,7 @@ pub use spi::{
 pub use uart::{
     decode_uart, uart_synth, Parity, StopBits, UartConfig, UartDecode, UartEvent, UartEventKind,
 };
-pub use vcd_out::{write_vcd, VcdOptions};
+pub use vcd_out::{read_vcd, write_vcd, VcdOptions, VCD_ANALOG_SUFFIX};
 
 use qsi_protocol::Observe;
 use thiserror::Error;
