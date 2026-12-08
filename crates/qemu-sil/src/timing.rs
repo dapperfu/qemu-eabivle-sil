@@ -64,11 +64,16 @@ pub(crate) async fn play(
     probe: &str,
 ) -> Result<Submitted> {
     let submitted = client.submit(schedule).await?;
-    client
-        .wait_until(submitted.end_ns, probe)
-        .await
-        .context("waiting in virtual time for the schedule to finish")?;
-    Ok(submitted)
+    match client.wait_until(submitted.end_ns, probe).await {
+        Ok(()) => Ok(submitted),
+        Err(qsi_client::Error::Timeout) if !client.is_lockstep() => Err(anyhow::anyhow!(
+            "virtual time did not reach {} ns: the machine is not running. A lockstep \
+             session leaves it paused when it disconnects (e200-sil.rst, Disconnecting); \
+             use --lockstep, or resume it with `qemu-sil --qmp PATH qmp cont`",
+            submitted.end_ns
+        )),
+        Err(e) => Err(e).context("waiting in virtual time for the schedule to finish"),
+    }
 }
 
 /// One line about what was scheduled where in virtual time.
