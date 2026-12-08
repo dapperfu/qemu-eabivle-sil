@@ -46,7 +46,8 @@ impl Qmp {
         self.write.flush().await?;
         loop {
             let text = self.read_line().await?;
-            let value: Value = serde_json::from_str(&text).map_err(|e| Error::Message(e.to_string()))?;
+            let value: Value =
+                serde_json::from_str(&text).map_err(|e| Error::Message(e.to_string()))?;
             if value.get("id").and_then(Value::as_u64) != Some(id) {
                 continue;
             }
