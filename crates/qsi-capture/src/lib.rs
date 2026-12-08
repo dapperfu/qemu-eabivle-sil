@@ -10,6 +10,7 @@ mod measure;
 mod native;
 mod signal;
 mod sigrok;
+mod spi;
 mod vcd_out;
 
 pub use csv_out::{write_event_csv, write_wide_csv};
@@ -22,6 +23,10 @@ pub use measure::{measure_channel, Measurement};
 pub use native::{NativeHeader, NativeWriter, QSI_VERSION};
 pub use signal::{logic_level, merge_edges, Edge, Glitch, MergedEdge, Signal};
 pub use sigrok::{write_sigrok, SigrokOptions};
+pub use spi::{
+    decode_spi, BitOrder, SpiConfig, SpiDecode, SpiError, SpiEvent, SpiEventKind, SpiSynth,
+    SpiTransaction,
+};
 pub use vcd_out::{write_vcd, VcdOptions};
 
 use qsi_protocol::Observe;
