@@ -1,6 +1,6 @@
 // e200 fork only. Not an upstream QEMU file.
 
-use crate::{vcd_scalar, CaptureError, CaptureEvent};
+use crate::{vcd_scalar, CaptureError, CaptureEvent, ExportReport, LossKind};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::BufWriter;
@@ -22,7 +22,9 @@ pub fn write_vcd(
     path: impl AsRef<Path>,
     events: &[CaptureEvent],
     opts: &VcdOptions,
-) -> Result<(), CaptureError> {
+) -> Result<ExportReport, CaptureError> {
+    let mut report = ExportReport::new("vcd");
+    let mut analog: BTreeMap<String, u64> = BTreeMap::new();
     let pins: BTreeSet<String> = events.iter().map(|e| e.channel().to_string()).collect();
     let file = BufWriter::new(File::create(path)?);
     let mut writer = vcd::Writer::new(file);
@@ -40,6 +42,7 @@ pub fn write_vcd(
     let mut t_written: Option<u64> = None;
     for ev in events {
         if ev.observe.uv.is_some() {
+            *analog.entry(ev.channel().to_string()).or_default() += 1;
             continue;
         }
         let pin = ev.channel().to_string();
@@ -56,7 +59,16 @@ pub fn write_vcd(
             t_written = Some(t);
         }
         writer.change_scalar(*code, val)?;
+        report.records += 1;
         last.insert(pin, val);
     }
-    Ok(())
+    for (pin, n) in &analog {
+        report.add(
+            LossKind::AnalogDropped,
+            Some(pin),
+            *n,
+            "events with a voltage are not written to VCD",
+        );
+    }
+    Ok(report)
 }

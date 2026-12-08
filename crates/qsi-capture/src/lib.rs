@@ -4,6 +4,7 @@
 //! harness socket; it only writes what a client already observed.
 
 mod csv_out;
+mod export;
 mod i2c;
 mod jsonl;
 mod measure;
@@ -17,6 +18,7 @@ mod uart;
 mod vcd_out;
 
 pub use csv_out::{write_event_csv, write_wide_csv};
+pub use export::{export_capture, ExportOptions, DEFAULT_SIGROK_RATE_HZ};
 pub use i2c::{
     decode_i2c, I2cConfig, I2cDecode, I2cError, I2cEvent, I2cEventKind, I2cLine, I2cSegment,
     I2cSynth, I2cTiming, I2cTransaction,
@@ -52,6 +54,9 @@ pub enum CaptureError {
     Zip(#[from] zip::result::ZipError),
     #[error("{0}")]
     Format(String),
+    /// An operation the capture tools do not provide; never a silent no-op.
+    #[error("unsupported: {0}")]
+    Unsupported(String),
 }
 
 #[derive(Clone, Debug)]

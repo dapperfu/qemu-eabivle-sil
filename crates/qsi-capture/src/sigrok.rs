@@ -4,7 +4,7 @@
 //! irregular events are converted onto a requested grid. A warning is
 //! returned when the grid can hide edges. Keep the event capture too.
 
-use crate::{CaptureError, CaptureEvent};
+use crate::{CaptureError, CaptureEvent, ExportReport, LossKind};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::File;
 use std::io::{Cursor, Write};
@@ -17,18 +17,11 @@ pub struct SigrokOptions {
     pub sample_rate_hz: u64,
 }
 
-#[derive(Clone, Debug)]
-pub struct SigrokReport {
-    pub samples: u64,
-    pub channels: usize,
-    pub hidden_edges: u64,
-}
-
 pub fn write_sigrok(
     path: impl AsRef<Path>,
     events: &[CaptureEvent],
     opts: &SigrokOptions,
-) -> Result<SigrokReport, CaptureError> {
+) -> Result<ExportReport, CaptureError> {
     if opts.sample_rate_hz == 0 {
         return Err(CaptureError::Format("sample rate must be positive".into()));
     }
@@ -124,9 +117,22 @@ pub fn write_sigrok(
     zip.write_all(logic.get_ref())?;
     zip.finish()?;
 
-    Ok(SigrokReport {
-        samples: n_samples,
-        channels: pins.len(),
-        hidden_edges: hidden,
-    })
+    let mut report = ExportReport::new("sigrok");
+    report.records = n_samples;
+    report.add(
+        LossKind::SameBinEdges,
+        None,
+        hidden,
+        format!(
+            "transitions share a sample bin at {} Hz; keep the event capture",
+            opts.sample_rate_hz
+        ),
+    );
+    report.add(
+        LossKind::AnalogDropped,
+        None,
+        events.iter().filter(|e| e.observe.uv.is_some()).count() as u64,
+        "events with a voltage are not written",
+    );
+    Ok(report)
 }

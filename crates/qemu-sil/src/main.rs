@@ -9,10 +9,7 @@ mod cli;
 use anyhow::{bail, Context, Result};
 use clap::Parser;
 use cli::{Cli, Command};
-use qsi_capture::{
-    measure_channel, write_event_csv, write_sigrok, write_vcd, write_wide_csv, CaptureEvent,
-    JsonlWriter, NativeHeader, NativeWriter, SigrokOptions, VcdOptions,
-};
+use qsi_capture::{export_capture, measure_channel, CaptureEvent, ExportOptions};
 use qsi_client::{Client, DigitalState, Event, FaultKind, Hello, Microvolts, Qmp, Wave, WaveShape};
 use qsi_protocol::{high_ns_from_duty, parse_duration_ns, parse_period_ns, Drive};
 use qsi_signal::{expand_pulse, expand_wave, prefer_compact};
@@ -311,56 +308,30 @@ fn write_capture(
     sample_rate: Option<&str>,
     interval: Option<&str>,
 ) -> Result<()> {
-    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    match ext {
-        "vcd" => write_vcd(path, events, &VcdOptions::default())?,
-        "csv" => {
-            if let Some(iv) = interval {
-                let ns = parse_duration_ns(iv).map_err(anyhow::Error::msg)?;
-                write_wide_csv(path, events, ns)?;
-            } else {
-                write_event_csv(path, events)?;
-            }
-        }
-        "jsonl" => {
-            let mut w = JsonlWriter::create(path)?;
-            for ev in events {
-                w.write_event(ev)?;
-            }
-            w.flush()?;
-        }
-        "qsi" => {
-            let mut w = NativeWriter::create(path, &NativeHeader::default())?;
-            for ev in events {
-                w.write_event(ev)?;
-            }
-            w.flush()?;
-        }
-        "sr" => {
-            let hz = sample_rate
-                .map(|s| {
-                    // Accept 10MHz or bare integer Hz.
-                    if let Ok(p) = parse_period_ns(s) {
-                        Ok((1_000_000_000 / p) as u64)
-                    } else {
-                        s.trim()
-                            .trim_end_matches("Hz")
-                            .trim_end_matches("hz")
-                            .parse::<u64>()
-                            .map_err(|e| anyhow::anyhow!("{e}"))
-                    }
-                })
-                .transpose()?
-                .unwrap_or(1_000_000);
-            let report = write_sigrok(path, events, &SigrokOptions { sample_rate_hz: hz })?;
-            if report.hidden_edges > 0 {
-                eprintln!(
-                    "warning: {} transitions share a sample bin at {hz} Hz; keep the event capture",
-                    report.hidden_edges
-                );
-            }
-        }
-        _ => bail!("unsupported capture format for {}", path.display()),
+    let opts = ExportOptions {
+        sample_rate_hz: sample_rate
+            .map(|s| {
+                // Accept 10MHz or bare integer Hz.
+                if let Ok(p) = parse_period_ns(s) {
+                    Ok((1_000_000_000 / p) as u64)
+                } else {
+                    s.trim()
+                        .trim_end_matches("Hz")
+                        .trim_end_matches("hz")
+                        .parse::<u64>()
+                        .map_err(|e| anyhow::anyhow!("{e}"))
+                }
+            })
+            .transpose()?,
+        interval_ns: interval
+            .map(parse_duration_ns)
+            .transpose()
+            .map_err(anyhow::Error::msg)?,
+        ..Default::default()
+    };
+    let report = export_capture(path, events, &opts)?;
+    for line in report.lines() {
+        eprintln!("warning: lossy conversion: {line}");
     }
     Ok(())
 }
