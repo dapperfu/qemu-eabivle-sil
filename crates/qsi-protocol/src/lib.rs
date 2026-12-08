@@ -5,11 +5,13 @@
 //! `docs/system/ppc/e200-sil.rst` in the QEMU tree. This crate frames
 //! those messages. It does not open a socket.
 
+mod codec;
 mod error;
 mod frame;
 mod request;
 mod units;
 
+pub use codec::LineDecoder;
 pub use error::{ErrorCode, WireError};
 pub use frame::{
     check_contiguous, incoming_seqs, AdcReading, Frame, Observe, ProtocolError, MAX_LINE, VERSION,

@@ -16,6 +16,12 @@ pub enum ProtocolError {
     BadJson(#[from] serde_json::Error),
     #[error("a frame has at most {max} bytes, this one has {len}")]
     LineTooLong { len: usize, max: usize },
+    /// The line is not UTF-8; `offset` is the length of its valid prefix.
+    #[error("the frame is not UTF-8 after byte {offset}")]
+    BadUtf8 { offset: usize },
+    /// The stream ended inside a frame of `len` bytes.
+    #[error("the stream ended inside a frame after {len} bytes")]
+    Truncated { len: usize },
     #[error("{0}")]
     Invalid(String),
 }
