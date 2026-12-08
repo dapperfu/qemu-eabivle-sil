@@ -10,6 +10,7 @@ members = [
     "crates/qsi-signal",
     "crates/qsi-test",
     "crates/qemu-sil",
+    "crates/qsi-hal",
 ]
 
 [workspace.package]

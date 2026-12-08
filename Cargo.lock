@@ -376,6 +376,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "qsi-hal"
+version = "0.1.0"
+dependencies = [
+ "qsi-protocol",
+ "thiserror",
+]
+
+[[package]]
 name = "qsi-protocol"
 version = "0.1.0"
 dependencies = [
