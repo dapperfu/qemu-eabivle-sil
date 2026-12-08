@@ -15,6 +15,6 @@ pub use inventory::{
 };
 pub use qmp::Qmp;
 pub use qsi_protocol::{
-    AdcReading, Continue, Drive, ErrorCode, FaultKind, Frame, Hello, Microvolts, Observe, Schedule,
-    Voltage, Wave, WaveShape, WireError,
+    Action, AdcReading, Continue, Drive, ErrorCode, FaultKind, Frame, Hello, Microvolts, Observe,
+    Schedule, Voltage, Wave, WaveShape, WireError,
 };
