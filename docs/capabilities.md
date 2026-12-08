@@ -17,6 +17,7 @@ repeats it.
 ## CLI commands
 
 Global options: `--socket` (default `/tmp/sil.sock`) and `--qmp`.
+Binary name: `qemu-eabivle-sil` (also built as `target/release/qemu-eabivle-sil`).
 
 | Command | Implemented | Verified | Notes |
 | --- | --- | --- | --- |
@@ -25,22 +26,36 @@ Global options: `--socket` (default `/tmp/sil.sock`) and `--qmp`.
 | `pin get` | yes | check-sil (rejection of unknown names) | |
 | `pin set`, `pin release` | yes | manual | Released when the process exits (`on_disconnect release`) |
 | `pin set-many` | yes | manual | Applies several drives on one connection |
-| `pin watch` | yes | no | `--seconds` is host wall-clock time, not virtual time |
+| `pin watch` | yes | no | `--seconds` is host wall-clock time (UI watchdog only) |
 | `analog set`, `analog get` | yes | manual (`get`) | QEMU refuses voltages outside the I/O supply (3.3 V on DEVKIT-MPC5744P) |
-| `fault inject` | partial | unit (request encoding) | `--duration` uses a host sleep, and `--at` is taken as absolute virtual time (handoff item 7) |
-| `capture` | yes | unit (duty measurement) | `--lockstep` or free mode; the format follows the output file's extension |
-| `generate pwm`, `sine`, `ramp` | yes | unit (PWM edge expansion) | Timed `DRIVE`s, or compact `WAVE` beyond the 4096-entry queue |
-| `generate pulse` | partial | no | Host sleep between the high and low drives, and `--delay` is ignored (handoff item 6) |
+| `fault inject` | yes | unit (`plan_fault` virtual offsets) | `--at` / `--duration` are virtual-time offsets; no host sleep for the fault |
+| `capture` | yes | unit (duty measurement) | `--lockstep` or free mode; format follows output extension; `EDGE_BATCH` expanded |
+| `generate pwm`, `sine`, `ramp`, `pulse` | yes | unit (PWM / pulse planning) | Timed `DRIVE`s or compact `WAVE`; virtual time only |
 | `convert` | yes | no | JSONL or `.qsi` → CSV, VCD, JSONL, `.qsi`, Sigrok `.sr` |
-| `test run` | partial | no | YAML version 1, `timebase: simulation` only (handoff item 8) |
+| `decode`, `measure`, `trigger` | yes | unit (analyzers / measure) | Offline I2C/SPI/UART/PWM decode and edge stats |
+| `replay` | yes | unit / e2e (fake bridge) | CSV/JSONL/VCD/`.qsi` → nets in lockstep; `wall`/`hil` refused |
+| `test run` | yes | e2e (fake bridge) | YAML v1 migrated + v2; `timebase: simulation` only; JUnit |
+| `can encode`, `can bridge` | yes | unit | Pin-level Classic CAN; separate from `canbusN` |
 | `qmp status`, `reset`, `cont`, `quit` | yes | check-sil (`status`, `quit`) | Lifecycle only |
+| `i2c` / `spi` lab commands | partial | unit (bit-bang backend) | HAL bit-bang + decode; programmable devices and CLI in progress |
+
+## Laboratory HAL
+
+| Piece | Implemented | Verified | Notes |
+| --- | --- | --- | --- |
+| `qsi-hal` traits | yes | unit | Digital, analog, PWM, I2C, SPI, capabilities, fidelity |
+| `qsi-backend-sil` | yes | unit / integration | SIL socket backend; I2C/SPI bit-bang; device models partial |
+| HIL backend | no | — | `timebase: wall` / `hil` refused; traits reserved for later |
+| CLI routed through HAL | partial | — | Unifying; older path still uses `qsi-client` directly |
 
 ## Scenario assertions (`qsi-test`)
 
 `digital_state`, `rising_edge`, `falling_edge`, `edge_count`,
 `pwm_duty` (alias `duty_cycle`), `frequency` (alias `frequency_range`),
-`analog_range`. All are implemented. None is verified by an automated
-test.
+`analog_range`. Implemented; covered by runner e2e on a fake bridge.
+
+Plant co-simulation API (`Plant`) and trace replay are implemented as
+library APIs; HIL backends are not.
 
 ## Capture formats (`qsi-capture`)
 
@@ -48,27 +63,26 @@ JSONL, CSV (one row per event, or fixed-interval wide rows with
 `--interval`), VCD, native `.qsi` (a JSON header followed by JSONL),
 and Sigrok `.sr`. Sigrok export resamples onto a grid. It warns when
 transitions share a sample bin, which loses data. Formats are implemented
-but not validated with external tools such as PulseView or GTKWave.
+but not yet validated with external tools such as PulseView or GTKWave.
 
 ## Known issues
 
-- `EDGE_BATCH` is not expanded into edges. `qsi-client` returns it as
-  `Event::Other`, so batch-mode lockstep captures lose those edges
-  (handoff item 5).
-- The overflow error in `qemu-sil` still says "QEMU has no WAVE yet".
-  QEMU has implemented `WAVE` since `76697269af`, so the message is stale
-  (handoff item 4).
-- `examples/analog_control.yaml` drives 4.0 V, which is above the
-  board's 3.3 V I/O supply. QEMU refuses the request
-  (`4000000 uV is outside 0 to 3300000 uV`), and `test run` fails. The
-  scenario also never asserts its `PWM_OUTPUT` alias (handoff item 8).
-- `crates/qsi-client/src/client.rs` does not pass `cargo fmt --check` at
-  this revision, so `make fmt` fails until that file is formatted.
+- `examples/analog_control.yaml` historically drove 4.0 V above the
+  board's 3.3 V I/O supply; fix voltages and assert PWM when capability
+  allows.
+- Hardware timer PWM at pads (`PWM_CONFIG`) is still listed unsupported
+  by the QEMU bridge until FlexPWM/eTimer pad output is modelled.
+- Physical HIL is out of scope for the current SIL-only completion plan.
+- Requirements UIDs are specified in StrictDoc; code `Implements` /
+  `Verifies` comments are being added.
 
-## Planned
+## Planned / in progress
 
-These are not implemented. Each is listed with its plan phase:
-the laboratory HAL with SIL and HIL backends (2, 15), I2C and SPI
-physical and transaction access (4-6), trace replay and plant
-co-simulation (14), reset, snapshot and migration (16), and the Phase 18
-`check-*` targets other than `check-sil`.
+| Item | Plan phase |
+| --- | --- |
+| CLI fully on HAL; I2C/SPI device CLI | 2, 4–6 |
+| Seeded noise waveform | 9 |
+| QEMU FlexPWM pad output; mux enforcement | 10 |
+| Phase 18 `check-gpio` / `check-i2c` / … targets | 18 |
+| DEVKIT-MPC5748G SIL | 11 |
+| Physical HIL backend | 15 (deferred) |

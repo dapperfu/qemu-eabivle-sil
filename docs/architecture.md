@@ -46,8 +46,9 @@ QMP runs on its own socket and is used only for lifecycle (`status`,
 - QEMU's `READY` inventory (`conns`, `nets`, `parts`, `pads`) is the only
   source of pin names. There is no second pin database in Rust.
 - UART, CAN and network traffic stay on their QEMU backends.
-- Timed behaviour is meant to use QEMU virtual time, not host sleeps. Two
-  commands still use host sleeps (see [capabilities.md](capabilities.md)).
+- Timed stimuli use QEMU virtual time, not host sleeps. Host timers are
+  allowed only for connection timeouts, watchdogs and UI (for example
+  `pin watch --seconds`). See [capabilities.md](capabilities.md).
 
 ## Crates
 
@@ -60,12 +61,13 @@ All crates use edition 2021 and `rust-version = "1.83"`, and forbid
 | `qsi-client` | Async Unix-socket client (tokio), `READY` inventory and name resolution, a small QMP client | `qsi-protocol`, `tokio` |
 | `qsi-signal` | Expands square / PWM, pulse, sine, triangle, sawtooth and ramp into timed `DRIVE`s; chooses compact `WAVE` when expansion would exceed the bridge's deferred queue (4096) | `qsi-protocol` |
 | `qsi-capture` | Writes captures as JSONL, CSV (event or fixed-interval), VCD, native `.qsi`, Sigrok `.sr`; edge measurements (period, duty, frequency, jitter) | `qsi-protocol`, `csv`, `vcd`, `zip` |
-| `qsi-test` | Loads YAML scenarios (version 1, `timebase: simulation`), runs them in lockstep, evaluates assertions, writes JUnit | `qsi-client`, `qsi-capture`, `serde_yaml` |
-| `qemu-sil` | CLI (clap) that wires the crates together | all of the above |
+| `qsi-test` | Loads YAML scenarios (v1 migrate + v2, `timebase: simulation`), lockstep runner, JUnit, replay, plant API | `qsi-client`, `qsi-capture`, `serde_yaml` |
+| `qsi-hal` | Backend-independent laboratory HAL traits (digital, analog, PWM, I2C, SPI) | — |
+| `qsi-backend-sil` | SIL socket backend for `qsi-hal` (bit-bang I2C/SPI on nets) | `qsi-hal`, `qsi-client` |
+| `qsi-can` | Pin-level Classic CAN encoder / SocketCAN bridge | `qsi-client` |
+| `qemu-sil` | CLI (`qemu-eabivle-sil`) that wires the crates together | the crates above |
 
-The development plan (Phase 2) proposes a backend-independent laboratory
-HAL (`qsi-hal`, SIL and HIL backends). That HAL is planned and does not
-exist yet.
+A physical HIL backend is deferred; `timebase: wall` / `hil` are refused.
 
 ## Python reference client
 

@@ -98,8 +98,10 @@ build them):
 | `qsi-client` | Async Unix-socket client + READY inventory resolve + thin QMP. |
 | `qsi-signal` | Expand PWM / pulse / sine / triangle / saw / ramp; prefer compact `WAVE` when expansion would exceed the bridge deferred queue (4096). |
 | `qsi-capture` | Record / convert: JSONL, CSV, VCD, native `.qsi`, Sigrok `.sr`; edge measurements (period, duty, frequency, jitter). |
-| `qsi-test` | Load YAML scenarios (version 1, `timebase: simulation` only), run in lockstep, evaluate assertions, write JUnit. |
-| `qemu-sil` | CLI binary wiring the above. |
+| `qsi-test` | Load YAML scenarios (v1 + v2, `timebase: simulation`), lockstep, JUnit, replay, plant API. |
+| `qsi-hal` / `qsi-backend-sil` | Laboratory HAL traits and SIL socket backend (I2C/SPI bit-bang). |
+| `qsi-can` | Pin-level Classic CAN encoder / SocketCAN bridge. |
+| `qemu-sil` | CLI binary `qemu-eabivle-sil` wiring the above. |
 
 ### CLI surface
 
@@ -114,12 +116,13 @@ Global: `--socket` (default `/tmp/sil.sock`), optional `--qmp`.
 | `capture` | Collect OBSERVEs for a duration; free or `--lockstep`; write by extension |
 | `generate pwm\|pulse\|sine\|ramp` | Timed stimuli (`WAVE` or expanded DRIVEs) |
 | `convert` | JSONL / `.qsi` → other capture formats |
+| `decode` / `measure` / `trigger` | Offline analyzers |
+| `replay` | Trace replay onto board nets |
+| `can encode` / `can bridge` | Pin-level Classic CAN |
 | `test run` | YAML scenario(s); exit non-zero on fail; optional JUnit |
 | `qmp status\|reset\|cont\|quit` | Machine lifecycle on a separate QMP socket |
 
-Example only scenario: `examples/analog_control.yaml` (drives
-`net:ADC1_AN6`, asserts an early analog window; does not yet assert the
-named PWM output).
+Example scenarios live under `examples/` (GPIO, fault, analog, replay).
 
 ---
 
@@ -198,49 +201,39 @@ Bridge + board net state is **not migratable**.
   `include …/tools/qemu-sil/Makefile.include` (see below — currently
   broken)
 
+## Status: closed since the 2026-12-08 handoff
+
+These handoff items are done in source (re-verified 2026-12-08 during the
+feature-complete SIL plan). Docs that still said otherwise were stale.
+
+| ID | Item | Status |
+| --- | --- | --- |
+| 3 | Standalone README / docs | Done (this repo) |
+| 4 | Stale “no WAVE yet” path | Done — compact WAVE is the overflow path |
+| 5 | Expand `EDGE_BATCH` | Done — `qsi-client` expands to OBSERVE/DIAG |
+| 6 | `generate pulse` virtual time | Done |
+| 7 | `fault --at` / `--duration` virtual time | Done |
+| 8 | Scenario runner v2 / simulation | Done (wall/hil still refused; HIL deferred) |
+| 9 | CI (fmt/clippy/test) + `check-sil` | Done; Phase 18 `check-*` matrix in progress |
+| 10 | LICENSE GPL-2.0-or-later | Done |
+| 18 | Trace replay / plant API | Done as library + `replay` CLI |
+
 ## Status: still needs doing
 
-### Integration after the split (blocking)
+### Integration after the split
 
-1. **Wire this repo back to the QEMU tree** — choose one and document it:
-   - git submodule at `tools/qemu-sil`, or
-   - symlink / `SIL_SRC` override, or
-   - drop the QEMU Makefile include and point docs at this repo only.
+1. **Wire this repo back to the QEMU tree** via absolute `SIL_SRC` and
+   `-include $(SIL_SRC)/Makefile.include` (not an in-tree
+   `tools/qemu-sil`).
 2. **Fix QEMU docs and Makefile** that still assume in-tree
-   `tools/qemu-sil`:
-   - `Makefile` line including `tools/qemu-sil/Makefile.include`
-   - `docs/system/ppc/e200-sil.rst`
-   - `docs/sil.html` (build paths, GitHub link)
-3. **Rewrite this repo’s docs for standalone life** — root `README.md`
-   (missing), `docs/protocol.md` (broken relative link to
-   `e200-sil.rst`), `Makefile` / `Makefile.include` comments that still
-   say `tools/qemu-sil`.
+   `tools/qemu-sil` (`Makefile`, `docs/system/ppc/e200-sil.rst`,
+   `docs/sil.html`).
 
-### Client correctness / completeness
+### Client completeness (in progress)
 
-4. **Drop stale “no WAVE yet” path** — QEMU accepts `WAVE`; update
-   `qsi-signal` docs and `qemu-sil` `schedule_wave` error handling to
-   treat compact WAVE as the normal overflow path, not a missing feature.
-5. **Expand `EDGE_BATCH`** — `qsi-client` currently classifies it as
-   `Other` (“Expand later…”); batch lockstep captures need the edges.
-6. **`generate pulse`** — currently host-sleep high→low; should use
-   timed DRIVE / WAVE with virtual time (and honour delay).
-7. **`fault --at` / `--duration`** — simulation-time scheduling is
-   incomplete; duration uses host sleep, not virtual time.
-8. **Scenario runner** — only `timebase: simulation`, version 1; no
-   wall-clock / HIL timebase; expand examples (the analog scenario never
-   asserts PWM_OUTPUT).
-9. **More scenarios and CI** — no CI config in this repo; add at least
-   `cargo test` / clippy / fmt and one smoke against a running QEMU when
-   available.
-
-### License
-
-10. **Resolve MIT vs GPL** — root `LICENSE` is MIT; workspace
-    `Cargo.toml` says `GPL-2.0-or-later` (matching the QEMU-side SIL
-    files). Pick one and make LICENSE, crate licenses and headers agree.
-    If this stays a derivative of the QEMU fork’s SIL work, GPL-2.0-or-later
-    is the conservative match.
+8b. Expand examples (analog scenario voltages ≤ 3.3 V; assert PWM when
+    capability allows); I2C/SPI CLI and programmable devices; seeded noise;
+    CLI fully on `qsi-hal` / `qsi-backend-sil`; requirements UID comments.
 
 ### QEMU bridge / board fidelity (affects what SIL can claim)
 
@@ -252,7 +245,7 @@ From `docs/system/ppc/e200-sil.rst` and `plans/qemu-mpc5744p.md`:
     CAN traffic is not visible as OBSERVE edges.
 13. `PWM_CONFIG` / timer PWM *output* at the pins (FlexPWM, eTimer,
     eMIOS) not modelled.
-14. Bridge state not migrated.
+14. Bridge state not migrated (must refuse unsupported migration).
 15. `check-sil` not yet on a VLE image on e200z4251n3; no pad-interrupt
     path in `devkit_crt0.S`.
 16. Broader SoC gaps that SIL users will hit: clocks (XOSC/PLLDIG/MC_CGM/
@@ -261,9 +254,7 @@ From `docs/system/ppc/e200-sil.rst` and `plans/qemu-mpc5744p.md`:
 ### Product / HIL follow-through
 
 17. Same YAML / assertions driving the real DEVKIT (OpenSDA / adapters) —
-    designed for, not built.
-18. Trace replay from a captured file as a plant — called out as not done
-    in the plan’s SIL section.
+    designed for, **deferred** (SIL-only completion plan).
 19. MPC5748G board nets + SIL on `devkit-mpc5748g` when that machine
     matures.
 
@@ -275,7 +266,7 @@ From `docs/system/ppc/e200-sil.rst` and `plans/qemu-mpc5744p.md`:
 
 ```bash
 cd /projects/qemu-eabivle-sil
-make                 # release binary → target/release/qemu-sil
+make                 # release binary → target/release/qemu-eabivle-sil
 make check           # cargo test --workspace
 make clippy
 make fmt             # fmt --check
@@ -299,12 +290,12 @@ make -j$(nproc)
 ### Client against a running machine
 
 ```bash
-/projects/qemu-eabivle-sil/target/release/qemu-sil --socket /tmp/sil.sock info
-/projects/qemu-eabivle-sil/target/release/qemu-sil --socket /tmp/sil.sock pin list
-/projects/qemu-eabivle-sil/target/release/qemu-sil --socket /tmp/sil.sock pin set part:SW1 high
-/projects/qemu-eabivle-sil/target/release/qemu-sil --socket /tmp/sil.sock \
+/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket /tmp/sil.sock info
+/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin list
+/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin set part:SW1 high
+/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
     capture --pins led-red,led-green --duration 2s --output run.vcd --lockstep
-/projects/qemu-eabivle-sil/target/release/qemu-sil --socket /tmp/sil.sock \
+/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
     test run examples/analog_control.yaml --junit results.xml
 ```
 

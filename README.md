@@ -34,7 +34,7 @@ QEMU, you also need a `qemu-system-ppc` built from the fork's
 ```bash
 git clone https://github.com/dapperfu/qemu-eabivle-sil
 cd qemu-eabivle-sil
-make            # release CLI -> target/release/qemu-sil
+make            # release CLI -> target/release/qemu-eabivle-sil
 make check      # unit tests
 ```
 
@@ -52,24 +52,23 @@ qemu-system-ppc \
 Then drive it from the host:
 
 ```bash
-target/release/qemu-sil --socket /tmp/sil.sock info
-target/release/qemu-sil --socket /tmp/sil.sock pin list
-target/release/qemu-sil --socket /tmp/sil.sock pin get net:PB_SW1
-target/release/qemu-sil --socket /tmp/sil.sock \
+target/release/qemu-eabivle-sil --socket /tmp/sil.sock info
+target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin list
+target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin get net:PB_SW1
+target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
     capture --pins net:LED_RED,net:LED_GREEN --duration 2s \
     --output run.vcd --lockstep
-target/release/qemu-sil --socket /tmp/sil.sock \
+target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
     test run my_scenario.yaml --junit results.xml
-target/release/qemu-sil --qmp /tmp/qmp.sock qmp quit
+target/release/qemu-eabivle-sil --qmp /tmp/qmp.sock qmp quit
 ```
 
-`examples/analog_control.yaml` shows the scenario format. As shipped, it
-fails against current QEMU: its 4.0 V stimulus is above the board's 3.3 V
-I/O supply, and QEMU refuses it. See
+`examples/analog_control.yaml` shows the scenario format. Keep analog
+stimuli within the board I/O supply (3.3 V on DEVKIT-MPC5744P). See
 [docs/capabilities.md](docs/capabilities.md#known-issues).
 
 The default `on_disconnect` behaviour is `release`. Drives made by one
-`qemu-sil` process are released when that process exits. To hold a
+`qemu-eabivle-sil` process are released when that process exits. To hold a
 stimulus while checking a response, use a single command (`pin set-many`,
 `generate`, `capture`, `test run`).
 
