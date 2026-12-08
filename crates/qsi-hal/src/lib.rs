@@ -34,6 +34,7 @@ mod capability;
 mod digital;
 mod error;
 mod fidelity;
+mod i2c;
 mod ids;
 mod observe;
 mod ownership;
@@ -46,6 +47,10 @@ pub use capability::{Capability, CapabilitySet, Support};
 pub use digital::{DigitalDrive, DigitalIo, DigitalLevel, Transition};
 pub use error::{BusError, HalError};
 pub use fidelity::{Fidelity, FidelityReport};
+pub use i2c::{
+    I2cAddress, I2cBus, I2cDecoder, I2cEvent, I2cFault, I2cOperation, I2cTiming, I2cTransfer,
+    I2cTransferResult, RegisterDevice,
+};
 pub use ids::{EndpointKind, NetName, PadName, PhysicalKey, Signal, SignalName};
 pub use observe::{AdcSample, Direction, Edge, LogicValue, Observation, PadState, Pull};
 pub use ownership::{Owner, Pin, ResourceTable};
