@@ -10,7 +10,7 @@ rust-version.workspace = true
 description = "CLI laboratory instrument for the e200 SIL harness"
 
 [[bin]]
-name = "qemu-sil"
+name = "qemu-eabivle-sil"
 path = "src/main.rs"
 
 [dependencies]

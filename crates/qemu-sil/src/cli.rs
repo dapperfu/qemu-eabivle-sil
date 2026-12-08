@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 #[derive(Debug, Parser)]
 #[command(
-    name = "qemu-sil",
+    name = "qemu-eabivle-sil",
     about = "Laboratory instrument for the e200 SIL harness",
     long_about = "Talks JSON Lines protocol version 2 to the e200-sil-bridge \
 chardev. Pin names come from QEMU's READY inventory. e200 fork only."

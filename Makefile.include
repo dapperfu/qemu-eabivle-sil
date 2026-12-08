@@ -9,7 +9,7 @@
 
 SIL_SRC := $(SRC_PATH)/tools/qemu-sil
 SIL_BIN_DIR := $(SIL_SRC)/target/release
-SIL_BIN := $(SIL_BIN_DIR)/qemu-sil
+SIL_BIN := $(SIL_BIN_DIR)/qemu-eabivle-sil
 
 .PHONY: qemu-sil check-qemu-sil qemu-sil-clippy qemu-sil-clean
 qemu-sil:
