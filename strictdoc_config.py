@@ -18,6 +18,7 @@ def create_config() -> ProjectConfig:
             "TABLE_SCREEN",
             "TRACEABILITY_SCREEN",
             "SEARCH",
+            "HTML2PDF",
         ],
         include_doc_paths=["/**"],
         section_behavior="[[SECTION]]",
