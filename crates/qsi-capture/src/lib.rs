@@ -16,6 +16,7 @@ mod report;
 mod signal;
 mod sigrok;
 mod spi;
+mod trigger;
 mod uart;
 mod vcd_out;
 
@@ -45,6 +46,10 @@ pub use sigrok::{
 pub use spi::{
     decode_spi, BitOrder, SpiConfig, SpiDecode, SpiError, SpiEvent, SpiEventKind, SpiSynth,
     SpiTransaction,
+};
+pub use trigger::{
+    find_triggers, CaptureMode, ProtocolTrigger, RingCapture, RingConfig, Trigger, TriggerEngine,
+    TriggeredWindow,
 };
 pub use uart::{
     decode_uart, uart_synth, Parity, StopBits, UartConfig, UartDecode, UartEvent, UartEventKind,
