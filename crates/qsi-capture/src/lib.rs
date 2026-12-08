@@ -11,6 +11,7 @@ mod native;
 mod signal;
 mod sigrok;
 mod spi;
+mod uart;
 mod vcd_out;
 
 pub use csv_out::{write_event_csv, write_wide_csv};
@@ -26,6 +27,9 @@ pub use sigrok::{write_sigrok, SigrokOptions};
 pub use spi::{
     decode_spi, BitOrder, SpiConfig, SpiDecode, SpiError, SpiEvent, SpiEventKind, SpiSynth,
     SpiTransaction,
+};
+pub use uart::{
+    decode_uart, uart_synth, Parity, StopBits, UartConfig, UartDecode, UartEvent, UartEventKind,
 };
 pub use vcd_out::{write_vcd, VcdOptions};
 
