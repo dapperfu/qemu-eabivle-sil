@@ -39,6 +39,8 @@ pub enum Command {
     Convert(ConvertCmd),
     #[command(subcommand)]
     Test(crate::test_cmd::TestCmd),
+    /// Play a trace onto board signals in virtual time.
+    Replay(crate::replay::ReplayCmd),
     #[command(subcommand)]
     Qmp(QmpCmd),
 }

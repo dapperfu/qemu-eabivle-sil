@@ -5,6 +5,7 @@
 //! chardev; QMP is only for machine lifecycle.
 
 mod cli;
+mod replay;
 mod test_cmd;
 
 use anyhow::{bail, Context, Result};
@@ -48,6 +49,7 @@ async fn run() -> Result<i32> {
         Command::Generate(cmd) => generate_cmd(&cli.socket, cmd).await?,
         Command::Convert(cmd) => convert_cmd(cmd)?,
         Command::Test(cmd) => return test_cmd::test_cmd(&cli.socket, cmd).await,
+        Command::Replay(cmd) => replay::replay_cmd(&cli.socket, cmd).await?,
         Command::Qmp(cmd) => qmp_cmd(cli.qmp.as_deref(), cmd).await?,
         Command::Info => {
             let c = connect_hello(&cli.socket, Hello::default()).await?;
