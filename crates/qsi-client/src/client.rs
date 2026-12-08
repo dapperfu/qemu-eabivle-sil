@@ -55,7 +55,9 @@ impl DigitalState {
             "z" | "hz" | "hi-z" | "hiz" | "release" => Self::Z,
             "open-drain-low" | "od-low" | "odl" => Self::OpenDrainLow,
             "open-drain-release" | "od-release" | "odr" => Self::OpenDrainRelease,
-            other => return Err(format!("digital state is high, low, z, open-drain-low or open-drain-release, not {other}")),
+            other => return Err(format!(
+                "digital state is high, low, z, open-drain-low or open-drain-release, not {other}"
+            )),
         })
     }
 
@@ -162,7 +164,10 @@ impl Client {
         let seq = self.next_seq();
         let reply = self.request_raw(&hello_line(seq, &hello)?).await?;
         if reply.kind != "READY" {
-            return Err(Error::Message(format!("expected READY, got {}", reply.kind)));
+            return Err(Error::Message(format!(
+                "expected READY, got {}",
+                reply.kind
+            )));
         }
         if reply.v != VERSION {
             return Err(Error::Message(format!(
@@ -194,12 +199,7 @@ impl Client {
         Ok(inv.resolve(name)?)
     }
 
-    pub async fn drive(
-        &mut self,
-        id: &str,
-        drive: Drive,
-        t: Option<i64>,
-    ) -> Result<Frame, Error> {
+    pub async fn drive(&mut self, id: &str, drive: Drive, t: Option<i64>) -> Result<Frame, Error> {
         let seq = self.next_seq();
         self.request_raw(&drive.line(seq, id, t)?).await
     }
@@ -300,8 +300,7 @@ impl Client {
             )));
         }
         let seq = self.next_seq();
-        self.request_raw(&wave.line(seq, &resolved.id, t)?)
-            .await
+        self.request_raw(&wave.line(seq, &resolved.id, t)?).await
     }
 
     pub async fn reset_plant(&mut self) -> Result<Frame, Error> {
