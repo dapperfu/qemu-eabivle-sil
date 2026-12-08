@@ -75,16 +75,22 @@ pub enum AnalogCmd {
 
 #[derive(Debug, Subcommand)]
 pub enum FaultCmd {
+    /// Inject a fault now or at a virtual time, and release it after a
+    /// virtual duration.
     Inject {
         pin: String,
         #[arg(long = "type")]
         type_: String,
+        /// Virtual time from now to the activation.
         #[arg(long)]
         at: Option<String>,
+        /// Virtual time from activation to release.
         #[arg(long)]
         duration: Option<String>,
         #[arg(long)]
         mv: Option<i64>,
+        #[command(flatten)]
+        timing: TimingArgs,
     },
 }
 

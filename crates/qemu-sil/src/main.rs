@@ -5,6 +5,7 @@
 //! chardev; QMP is only for machine lifecycle.
 
 mod cli;
+mod fault;
 mod generate;
 mod timing;
 
@@ -15,7 +16,7 @@ use qsi_capture::{
     measure_channel, write_event_csv, write_sigrok, write_vcd, write_wide_csv, CaptureEvent,
     JsonlWriter, NativeHeader, NativeWriter, SigrokOptions, VcdOptions,
 };
-use qsi_client::{Client, DigitalState, Event, FaultKind, Hello, Microvolts, Qmp};
+use qsi_client::{Client, DigitalState, Event, Hello, Microvolts, Qmp};
 use qsi_protocol::{parse_duration_ns, parse_period_ns};
 use qsi_test::{load_scenario, run_scenario, write_junit, Outcome};
 use std::path::{Path, PathBuf};
@@ -44,7 +45,7 @@ async fn run() -> Result<i32> {
     match cli.cmd {
         Command::Pin(cmd) => pin_cmd(&cli.socket, cmd).await?,
         Command::Analog(cmd) => analog_cmd(&cli.socket, cmd).await?,
-        Command::Fault(cmd) => fault_cmd(&cli.socket, cmd).await?,
+        Command::Fault(cmd) => fault::run(&cli.socket, cmd).await?,
         Command::Capture(cmd) => capture_cmd(&cli.socket, cmd).await?,
         Command::Generate(cmd) => generate::run(&cli.socket, cmd).await?,
         Command::Convert(cmd) => convert_cmd(cmd)?,
@@ -160,40 +161,6 @@ async fn analog_cmd(socket: &Path, cmd: cli::AnalogCmd) -> Result<()> {
         cli::AnalogCmd::Get { pin } => {
             let obs = client.sample(&pin).await?;
             println!("{}", serde_json::to_string_pretty(&obs_json(&obs))?);
-        }
-    }
-    Ok(())
-}
-
-async fn fault_cmd(socket: &Path, cmd: cli::FaultCmd) -> Result<()> {
-    let mut client = connect_hello(socket, Hello::default()).await?;
-    match cmd {
-        cli::FaultCmd::Inject {
-            pin,
-            type_,
-            at,
-            duration,
-            mv,
-        } => {
-            let kind = FaultKind::parse(&type_).map_err(anyhow::Error::msg)?;
-            let t = if let Some(at) = at {
-                let ready_t = client.ready().map(|r| r.quantum_ns).unwrap_or(0);
-                let _ = ready_t;
-                // Relative to "now": sample once to learn virtual time if needed.
-                Some(parse_duration_ns(&at).map_err(anyhow::Error::msg)?)
-            } else {
-                None
-            };
-            // `at` without a known epoch is treated as absolute virtual time when
-            // it looks large; relative delays need lockstep. Apply immediately
-            // when `at` is omitted.
-            let abs_t = t;
-            client.fault(&pin, kind, mv, abs_t).await?;
-            if let Some(dur) = duration {
-                let ns = parse_duration_ns(&dur).map_err(anyhow::Error::msg)?;
-                tokio::time::sleep(std::time::Duration::from_nanos(ns as u64)).await;
-                client.fault(&pin, FaultKind::None, None, None).await?;
-            }
         }
     }
     Ok(())
