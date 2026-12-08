@@ -8,12 +8,16 @@
 //!   repetition; [`write_junit`] writes CI results.
 //! - [`evaluate_checks`] evaluates assertions on recorded events, live or
 //!   from a file.
+//! - [`build_schedule`] and [`run_replay`] play a recorded trace as a plant.
+//! - [`Plant`] co-simulates a plant model the caller computes between
+//!   synchronisation points.
 //! - [`Lockstep`] is the virtual-time engine underneath.
 
 mod check;
 mod exec;
 mod junit;
 mod params;
+mod plant;
 mod replay;
 mod rng;
 mod runner;
@@ -24,6 +28,7 @@ pub use check::{evaluate_checks, AssertionResult, Check, CheckKind, EdgeKind, Ou
 pub use exec::{Channel, ExecError, Lockstep, Op};
 pub use junit::{junit_xml, write_junit};
 pub use params::Parameters;
+pub use plant::{Plant, SensorValue, SyncPoint};
 pub use replay::{
     build_schedule, load_trace, read_csv, read_jsonl, read_vcd, run_replay, ChannelKind,
     ChannelMap, Interpolation, MissingPolicy, ReplayError, ReplayMapping, ReplayReport,
