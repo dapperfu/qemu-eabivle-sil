@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Declarative SIL scenarios for the e200 harness.
 //!
 //! e200 fork only. Not an upstream QEMU file.
