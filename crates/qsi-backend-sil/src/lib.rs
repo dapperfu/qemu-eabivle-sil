@@ -15,6 +15,24 @@
 //! features, mode and inventory only. The host never touches guest
 //! memory or registers, QMP is not used, and nothing timed uses a host
 //! sleep: every stimulus carries a virtual time.
+//!
+//! ```no_run
+//! use qsi_backend_sil::{SilBackend, SilConfig};
+//! use qsi_hal::{DigitalDrive, DigitalIo, DigitalLevel, LabBackend, Nanos, SignalName, When};
+//!
+//! # async fn demo() -> Result<(), qsi_hal::HalError> {
+//! let mut lab = SilBackend::connect(SilConfig::lockstep("/tmp/sil.sock", Nanos::from_ms(1))).await?;
+//! let sw = lab.resolve(&SignalName::parse("part:SW1")?)?;
+//! let owner = lab.owner("button-test");
+//! let pin = lab.claim(&owner, &sw)?;
+//! let press = lab.now().after(Nanos::from_ms(5))?;
+//! lab.drive(&pin, DigitalDrive::PushPull(DigitalLevel::High), When::At(press)).await?;
+//! lab.synchronize(Some(press.after(Nanos::from_ms(1))?)).await?;
+//! let edges = lab.take_edges(&sw);
+//! # let _ = edges;
+//! # Ok(())
+//! # }
+//! ```
 
 #![deny(missing_docs)]
 #![deny(warnings)]
@@ -23,6 +41,8 @@ mod backend;
 mod convert;
 mod i2c;
 mod inventory;
+mod spi;
 
 pub use backend::{SilBackend, SilConfig};
 pub use i2c::SilI2c;
+pub use spi::{SilSpi, SpiLines};
