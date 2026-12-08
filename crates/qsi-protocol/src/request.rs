@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // e200 fork only. Not an upstream QEMU file.
 
 //! Requests the harness sends. QEMU applies a `DRIVE` with no `t` when
