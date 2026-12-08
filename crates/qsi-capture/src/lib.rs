@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Capture recording and interchange formats for the e200 SIL harness.
 //!
 //! e200 fork only. Not an upstream QEMU file. This crate never opens the

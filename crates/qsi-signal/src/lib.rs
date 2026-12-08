@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! Waveform expansion for the e200 SIL harness.
 //!
 //! e200 fork only. Not an upstream QEMU file. Short schedules expand to

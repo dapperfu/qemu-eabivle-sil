@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 //! JSON Lines codec for the e200 software-in-the-loop harness.
 //!
 //! e200 fork only (github.com/dapperfu/qemu, branch e200-vle-mpc5744p).
