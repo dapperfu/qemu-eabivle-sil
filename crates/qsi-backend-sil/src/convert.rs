@@ -18,7 +18,10 @@ pub(crate) fn client_error(err: ClientError) -> HalError {
             name: e.name,
             reason: e.reason,
         },
-        ClientError::Refused { code, message } => HalError::Refused { code, message },
+        ClientError::Refused(err) => HalError::Refused {
+            code: err.code.as_str().to_string(),
+            message: err.message,
+        },
         ClientError::Message(m) => HalError::Unexpected(m),
         other => HalError::backend(other),
     }
@@ -107,9 +110,17 @@ pub(crate) fn observations(event: Event) -> (Vec<Observation>, Option<i64>) {
             }],
             Some(t),
         ),
+        Event::Refusal(err) => (
+            vec![Observation::Diag {
+                t: SimTime::from_ns(err.t.unwrap_or(0)),
+                code: err.code.as_str().to_string(),
+                message: err.message,
+            }],
+            err.t,
+        ),
         Event::Other(frame) if frame.kind == "EDGE_BATCH" => {
-            // qsi-client does not expand EDGE_BATCH yet (handoff item 5);
-            // expand it here from the frame so no edge is lost.
+            // qsi-client expands EDGE_BATCH into Observe events; keep this
+            // arm for frames that still arrive as Other.
             let edges = frame
                 .raw
                 .get("edges")
