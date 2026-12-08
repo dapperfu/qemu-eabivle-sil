@@ -28,6 +28,7 @@
 #![deny(missing_docs)]
 #![deny(warnings)]
 
+mod backend;
 mod capability;
 mod error;
 mod fidelity;
@@ -36,6 +37,7 @@ mod observe;
 mod ownership;
 mod units;
 
+pub use backend::{BackendInfo, LabBackend, SessionMode};
 pub use capability::{Capability, CapabilitySet, Support};
 pub use error::{BusError, HalError};
 pub use fidelity::{Fidelity, FidelityReport};
