@@ -11,6 +11,8 @@ members = [
     "crates/qsi-can",
     "crates/qsi-test",
     "crates/qemu-sil",
+    "crates/qsi-hal",
+    "crates/qsi-backend-sil",
 ]
 
 [workspace.package]
@@ -26,6 +28,7 @@ csv = "1"
 qsi-can = { path = "crates/qsi-can" }
 qsi-capture = { path = "crates/qsi-capture" }
 qsi-client = { path = "crates/qsi-client" }
+qsi-hal = { path = "crates/qsi-hal" }
 qsi-protocol = { path = "crates/qsi-protocol" }
 qsi-signal = { path = "crates/qsi-signal" }
 qsi-test = { path = "crates/qsi-test" }
