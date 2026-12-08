@@ -61,3 +61,5 @@ help:
 	@echo 'targets: all (qemu-sil), check, clippy, fmt, clean'
 	@echo "binary:  $(BIN)"
 	@echo "PROFILE=$(PROFILE)  CARGO_TARGET_DIR=$(CARGO_TARGET_DIR)"
+
+include $(SIL_DIR)/strictdoc.mk
