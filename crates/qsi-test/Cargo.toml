@@ -10,6 +10,7 @@ rust-version.workspace = true
 description = "YAML SIL scenarios, assertions, trace replay and plant co-simulation for qemu-sil"
 
 [dependencies]
+csv.workspace = true
 qsi-capture.workspace = true
 qsi-client.workspace = true
 qsi-protocol.workspace = true
