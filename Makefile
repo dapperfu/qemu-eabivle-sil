@@ -1,26 +1,46 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Build and package the e200 SIL laboratory client (qemu-eabivle-sil).
+# Build and check the qemu-sil laboratory client.
 #
-#   make                 release binary -> target/release/qemu-eabivle-sil
-#   make check           workspace tests
-#   make format          cargo fmt --check (fails on unformatted code)
-#   make lint            cargo clippy -D warnings
-#   make deb             Debian package -> target/dist/, installs under PREFIX
-#   make install         stage or install under $(DESTDIR)$(PREFIX)
-#   make clean           remove build output and packages
+# Standalone repository github.com/dapperfu/qemu-eabivle-sil. It pairs
+# with the e200 QEMU fork (github.com/dapperfu/qemu, branch
+# e200-vle-mpc5744p) but does not need its source: building needs only
+# Cargo, and only check-sil needs a built qemu-system-ppc.
 #
-# The package installs to /opt/e200_toolchain, beside the e200 / VLE
-# compiler toolchain, so one PATH entry covers both.
+#   make                  release CLI -> target/release/qemu-eabivle-sil
+#   make release          cargo build --workspace --release
+#   make check            cargo test --workspace --all-features
+#   make clippy           clippy on all targets, warnings are errors
+#   make fmt              rustfmt check; fails on unformatted code
+#   make fmt-fix          rustfmt in place
+#   make check-sil        smoke test against a running QEMU (see below)
+#   make format / lint    aliases of fmt / clippy
+#   make install          stage or install under $(DESTDIR)$(PREFIX)
+#   make deb              Debian package -> target/dist/, installs under PREFIX
+#   make clean
+#
+# Every path below can be overridden on the command line (plan Phase 1),
+# for example: make check-sil QEMU_BIN=/path/to/qemu-system-ppc
+#
+# Exit status of a recipe: 0 pass, 1 test failure, 77 missing dependency
+# (a tool, binary or checkout is absent; nothing was tested). make itself
+# reports the recipe status as "Error 77".
 
-SIL_DIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+# This file's directory, captured before any include changes MAKEFILE_LIST.
+sil_makefile_dir := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+
+SIL_SRC ?= $(sil_makefile_dir)
+QEMU_SRC ?= /projects/qemu
+QEMU_BUILD ?= $(QEMU_SRC)/build-e200
+QEMU_BIN ?= $(QEMU_BUILD)/qemu-system-ppc
+
 CARGO ?= cargo
-# Keep the binary in-tree even when the environment exports another
-# CARGO_TARGET_DIR (for example a CI or sandbox cache).
-override CARGO_TARGET_DIR := $(SIL_DIR)/target
+# Keep Cargo output in this checkout even when the environment exports
+# another CARGO_TARGET_DIR (for example a CI or sandbox cache).
+override CARGO_TARGET_DIR := $(SIL_SRC)/target
 export CARGO_TARGET_DIR
 
-# release is the default for the CLI people run; check uses debug.
+# release is the default for the CLI people run.
 PROFILE ?= release
 ifeq ($(PROFILE),release)
 CARGO_PROFILE_FLAG := --release
@@ -31,9 +51,11 @@ endif
 # Cargo package (crate) that owns the CLI, and the binary it produces.
 CLI_PACKAGE := qemu-sil
 BIN_NAME := qemu-eabivle-sil
-BIN := $(CARGO_TARGET_DIR)/$(PROFILE)/$(BIN_NAME)
+SIL_BIN ?= $(CARGO_TARGET_DIR)/$(PROFILE)/$(BIN_NAME)
+BIN := $(SIL_BIN)
 
-# Install layout.
+# Install layout. The package installs to /opt/e200_toolchain, beside the
+# e200 / VLE compiler toolchain, so one PATH entry covers both.
 PREFIX ?= /opt/e200_toolchain
 DESTDIR ?=
 BINDIR := $(PREFIX)/bin
@@ -43,40 +65,148 @@ INSTALL ?= install
 # Debian package. The version comes from the CLI crate's Cargo.toml.
 DEB_NAME := $(BIN_NAME)
 DEB_VERSION := $(shell sed -n 's/^version *= *"\(.*\)"/\1/p' \
-	$(SIL_DIR)/crates/$(CLI_PACKAGE)/Cargo.toml | head -n 1)
+	$(SIL_SRC)/crates/$(CLI_PACKAGE)/Cargo.toml | head -n 1)
 DEB_REVISION ?= 1
 DEB_ARCH ?= $(shell dpkg --print-architecture 2>/dev/null)
-DEB_MAINTAINER ?= $(shell git -C $(SIL_DIR) config user.email 2>/dev/null)
+DEB_MAINTAINER ?= $(shell git -C $(SIL_SRC) config user.email 2>/dev/null)
 DIST_DIR := $(CARGO_TARGET_DIR)/dist
 DEB_ROOT := $(CARGO_TARGET_DIR)/deb/$(DEB_NAME)
 DEB_FILE := $(DIST_DIR)/$(DEB_NAME)_$(DEB_VERSION)-$(DEB_REVISION)_$(DEB_ARCH).deb
 
-.PHONY: all build qemu-sil check test clippy lint fmt format install deb \
-	clean help
-all: build
+# check-sil settings. SIL_TIMEOUT bounds host waits for QEMU's sockets and
+# each client call, in seconds; it is a connection watchdog, not a
+# simulation delay. Artifacts (logs, JUnit) go to SIL_ARTIFACTS.
+SIL_MACHINE ?= devkit-mpc5744p
+SIL_TIMEOUT ?= 30
+SIL_ARTIFACTS ?= $(CARGO_TARGET_DIR)/check-sil
+
+SIL_EXIT_MISSING := 77
+MANIFEST := --manifest-path $(SIL_SRC)/Cargo.toml
+
+# First recipe line of every Cargo target.
+define require_cargo
+@command -v $(firstword $(CARGO)) >/dev/null 2>&1 || { \
+  echo "$@: missing dependency: '$(firstword $(CARGO))' not found;" \
+       "install Rust 1.83 or later (https://rustup.rs) or pass CARGO=" >&2; \
+  exit $(SIL_EXIT_MISSING); }
+endef
+
+.PHONY: all build qemu-sil release check test clippy lint fmt format \
+	fmt-fix check-sil install deb clean help
+all: qemu-sil
 
 # qemu-sil is the target name the QEMU tree's Makefile.include calls.
 build qemu-sil:
-	$(CARGO) build --manifest-path $(SIL_DIR)/Cargo.toml --locked \
-		$(CARGO_PROFILE_FLAG) -p $(CLI_PACKAGE)
+	$(require_cargo)
+	$(CARGO) build $(MANIFEST) --locked $(CARGO_PROFILE_FLAG) -p $(CLI_PACKAGE)
+
+release:
+	$(require_cargo)
+	$(CARGO) build $(MANIFEST) --workspace --release
 
 check test:
-	$(CARGO) test --manifest-path $(SIL_DIR)/Cargo.toml --workspace
+	$(require_cargo)
+	$(CARGO) test $(MANIFEST) --workspace --all-features
 
 clippy lint:
-	$(CARGO) clippy --manifest-path $(SIL_DIR)/Cargo.toml \
-		--workspace --all-targets -- -D warnings
+	$(require_cargo)
+	$(CARGO) clippy $(MANIFEST) --workspace --all-targets --all-features \
+		-- -D warnings
 
-# Checks only; does not rewrite files.
 fmt format:
-	$(CARGO) fmt --manifest-path $(SIL_DIR)/Cargo.toml --all -- --check
+	$(require_cargo)
+	$(CARGO) fmt $(MANIFEST) --all -- --check
+
+fmt-fix:
+	$(require_cargo)
+	$(CARGO) fmt $(MANIFEST) --all
+
+# Smoke test of the client against the e200 fork's SIL bridge. It boots
+# $(SIL_MACHINE) without firmware (the core stays halted; the bridge and
+# board nets still answer), then checks over the real sockets:
+#   hello-ready            HELLO returns a READY summary (info)
+#   pin-inventory          READY names resolve and list (pin list)
+#   unknown-name-rejected  a name READY does not list is an explicit error
+#   qmp-status, qmp-quit   QMP lifecycle; QEMU then exits with status 0
+# Sockets live in a short mktemp directory (Unix socket paths must be
+# under 108 bytes). Results: $(SIL_ARTIFACTS)/junit.xml plus logs.
+# SIL_BIN given on the command line or environment is used as is;
+# otherwise the CLI is built first.
+check-sil: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
+	@if [ ! -x "$(QEMU_BIN)" ]; then \
+	  echo "check-sil: missing dependency: QEMU_BIN=$(QEMU_BIN) is not an executable file" >&2; \
+	  echo "check-sil: build qemu-system-ppc from github.com/dapperfu/qemu" \
+	       "(branch e200-vle-mpc5744p; docs/building.md), then run" \
+	       "make check-sil QEMU_BIN=/path/to/qemu-system-ppc" >&2; \
+	  exit $(SIL_EXIT_MISSING); \
+	fi; \
+	if [ ! -x "$(SIL_BIN)" ]; then \
+	  echo "check-sil: missing dependency: SIL_BIN=$(SIL_BIN) is not an executable file;" \
+	       "run make qemu-sil or pass SIL_BIN=" >&2; \
+	  exit $(SIL_EXIT_MISSING); \
+	fi; \
+	command -v timeout >/dev/null 2>&1 || { \
+	  echo "check-sil: missing dependency: timeout (GNU coreutils)" >&2; \
+	  exit $(SIL_EXIT_MISSING); }; \
+	art='$(SIL_ARTIFACTS)'; rm -rf "$${art:?}"; mkdir -p "$$art"; \
+	run=$$(mktemp -d /tmp/qsil.XXXXXX); qpid=; \
+	trap 'if [ -n "$$qpid" ]; then kill $$qpid 2>/dev/null; fi; rm -rf "$${run:?}"' EXIT; \
+	pass=0; nfail=0; : >"$$art/cases.xml"; \
+	tc() { \
+	  if [ "$$2" -eq 0 ]; then \
+	    echo "  <testcase classname=\"check-sil\" name=\"$$1\"/>" >>"$$art/cases.xml"; \
+	    pass=$$((pass + 1)); echo "PASS: $$1"; \
+	  else \
+	    echo "  <testcase classname=\"check-sil\" name=\"$$1\"><failure message=\"$$3\"/></testcase>" >>"$$art/cases.xml"; \
+	    nfail=$$((nfail + 1)); echo "FAIL: $$1: $$3"; \
+	  fi; }; \
+	finish() { \
+	  { echo '<?xml version="1.0" encoding="UTF-8"?>'; \
+	    echo "<testsuite name=\"check-sil\" tests=\"$$((pass + nfail))\" failures=\"$$nfail\">"; \
+	    cat "$$art/cases.xml"; echo '</testsuite>'; } >"$$art/junit.xml"; \
+	  rm -f "$$art/cases.xml"; \
+	  echo "check-sil: $$pass passed, $$nfail failed; artifacts in $$art"; \
+	  [ "$$nfail" -eq 0 ]; exit $$?; }; \
+	sil() { timeout $(SIL_TIMEOUT) "$(SIL_BIN)" --socket "$$run/sil.sock" \
+	  --qmp "$$run/qmp.sock" "$$@"; }; \
+	"$(QEMU_BIN)" --version >"$$art/qemu-version.txt" 2>&1; \
+	timeout $$(($(SIL_TIMEOUT) * 4)) "$(QEMU_BIN)" \
+	  -M $(SIL_MACHINE),sil=sil \
+	  -chardev socket,id=sil,path="$$run/sil.sock",server=on,wait=off \
+	  -qmp unix:"$$run/qmp.sock",server=on,wait=off \
+	  -icount shift=4,sleep=off -display none \
+	  </dev/null >"$$art/qemu.log" 2>&1 & qpid=$$!; \
+	n=0; up=0; \
+	while kill -0 $$qpid 2>/dev/null && [ $$n -lt $$(($(SIL_TIMEOUT) * 10)) ]; do \
+	  if [ -S "$$run/sil.sock" ] && [ -S "$$run/qmp.sock" ]; then up=1; break; fi; \
+	  n=$$((n + 1)); sleep 0.1; \
+	done; \
+	if [ $$up -ne 1 ]; then \
+	  tc qemu-start 1 "QEMU did not open its SIL and QMP sockets (qemu.log)"; \
+	  finish; \
+	fi; \
+	tc qemu-start 0; \
+	sil info >"$$art/info.txt" 2>&1 && grep -q 'map hash' "$$art/info.txt"; \
+	tc hello-ready $$? "HELLO did not produce a READY summary (info.txt)"; \
+	sil pin list >"$$art/pins.txt" 2>&1 && [ -s "$$art/pins.txt" ]; \
+	tc pin-inventory $$? "pin list failed or was empty (pins.txt)"; \
+	if sil pin get net:QSI_CHECK_NO_SUCH_NET >"$$art/unknown.txt" 2>&1; then r=1; \
+	else grep -q 'no signal' "$$art/unknown.txt"; r=$$?; fi; \
+	tc unknown-name-rejected $$r "an unknown name was not rejected explicitly (unknown.txt)"; \
+	sil qmp status >"$$art/qmp-status.txt" 2>&1 && [ -s "$$art/qmp-status.txt" ]; \
+	tc qmp-status $$? "QMP status failed (qmp-status.txt)"; \
+	sil qmp quit >"$$art/qmp-quit.txt" 2>&1; \
+	tc qmp-quit $$? "QMP quit failed (qmp-quit.txt)"; \
+	wait $$qpid; r=$$?; qpid=; \
+	tc qemu-exit $$r "QEMU did not exit with status 0 after quit (qemu.log)"; \
+	finish
 
 install: build
 	$(INSTALL) -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(DOCDIR)/examples
 	$(INSTALL) -m 0755 $(BIN) $(DESTDIR)$(BINDIR)/$(BIN_NAME)
-	$(INSTALL) -m 0644 $(SIL_DIR)/LICENSE $(DESTDIR)$(DOCDIR)/copyright
-	$(INSTALL) -m 0644 $(SIL_DIR)/docs/protocol.md $(DESTDIR)$(DOCDIR)/
-	$(INSTALL) -m 0644 $(SIL_DIR)/examples/*.yaml \
+	$(INSTALL) -m 0644 $(SIL_SRC)/LICENSE $(DESTDIR)$(DOCDIR)/copyright
+	$(INSTALL) -m 0644 $(SIL_SRC)/docs/protocol.md $(DESTDIR)$(DOCDIR)/
+	$(INSTALL) -m 0644 $(SIL_SRC)/examples/*.yaml \
 		$(DESTDIR)$(DOCDIR)/examples/
 
 # Always a release build, staged under target/deb and packed with
@@ -88,7 +218,7 @@ deb:
 	@test -n '$(DEB_VERSION)' || \
 		{ echo 'make deb: no version in crates/$(CLI_PACKAGE)/Cargo.toml' >&2; exit 1; }
 	rm -rf $(DEB_ROOT)
-	$(MAKE) -f $(SIL_DIR)/Makefile install PROFILE=release \
+	$(MAKE) -f $(SIL_SRC)/Makefile install PROFILE=release \
 		PREFIX=$(PREFIX) DESTDIR=$(DEB_ROOT)
 	strip --strip-unneeded $(DEB_ROOT)$(BINDIR)/$(BIN_NAME)
 	$(INSTALL) -d $(DEB_ROOT)/DEBIAN $(DIST_DIR)
@@ -110,11 +240,17 @@ deb:
 	@echo "package: $(DEB_FILE)"
 
 clean:
-	$(CARGO) clean --manifest-path $(SIL_DIR)/Cargo.toml
-	rm -rf $(CARGO_TARGET_DIR)
+	$(require_cargo)
+	$(CARGO) clean $(MANIFEST)
+	rm -rf "$(CARGO_TARGET_DIR)"
 
 help:
-	@echo 'targets: all (build), check, format, lint, install, deb, clean'
-	@echo "binary:  $(BIN)"
-	@echo "package: $(DEB_FILE)"
-	@echo "PROFILE=$(PROFILE)  PREFIX=$(PREFIX)  DESTDIR=$(DESTDIR)"
+	@echo 'targets: all (qemu-sil), release, check, clippy (lint), fmt (format),'
+	@echo '         fmt-fix, check-sil, install, deb, clean'
+	@echo "package: $(DEB_FILE)  PREFIX=$(PREFIX)"
+	@echo "SIL_SRC=$(SIL_SRC)"
+	@echo "SIL_BIN=$(SIL_BIN)  PROFILE=$(PROFILE)"
+	@echo "QEMU_SRC=$(QEMU_SRC)"
+	@echo "QEMU_BUILD=$(QEMU_BUILD)"
+	@echo "QEMU_BIN=$(QEMU_BIN)"
+	@echo 'check-sil: 0 pass, 1 failure, 77 missing dependency'

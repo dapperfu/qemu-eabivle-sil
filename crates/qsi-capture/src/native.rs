@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // e200 fork only. Not an upstream QEMU file.
 
 //! Native `.qsi` recording: a JSON header line plus the raw event JSONL.
 //! Standard interchange formats remain mandatory for ordinary analysis.
 
-use crate::{CaptureError, CaptureEvent};
+use crate::{CaptureError, CaptureEvent, ExportReport};
+use qsi_protocol::AdcReading;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::fs::File;
@@ -35,8 +37,27 @@ impl Default for NativeHeader {
     }
 }
 
+/// ADC readings as JSON, shared by the JSONL and native writers.
+pub(crate) fn adc_json(adc: &[AdcReading]) -> serde_json::Value {
+    serde_json::Value::Array(
+        adc.iter()
+            .map(|a| {
+                json!({
+                    "input": a.input,
+                    "code": a.code,
+                    "bits": a.bits,
+                    "vref_uv": a.vref_uv,
+                    "undefined": a.undefined,
+                })
+            })
+            .collect(),
+    )
+}
+
+/// Native `.qsi` writer. Every OBSERVE field is kept.
 pub struct NativeWriter {
     out: BufWriter<File>,
+    records: u64,
 }
 
 impl NativeWriter {
@@ -48,7 +69,7 @@ impl NativeWriter {
             .insert("format".into(), json!("qsi"));
         serde_json::to_writer(&mut out, &h)?;
         out.write_all(b"\n")?;
-        Ok(Self { out })
+        Ok(Self { out, records: 0 })
     }
 
     pub fn write_event(&mut self, event: &CaptureEvent) -> Result<(), CaptureError> {
@@ -63,11 +84,23 @@ impl NativeWriter {
             "uv": o.uv.map(|v| v.get()),
             "cause": o.cause,
             "contention": o.contention,
+            "direction": o.direction,
+            "function": o.function,
+            "fault": o.fault,
+            "adc": adc_json(&o.adc),
             "wall_ns": event.wall_ns,
         });
+        self.records += 1;
         serde_json::to_writer(&mut self.out, &rec)?;
         self.out.write_all(b"\n")?;
         Ok(())
+    }
+
+    /// What was written. The native format is lossless.
+    pub fn report(&self) -> ExportReport {
+        let mut r = ExportReport::new("qsi");
+        r.records = self.records;
+        r
     }
 
     pub fn flush(&mut self) -> Result<(), CaptureError> {

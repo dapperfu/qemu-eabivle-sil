@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# CI for the qemu-sil workspace (plan Phase 18).
+#
+# rust:         make fmt, make clippy, make check, make release on the MSRV
+#               (1.83) and stable; logs and JUnit uploaded as artifacts.
+# qemu-smoke:   make check-sil against a qemu-system-ppc from the e200 fork.
+#               It runs only when a QEMU binary is provided: the repository
+#               variable QEMU_BIN (a path on the runner chosen by
+#               QEMU_SMOKE_RUNNER) or the qemu_bin input of a manual run.
+#               Otherwise qemu-smoke shows as skipped and qemu-smoke-skipped
+#               says why in the run summary. A skip is never reported as a
+#               pass.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      qemu_bin:
+        description: "Path to an e200 fork qemu-system-ppc on the runner (enables the QEMU smoke job)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+# An explicit bash shell runs steps with -o pipefail, so "make … | tee"
+# fails when make fails. The implicit default (bash -e) would hide it.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  rust:
+    name: Rust ${{ matrix.rust }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ["1.83.0", stable]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.rust }}
+          components: rustfmt, clippy
+
+      # The committed Cargo.lock pins some crates newer than the MSRV
+      # supports. Re-resolve with Cargo's MSRV-aware resolver (Cargo 1.84+)
+      # so the MSRV job tests what a 1.83 user can build.
+      - name: Resolve an MSRV-compatible lockfile
+        if: matrix.rust != 'stable'
+        run: |
+          rustup toolchain install stable --profile minimal
+          CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback \
+            cargo +stable generate-lockfile
+          git diff --stat Cargo.lock
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.rust }}
+
+      - name: Prepare log directory
+        run: mkdir -p logs && rustc --version --verbose > logs/toolchain.txt
+
+      # Each gate runs even when an earlier one fails, so one run reports
+      # every failing gate. The job still fails if any of them fails.
+      - name: make fmt
+        if: success() || failure()
+        run: make fmt 2>&1 | tee logs/fmt.log
+
+      - name: make clippy
+        if: success() || failure()
+        run: make clippy 2>&1 | tee logs/clippy.log
+
+      - name: make check
+        if: success() || failure()
+        run: make check 2>&1 | tee logs/test.log
+
+      - name: make release
+        if: success() || failure()
+        run: make release 2>&1 | tee logs/release.log
+
+      - name: Install cargo-nextest
+        if: matrix.rust == 'stable' && (success() || failure())
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+
+      - name: JUnit test report (nextest)
+        if: matrix.rust == 'stable' && (success() || failure())
+        run: |
+          cargo nextest run --workspace --all-features \
+            --config-file .github/nextest.toml --profile ci \
+            2>&1 | tee logs/nextest.log
+
+      - name: Upload logs and JUnit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-${{ matrix.rust }}
+          path: |
+            logs/
+            target/nextest/ci/junit.xml
+            Cargo.lock
+          if-no-files-found: warn
+
+  qemu-smoke:
+    name: QEMU smoke (check-sil)
+    if: vars.QEMU_BIN != '' || inputs.qemu_bin != ''
+    runs-on: ${{ vars.QEMU_SMOKE_RUNNER || 'ubuntu-latest' }}
+    env:
+      QEMU_BIN: ${{ inputs.qemu_bin || vars.QEMU_BIN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: make check-sil
+        run: make check-sil QEMU_BIN="$QEMU_BIN"
+
+      - name: Upload check-sil artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-sil
+          path: target/check-sil/
+          if-no-files-found: warn
+
+  qemu-smoke-skipped:
+    name: QEMU smoke (skipped, no QEMU binary)
+    if: vars.QEMU_BIN == '' && inputs.qemu_bin == ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report the skip
+        run: |
+          msg="QEMU smoke test SKIPPED: no qemu-system-ppc provided. Set the repository variable QEMU_BIN (and QEMU_SMOKE_RUNNER for a self-hosted runner), or run the workflow manually with the qemu_bin input. Nothing was tested against QEMU."
+          echo "::notice title=check-sil skipped::$msg"
+          echo "### check-sil: SKIPPED" >> "$GITHUB_STEP_SUMMARY"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
