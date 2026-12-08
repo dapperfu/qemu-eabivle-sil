@@ -5,6 +5,7 @@
 //! chardev; QMP is only for machine lifecycle.
 
 mod cli;
+mod decode;
 
 use anyhow::{bail, Context, Result};
 use clap::Parser;
@@ -44,6 +45,9 @@ async fn run() -> Result<i32> {
         Command::Capture(cmd) => capture_cmd(&cli.socket, cmd).await?,
         Command::Generate(cmd) => generate_cmd(&cli.socket, cmd).await?,
         Command::Convert(cmd) => convert_cmd(cmd)?,
+        Command::Decode(cmd) => decode::decode_cmd(cmd)?,
+        Command::Measure(cmd) => decode::measure_cmd(cmd)?,
+        Command::Trigger(cmd) => decode::trigger_cmd(cmd)?,
         Command::Test(cmd) => return test_cmd(&cli.socket, cmd).await,
         Command::Qmp(cmd) => qmp_cmd(cli.qmp.as_deref(), cmd).await?,
         Command::Info => {

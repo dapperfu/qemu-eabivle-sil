@@ -37,6 +37,14 @@ pub enum Command {
     #[command(subcommand)]
     Generate(GenerateCmd),
     Convert(ConvertCmd),
+    /// Decode a bus from a recorded capture.
+    #[command(subcommand)]
+    Decode(crate::decode::DecodeCmd),
+    /// Measure timing in a recorded capture.
+    #[command(subcommand)]
+    Measure(crate::decode::MeasureCmd),
+    /// Cut pre/post-trigger windows from a recorded capture.
+    Trigger(crate::decode::TriggerCmd),
     #[command(subcommand)]
     Test(TestCmd),
     #[command(subcommand)]
