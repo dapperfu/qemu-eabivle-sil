@@ -1,0 +1,4 @@
+# Python tools for development, installed into .venv by
+# `make strictdoc-venv` (strictdoc.mk). Versions are pinned so the
+# generated requirements_html/ is reproducible.
+strictdoc==0.33.0
