@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // e200 fork only. Not an upstream QEMU file.
 
 //! Native `.qsi` recording: a JSON header line plus the raw event JSONL.
