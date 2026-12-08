@@ -189,7 +189,11 @@ impl Inventory {
         if let Some(c) = self.ready.conns.iter().find(|c| c.id == name) {
             hits.push(self.conn_resolved(c));
         }
-        hits.extend(self.pads_named(name).into_iter().map(|p| self.pad_resolved(p)));
+        hits.extend(
+            self.pads_named(name)
+                .into_iter()
+                .map(|p| self.pad_resolved(p)),
+        );
         if let Some(p) = self.ready.parts.iter().find(|p| part_short(&p.id) == name) {
             hits.push(self.part_resolved(p));
         }
@@ -208,7 +212,10 @@ impl Inventory {
                 name: name.into(),
                 reason: format!(
                     "ambiguous; matches {}",
-                    hits.iter().map(|h| h.id.as_str()).collect::<Vec<_>>().join(", ")
+                    hits.iter()
+                        .map(|h| h.id.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 ),
             }),
         }
@@ -219,10 +226,7 @@ impl Inventory {
         let mut lines = Vec::new();
         if !self.ready.pads.is_empty() {
             for pad in &self.ready.pads {
-                let lqfp = pad
-                    .lqfp
-                    .map(|n| format!(" lqfp {n}"))
-                    .unwrap_or_default();
+                let lqfp = pad.lqfp.map(|n| format!(" lqfp {n}")).unwrap_or_default();
                 let ball = pad
                     .ball
                     .as_ref()
@@ -293,7 +297,12 @@ impl Inventory {
                 reason: "READY has no package pins; this QEMU did not send pads".into(),
             });
         }
-        let hits: Vec<&Pad> = self.ready.pads.iter().filter(|p| p.lqfp == Some(n)).collect();
+        let hits: Vec<&Pad> = self
+            .ready
+            .pads
+            .iter()
+            .filter(|p| p.lqfp == Some(n))
+            .collect();
         match hits.len() {
             0 => Err(ResolveError {
                 name: original.into(),
@@ -324,7 +333,12 @@ impl Inventory {
         } else {
             format!("part:{name}")
         };
-        match self.ready.parts.iter().find(|p| p.id == id || part_short(&p.id) == name) {
+        match self
+            .ready
+            .parts
+            .iter()
+            .find(|p| p.id == id || part_short(&p.id) == name)
+        {
             Some(p) => Ok(self.part_resolved(p)),
             None => Err(missing(original, &self.ready)),
         }
@@ -336,7 +350,12 @@ impl Inventory {
         } else {
             format!("led:{name}")
         };
-        match self.ready.parts.iter().find(|p| p.kind == "led" && p.id == id) {
+        match self
+            .ready
+            .parts
+            .iter()
+            .find(|p| p.kind == "led" && p.id == id)
+        {
             Some(p) => Ok(Resolved {
                 id: p.id.clone(),
                 net: Some(p.net.clone()),
