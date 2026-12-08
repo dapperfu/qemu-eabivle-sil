@@ -1,0 +1,59 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Pre-commit hook: keep requirements_html/ generated from requirements/.
+# Installed to .git/hooks/pre-commit by `make strictdoc-hook` (or
+# `make strictdoc-init`); this tracked copy is the source.
+#
+# CLAUDE.md (StrictDoc, Directories): the hook runs only when .sdoc files
+# (or the StrictDoc configuration) are staged, or when the HTML is out of
+# date; it runs `make strictdoc-generate` with the project virtualenv and
+# rejects the commit if generation fails. It also rejects the commit when
+# generation changed requirements_html/ beyond what is staged, so the
+# .sdoc source and its HTML land in the same commit.
+#
+# The hooks directory is shared by every worktree of the repository, so
+# a checkout without strictdoc.mk and requirements/ is left alone.
+
+top=$(git rev-parse --show-toplevel) || exit 1
+cd "$top" || exit 1
+[ -f strictdoc.mk ] && [ -d requirements ] || exit 0
+
+html=requirements_html
+manifest=$html/.sources.sha256
+
+staged=$(git diff --cached --name-only -- strictdoc_config.py \
+	'requirements/*.sdoc')
+
+current=$( { echo strictdoc_config.py; \
+	find requirements -name '*.sdoc' -type f; } | LC_ALL=C sort | \
+	while read -r f; do sha256sum "$f"; done)
+if [ -f "$manifest" ] && [ "$current" = "$(cat "$manifest")" ]; then
+	stale=
+else
+	stale=yes
+fi
+
+[ -n "$staged" ] || [ -n "$stale" ] || exit 0
+
+if [ -n "$staged" ]; then
+	echo "pre-commit: StrictDoc sources staged:" $staged
+fi
+if [ -n "$stale" ]; then
+	echo "pre-commit: $html/ is out of date with requirements/"
+fi
+echo "pre-commit: running make strictdoc-generate"
+if ! make --no-print-directory strictdoc-generate >/dev/null; then
+	echo "pre-commit: make strictdoc-generate failed; commit rejected" >&2
+	exit 1
+fi
+
+untracked=$(git ls-files --others --exclude-standard -- "$html")
+if ! git diff --quiet -- "$html" || [ -n "$untracked" ]; then
+	echo "pre-commit: $html/ changed when regenerated; stage it with" >&2
+	echo "pre-commit: its .sdoc source (git add $html) and commit again" >&2
+	git status --short -- "$html" | head -20 >&2
+	exit 1
+fi
+echo "pre-commit: $html/ matches requirements/"
+exit 0

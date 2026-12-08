@@ -247,6 +247,8 @@ clean:
 help:
 	@echo 'targets: all (qemu-sil), release, check, clippy (lint), fmt (format),'
 	@echo '         fmt-fix, check-sil, install, deb, clean'
+	@echo '         strictdoc-init, strictdoc-validate, strictdoc-generate,'
+	@echo '         strictdoc-export, strictdoc-serve, strictdoc-tree, strictdoc-help'
 	@echo "package: $(DEB_FILE)  PREFIX=$(PREFIX)"
 	@echo "SIL_SRC=$(SIL_SRC)"
 	@echo "SIL_BIN=$(SIL_BIN)  PROFILE=$(PROFILE)"
@@ -254,3 +256,5 @@ help:
 	@echo "QEMU_BUILD=$(QEMU_BUILD)"
 	@echo "QEMU_BIN=$(QEMU_BIN)"
 	@echo 'check-sil: 0 pass, 1 failure, 77 missing dependency'
+
+include $(SIL_SRC)/strictdoc.mk
