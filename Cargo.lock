@@ -415,9 +415,11 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "qsi-backend-sil",
  "qsi-can",
  "qsi-capture",
  "qsi-client",
+ "qsi-hal",
  "qsi-protocol",
  "qsi-signal",
  "qsi-test",

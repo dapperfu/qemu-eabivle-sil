@@ -10,7 +10,9 @@ mod cli;
 mod decode;
 mod fault;
 mod generate;
+mod i2c;
 mod replay;
+mod spi;
 mod test_cmd;
 mod timing;
 
@@ -55,6 +57,8 @@ async fn run() -> Result<i32> {
         Command::Replay(cmd) => replay::replay_cmd(&cli.socket, cmd).await?,
         Command::Qmp(cmd) => qmp_cmd(cli.qmp.as_deref(), cmd).await?,
         Command::Can(cmd) => can_cmd(&cli.socket, cmd).await?,
+        Command::I2c(cmd) => i2c::run(&cli.socket, cmd).await?,
+        Command::Spi(cmd) => spi::run(&cli.socket, cmd).await?,
         Command::Info => {
             let c = connect_hello(&cli.socket, Hello::default()).await?;
             print_info(c.ready().unwrap());

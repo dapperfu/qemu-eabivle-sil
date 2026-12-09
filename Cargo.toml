@@ -25,6 +25,7 @@ rust-version = "1.83"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 csv = "1"
+qsi-backend-sil = { path = "crates/qsi-backend-sil" }
 qsi-can = { path = "crates/qsi-can" }
 qsi-capture = { path = "crates/qsi-capture" }
 qsi-client = { path = "crates/qsi-client" }

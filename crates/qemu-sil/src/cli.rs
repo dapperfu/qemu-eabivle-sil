@@ -54,6 +54,12 @@ pub enum Command {
     Qmp(QmpCmd),
     #[command(subcommand)]
     Can(CanCmd),
+    /// Bit-bang I2C on SDA/SCL through the laboratory HAL.
+    #[command(subcommand)]
+    I2c(crate::i2c::I2cCmd),
+    /// Bit-bang SPI on SCK/MOSI/MISO/CS through the laboratory HAL.
+    #[command(subcommand)]
+    Spi(crate::spi::SpiCmd),
 }
 
 /// Pin-level CAN: a path beside QEMU's own `canbusN` frame backends.

@@ -22,8 +22,8 @@ Status words match [capabilities.md](capabilities.md).
 
 | Priority | Gap | Plan phase | SRS (approx.) | Notes |
 | --- | --- | --- | --- | --- |
-| P0 | HAL unused by `qemu-sil` | 2–3 | SRS001–009 | Wire `SilBackend` for bus commands first |
-| P0 | No `i2c` / `spi` CLI | 4–6 | SRS010–021 | Bit-bang via `SilI2c` / `SilSpi` exists |
+| Done | `i2c` / `spi` CLI on HAL | 4–6 | SRS013, SRS016–018 | `qemu-sil i2c|spi transfer|fault` |
+| P1 | HAL not used for pin/analog path | 2–3 | SRS001–009 | Still direct `qsi-client` for pin cmds |
 | P1 | No scenario bus actions | 13 | SRS046–050 | Extend schema `Action` |
 | P1 | Incomplete `make check-*` matrix | 18 | SRS056–057 | Only `check` / `check-sil` today |
 | P1 | Zero `Implements:` / `Verifies:` in crates | 19 | all | Add as behavior lands |
