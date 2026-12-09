@@ -515,6 +515,86 @@ pub fn plan_wave(
 ///            vec![100_000_000, 150_000_000]);
 /// assert_eq!(s.end_ns(), 150_000_000);
 /// ```
+/// Seeded uniform noise around `offset_uv`, amplitude `amplitude_uv`, one
+/// sample every `step_ns` for `duration_ns`. Reproducible for a given seed
+/// (SRS037). Always expands to timed DRIVEs (no compact WAVE for noise).
+///
+/// ```
+/// use qsi_signal::{expand_noise, plan_noise};
+/// let edges = expand_noise(1_650_000, 10_000, 100_000, 1_000_000, 1).unwrap();
+/// assert_eq!(edges.len(), 10);
+/// let a = plan_noise("net:ADC", 0, 1_650_000, 10_000, 100_000, 500_000, 42).unwrap();
+/// let b = plan_noise("net:ADC", 0, 1_650_000, 10_000, 100_000, 500_000, 42).unwrap();
+/// assert_eq!(a, b);
+/// ```
+pub fn expand_noise(
+    offset_uv: i64,
+    amplitude_uv: i64,
+    step_ns: i64,
+    duration_ns: i64,
+    seed: u64,
+) -> Result<Vec<TimedDrive>, SignalError> {
+    if step_ns <= 0 || duration_ns <= 0 {
+        return Err(SignalError::Invalid(
+            "step and duration must be positive".into(),
+        ));
+    }
+    if amplitude_uv < 0 {
+        return Err(SignalError::Invalid(
+            "noise amplitude must not be negative".into(),
+        ));
+    }
+    let samples = duration_ns / step_ns;
+    if samples <= 0 {
+        return Err(SignalError::Invalid(
+            "duration is shorter than the step".into(),
+        ));
+    }
+    let mut state = seed | 1; // never zero
+    let mut out = Vec::with_capacity(samples as usize);
+    for k in 0..samples {
+        // LCG (Numerical Recipes); reproducible across hosts.
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1);
+        let unit = (state >> 33) as i64; // 0..2^31
+        let span = amplitude_uv.saturating_mul(2).max(1);
+        let delta = (unit % (span + 1)) - amplitude_uv;
+        out.push(TimedDrive {
+            t_offset_ns: k * step_ns,
+            drive: Drive::Analog(Microvolts(offset_uv.saturating_add(delta))),
+        });
+    }
+    Ok(out)
+}
+
+/// Place seeded noise on `id` starting at `offset_ns`.
+pub fn plan_noise(
+    id: &str,
+    offset_ns: i64,
+    offset_uv: i64,
+    amplitude_uv: i64,
+    step_ns: i64,
+    duration_ns: i64,
+    seed: u64,
+) -> Result<Schedule, SignalError> {
+    if offset_ns < 0 {
+        return Err(SignalError::Invalid("the start time is negative".into()));
+    }
+    let mut schedule = Schedule::new();
+    for edge in expand_noise(offset_uv, amplitude_uv, step_ns, duration_ns, seed)? {
+        let t = offset_ns
+            .checked_add(edge.t_offset_ns)
+            .ok_or_else(|| SignalError::Invalid("the waveform ends out of range".into()))?;
+        schedule.push(t, id, Action::Drive(edge.drive))?;
+    }
+    let end = offset_ns
+        .checked_add(duration_ns)
+        .ok_or_else(|| SignalError::Invalid("the waveform ends out of range".into()))?;
+    schedule.extend_to(end)?;
+    Ok(schedule)
+}
+
 pub fn plan_fault(
     id: &str,
     kind: FaultKind,
