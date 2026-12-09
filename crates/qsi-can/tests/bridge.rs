@@ -5,7 +5,8 @@
 //! so this checks the encoder and the protocol traffic, not FlexCAN.
 
 use qsi_can::{
-    run_bridge, BridgeConfig, CanFrame, FramePort, Node, NodeConfig, NodeEvent, Timing, Waveform,
+    run_bridge, BridgeConfig, CanFrame, Direction, FramePort, Node, NodeConfig, NodeEvent, Timing,
+    Waveform,
 };
 use qsi_client::{Client, Hello};
 use serde_json::{json, Value};
@@ -133,6 +134,8 @@ fn frames(texts: &[&str]) -> Vec<CanFrame> {
     texts.iter().map(|t| CanFrame::parse(t).unwrap()).collect()
 }
 
+// Verifies: SRS061
+// Verifies: STD061
 #[tokio::test]
 async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {
     let timing = Timing::new(500_000, 750).unwrap();
@@ -162,7 +165,12 @@ async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {
         loop_delay_ns: 2 * quantum,
         duration_ns: Some(900 * timing.bit_ns),
     };
-    let stats = run_bridge(&mut client, &mut port, &cfg).await.unwrap();
+    let mut logged = Vec::new();
+    let stats = run_bridge(&mut client, &mut port, &cfg, &mut |dir, frame, t| {
+        logged.push((dir, *frame, t))
+    })
+    .await
+    .unwrap();
     drop(client);
     let events = server.await.unwrap();
     let _ = std::fs::remove_file(&path);
@@ -192,8 +200,15 @@ async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {
     assert_eq!(stats.late_edges, 0);
     assert_eq!(stats.unreadable_tx, 0);
     assert_eq!(stats.virtual_ns, 900 * timing.bit_ns);
+    /* The log names every crossing, in virtual-time order. */
+    assert_eq!(logged.len(), 5);
+    assert!(logged.windows(2).all(|w| w[0].2 <= w[1].2));
+    let to_target = logged.iter().filter(|l| l.0 == Direction::ToTarget).count();
+    assert_eq!(to_target, 3);
 }
 
+// Verifies: SRS063
+// Verifies: STD063
 #[tokio::test]
 async fn a_loop_delay_shorter_than_the_quantum_is_refused() {
     let timing = Timing::new(500_000, 750).unwrap();
@@ -219,7 +234,9 @@ async fn a_loop_delay_shorter_than_the_quantum_is_refused() {
         loop_delay_ns: 250,
         duration_ns: Some(1000),
     };
-    let err = run_bridge(&mut client, &mut port, &cfg).await.unwrap_err();
+    let err = run_bridge(&mut client, &mut port, &cfg, &mut |_, _, _| {})
+        .await
+        .unwrap_err();
     assert!(err
         .to_string()
         .contains("shorter than the lockstep quantum"));

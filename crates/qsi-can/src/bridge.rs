@@ -94,11 +94,24 @@ fn sync_time(client: &Client) -> Result<i64, BridgeError> {
     }
 }
 
+/// Which way a frame crossed the bridge, seen from the controller.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Direction {
+    /// The controller sent it; it went to the host interface.
+    FromTarget,
+    /// The host interface sent it; the controller's bus carried it.
+    ToTarget,
+}
+
 /// Run the duplexer on a client that has said HELLO in lockstep mode.
+/// `log` is told of every frame that crossed, with its virtual time.
+// Implements: SRS061
+// Implements: SRS063
 pub async fn run_bridge(
     client: &mut Client,
     port: &mut dyn FramePort,
     cfg: &BridgeConfig,
+    log: &mut dyn FnMut(Direction, &CanFrame, i64),
 ) -> Result<BridgeStats, BridgeError> {
     let quantum = client.ready().map(|r| r.quantum_ns).unwrap_or(0);
     let timing = cfg.node.timing;
@@ -212,6 +225,7 @@ pub async fn run_bridge(
             match event {
                 NodeEvent::Received { frame, t } => match port.send(frame) {
                     Ok(()) => {
+                        log(Direction::FromTarget, frame, *t);
                         debug!(%frame, t, "controller frame to host");
                         stats.to_host += 1;
                     }
@@ -221,6 +235,7 @@ pub async fn run_bridge(
                     }
                 },
                 NodeEvent::Transmitted { frame, t } => {
+                    log(Direction::ToTarget, frame, *t);
                     debug!(%frame, t, "host frame to controller");
                     stats.to_target += 1;
                 }

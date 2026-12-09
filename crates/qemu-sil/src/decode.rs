@@ -97,9 +97,20 @@ pub enum DecodeCmd {
         #[arg(long)]
         active_low: bool,
     },
-    /// CAN frames from a candump -l log (QEMU can-host-candump).
+    /// CAN frames from a candump -l log (QEMU can-host-candump), or with
+    /// --pin from the bits on a CAN TX or RX pad of a capture.
     Can {
-        log: PathBuf,
+        /// A candump -l log, or a capture when --pin is given.
+        input: PathBuf,
+        /// Decode the bit stream on this pad of a capture.
+        #[arg(long)]
+        pin: Option<String>,
+        /// Nominal bit rate of the pad: 500k, 125000, 1M.
+        #[arg(long, default_value = "500k")]
+        bitrate: String,
+        /// Sample point in percent of the bit.
+        #[arg(long = "sample-point", default_value = "75")]
+        sample_point: f64,
         /// Write frames as LINKTYPE_CAN_SOCKETCAN pcap.
         #[arg(long)]
         pcap: Option<PathBuf>,
@@ -351,7 +362,32 @@ pub fn decode_cmd(cmd: DecodeCmd) -> Result<()> {
                 "duty": Stats::of_f64(&duties),
             }}))?;
         }
-        DecodeCmd::Can { log, pcap } => {
+        DecodeCmd::Can {
+            input,
+            pin: Some(pin),
+            bitrate,
+            sample_point,
+            pcap,
+        } => {
+            let ev = load(&input)?;
+            let timing = qsi_can::Timing::new(
+                crate::parse_bitrate(&bitrate)?,
+                (sample_point * 10.0).round() as u32,
+            )
+            .map_err(anyhow::Error::msg)?;
+            let frames = decode_can_pad(&signal(&ev, &pin)?, &pin, timing)?;
+            if let Some(p) = pcap {
+                let r = write_pcap_can(&p, &frames)?;
+                print_report(&r);
+                eprintln!("wrote {} packets to {}", r.records, p.display());
+            }
+        }
+        DecodeCmd::Can {
+            input: log,
+            pin: None,
+            pcap,
+            ..
+        } => {
             let text =
                 std::fs::read_to_string(&log).with_context(|| format!("read {}", log.display()))?;
             let frames = parse_candump(&text)?;
@@ -368,6 +404,53 @@ pub fn decode_cmd(cmd: DecodeCmd) -> Result<()> {
         DecodeCmd::Lin { .. } => return Err(lin_unsupported().into()),
     }
     Ok(())
+}
+
+/// Frames on one CAN pad of a capture, printed as JSON lines with their
+/// virtual completion time; bus errors are printed too.
+// Implements: SRS064
+fn decode_can_pad(
+    sig: &Signal,
+    pin: &str,
+    timing: qsi_can::Timing,
+) -> Result<Vec<qsi_capture::CanFrame>> {
+    let mut pad = qsi_can::Waveform::new(sig.initial.unwrap_or(true));
+    for e in &sig.edges {
+        pad.push(e.t, e.level);
+    }
+    let start = sig
+        .initial_t
+        .unwrap_or(0)
+        .min(sig.edges.first().map_or(0, |e| e.t) - 1);
+    let end = sig.edges.last().map_or(start, |e| e.t) + 16 * timing.bit_ns;
+    let mut frames = Vec::new();
+    for event in qsi_can::decode_waveform(&pad, timing, start, end) {
+        match event {
+            qsi_can::NodeEvent::Received { frame, t } => {
+                print_json(&json!({
+                    "t": t, "pin": pin, "frame": frame.to_string(),
+                    "id": frame.id.raw(), "extended": frame.id.is_extended(),
+                    "rtr": frame.rtr, "dlc": frame.dlc, "data": frame.payload(),
+                }))?;
+                frames.push(qsi_capture::CanFrame {
+                    wall_ns: t,
+                    iface: pin.to_string(),
+                    id: frame.id.raw(),
+                    extended: frame.id.is_extended(),
+                    rtr: frame.rtr,
+                    rtr_len: frame.rtr.then_some(frame.dlc),
+                    data: frame.payload().to_vec(),
+                    ..Default::default()
+                });
+            }
+            qsi_can::NodeEvent::Error { kind, t } => {
+                print_json(&json!({ "t": t, "pin": pin, "error": format!("{kind:?}") }))?;
+            }
+            _ => {}
+        }
+    }
+    eprintln!("note: frame times are virtual (simulation) nanoseconds");
+    Ok(frames)
 }
 
 fn parse_edge(text: &str) -> Result<(String, EdgeKind)> {

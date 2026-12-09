@@ -117,6 +117,10 @@ pub struct CanBridgeCmd {
     /// Virtual time to run for. Default: until the machine stops.
     #[arg(long)]
     pub duration: Option<String>,
+    /// Write every bridged frame here in candump -l format, stamped with
+    /// virtual time and marked T (controller sent) or R (received).
+    #[arg(long)]
+    pub log: Option<PathBuf>,
 }
 
 #[derive(Debug, Subcommand)]

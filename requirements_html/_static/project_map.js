@@ -53,7 +53,21 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS009","_LINK":"SRS009" },
 
-  {"_LINK":"3.2.3-I2C" },
+  {"_LINK":"3.2.3-CAN-at-the-pads" },
+
+  {"UID":"SRS060","_LINK":"SRS060" },
+
+  {"UID":"SRS061","_LINK":"SRS061" },
+
+  {"UID":"SRS062","_LINK":"SRS062" },
+
+  {"UID":"SRS063","_LINK":"SRS063" },
+
+  {"UID":"SRS064","_LINK":"SRS064" },
+
+  {"UID":"SRS065","_LINK":"SRS065" },
+
+  {"_LINK":"3.2.4-I2C" },
 
   {"UID":"SRS010","_LINK":"SRS010" },
 
@@ -67,7 +81,7 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS015","_LINK":"SRS015" },
 
-  {"_LINK":"3.2.4-SPI-and-DSPI" },
+  {"_LINK":"3.2.5-SPI-and-DSPI" },
 
   {"UID":"SRS016","_LINK":"SRS016" },
 
@@ -81,11 +95,11 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS021","_LINK":"SRS021" },
 
-  {"_LINK":"3.2.5-Physical-and-transaction-model" },
+  {"_LINK":"3.2.6-Physical-and-transaction-model" },
 
   {"UID":"SRS022","_LINK":"SRS022" },
 
-  {"_LINK":"3.2.6-Protocol" },
+  {"_LINK":"3.2.7-Protocol" },
 
   {"UID":"SRS023","_LINK":"SRS023" },
 
@@ -101,7 +115,7 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS029","_LINK":"SRS029" },
 
-  {"_LINK":"3.2.7-Virtual-time" },
+  {"_LINK":"3.2.8-Virtual-time" },
 
   {"UID":"SRS030","_LINK":"SRS030" },
 
@@ -113,7 +127,7 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS034","_LINK":"SRS034" },
 
-  {"_LINK":"3.2.8-Signal-generation-and-analog" },
+  {"_LINK":"3.2.9-Signal-generation-and-analog" },
 
   {"UID":"SRS035","_LINK":"SRS035" },
 
@@ -123,17 +137,17 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS038","_LINK":"SRS038" },
 
-  {"_LINK":"3.2.9-Peripheral-owned-pins" },
+  {"_LINK":"3.2.10-Peripheral-owned-pins" },
 
   {"UID":"SRS039","_LINK":"SRS039" },
 
   {"UID":"SRS040","_LINK":"SRS040" },
 
-  {"_LINK":"3.2.10-Board-identity" },
+  {"_LINK":"3.2.11-Board-identity" },
 
   {"UID":"SRS041","_LINK":"SRS041" },
 
-  {"_LINK":"3.2.11-Capture-and-measurement" },
+  {"_LINK":"3.2.12-Capture-and-measurement" },
 
   {"UID":"SRS042","_LINK":"SRS042" },
 
@@ -143,7 +157,7 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS045","_LINK":"SRS045" },
 
-  {"_LINK":"3.2.12-Scenarios-replay-and-reset" },
+  {"_LINK":"3.2.13-Scenarios-replay-and-reset" },
 
   {"UID":"SRS046","_LINK":"SRS046" },
 
@@ -163,7 +177,7 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS054","_LINK":"SRS054" },
 
-  {"_LINK":"3.2.13-Unsupported-operations-and-test-outcomes" },
+  {"_LINK":"3.2.14-Unsupported-operations-and-test-outcomes" },
 
   {"UID":"SRS055","_LINK":"SRS055" },
 
@@ -288,6 +302,8 @@ window.StrictDoc.project.map = {
   {"UID":"SSS003","_LINK":"SSS003" },
 
   {"UID":"SSS019","_LINK":"SSS019" },
+
+  {"UID":"SSS024","_LINK":"SSS024" },
 
   {"_LINK":"3.2.2-Buses" },
 
@@ -584,6 +600,18 @@ window.StrictDoc.project.map = {
   {"UID":"STD058","_LINK":"STD058" },
 
   {"UID":"STD059","_LINK":"STD059" },
+
+  {"UID":"STD060","_LINK":"STD060" },
+
+  {"UID":"STD061","_LINK":"STD061" },
+
+  {"UID":"STD062","_LINK":"STD062" },
+
+  {"UID":"STD063","_LINK":"STD063" },
+
+  {"UID":"STD064","_LINK":"STD064" },
+
+  {"UID":"STD065","_LINK":"STD065" },
 
   {"_LINK":"5-Requirements-traceability" },
 

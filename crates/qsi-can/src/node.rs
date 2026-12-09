@@ -234,6 +234,7 @@ impl Node {
         }
     }
 
+    // Implements: SRS062
     fn fail(&mut self, kind: BusError, t: i64, events: &mut Vec<NodeEvent>) {
         events.push(NodeEvent::Error { kind, t });
         if self.transmitting {
@@ -267,6 +268,7 @@ impl Node {
     }
 
     /// One stuffed-region level, SOF included.
+    // Implements: SRS062
     fn on_data(&mut self, bus: bool, t: i64, events: &mut Vec<NodeEvent>) {
         if self.transmitting {
             let sent = self.tx_level();

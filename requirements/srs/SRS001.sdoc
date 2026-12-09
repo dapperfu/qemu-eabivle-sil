@@ -200,6 +200,99 @@ RELATIONS:
 [[/SECTION]]
 
 [[SECTION]]
+TITLE: CAN at the pads
+
+[REQUIREMENT]
+UID: SRS060
+STATUS: Draft
+TITLE: CAN frame coding
+STATEMENT: >>>
+The CAN encoder shall code and decode classic CAN 2.0A and 2.0B data and remote frames bit for bit as ISO 11898-1 defines them: field layout, CRC-15 with polynomial 0x4599, and a stuff bit of the opposite level after five equal bits from SOF to the end of the CRC.
+<<<
+COMMENT: >>>
+Acceptance: for frames with 11- and 29-bit identifiers, 0 to 8 data bytes and remote frames, the coded bits decode to the same frame with a good CRC, never hold six equal bits before the CRC delimiter, and a flipped CRC bit is detected.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS024
+
+[REQUIREMENT]
+UID: SRS061
+STATUS: Draft
+TITLE: CAN frames cross between SocketCAN and the pads
+STATEMENT: >>>
+The CAN encoder shall pass frames both ways between a bound Linux SocketCAN interface and a controller's TX and RX pads: a frame read from the interface shall be driven on the RX pad as its bit stream with timed DRIVEs, and a frame decoded from the TX pad with a good CRC shall be acknowledged in its ACK slot and written to the interface.
+<<<
+COMMENT: >>>
+Acceptance: against a lockstep peer with a bit-level controller behind two pads, every frame queued on the host side is received by the controller and every frame the controller sends reaches the host side, with no bus error on either side.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS024
+
+[REQUIREMENT]
+UID: SRS062
+STATUS: Draft
+TITLE: CAN arbitration and error signalling
+STATEMENT: >>>
+The CAN encoder's node shall arbitrate bit by bit and retry after losing, shall send an active error flag on a bit, stuff, CRC, form or acknowledgement error unless told not to, and shall report an acknowledgement error when no node acknowledges its frame.
+<<<
+COMMENT: >>>
+Acceptance: with frames pending on both sides the lower identifier completes first and the other follows; with acknowledgement disabled on the host side, a controller's frame ends in acknowledgement errors.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS024
+
+[REQUIREMENT]
+UID: SRS063
+STATUS: Draft
+TITLE: CAN encoder timing limits
+STATEMENT: >>>
+The CAN encoder shall refuse to run when the loop delay is shorter than the lockstep quantum or reaches the sample point of the bit, and shall run QEMU in lockstep only.
+<<<
+COMMENT: >>>
+Acceptance: a loop delay shorter than the quantum is refused with an error before any CONTINUE is sent.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS024
+
+[REQUIREMENT]
+UID: SRS064
+STATUS: Draft
+TITLE: CAN frames decoded from a recorded pad
+STATEMENT: >>>
+The client shall decode the CAN frames on one pad of a recorded capture, at a given bit rate and sample point, and report each with its virtual completion time.
+<<<
+COMMENT: >>>
+Acceptance: a recorded waveform of two frames, one standard and one extended, decodes to those two frames in order.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS024
+- TYPE: Parent
+  VALUE: SSS013
+
+[REQUIREMENT]
+UID: SRS065
+STATUS: Draft
+TITLE: Bridged CAN frames logged
+STATEMENT: >>>
+The CAN encoder shall, on request, log every frame that crosses it in ``candump -l`` format, stamped with virtual time and marked ``T`` for a frame the controller sent and ``R`` for one it received.
+<<<
+COMMENT: >>>
+Acceptance: the log lines parse with the client's candump reader to the same identifiers, flags and data, with the virtual time as their time stamp.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS024
+- TYPE: Parent
+  VALUE: SSS013
+
+[[/SECTION]]
+
+[[SECTION]]
 TITLE: I2C
 
 [REQUIREMENT]

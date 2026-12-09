@@ -8,6 +8,7 @@ use crate::waveform::Waveform;
 
 /// Decode every frame on `pad` from `start` to `end`, as a listener that
 /// never drives the bus. Errors are reported among the events.
+// Implements: SRS064
 pub fn decode_waveform(pad: &Waveform, timing: Timing, start: i64, end: i64) -> Vec<NodeEvent> {
     let mut cfg = NodeConfig::new(timing);
     cfg.listen_only = true;
@@ -27,6 +28,8 @@ mod tests {
     use crate::bits::wire_bits;
     use crate::CanFrame;
 
+    // Verifies: SRS064
+    // Verifies: STD064
     #[test]
     fn decodes_frames_from_a_recorded_pad() {
         let timing = Timing::new(500_000, 750).unwrap();

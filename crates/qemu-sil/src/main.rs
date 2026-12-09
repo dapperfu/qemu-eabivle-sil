@@ -298,7 +298,7 @@ async fn qmp_cmd(qmp: Option<&Path>, cmd: cli::QmpCmd) -> Result<()> {
 }
 
 /// 500k, 125000, 1M: bits per second.
-fn parse_bitrate(text: &str) -> Result<u32> {
+pub(crate) fn parse_bitrate(text: &str) -> Result<u32> {
     let text = text.trim();
     let (digits, scale) = match text.chars().last() {
         Some('k' | 'K') => (&text[..text.len() - 1], 1e3),
@@ -341,6 +341,28 @@ async fn can_cmd(socket: &Path, cmd: cli::CanCmd) -> Result<()> {
     Ok(())
 }
 
+/// One `candump -l` line with the virtual time, the interface and the
+/// direction seen from the controller: `T` it sent, `R` it received.
+// Implements: SRS065
+fn write_can_log(
+    out: &mut dyn std::io::Write,
+    iface: &str,
+    dir: qsi_can::Direction,
+    frame: &qsi_can::CanFrame,
+    t: i64,
+) -> std::io::Result<()> {
+    let mark = match dir {
+        qsi_can::Direction::FromTarget => 'T',
+        qsi_can::Direction::ToTarget => 'R',
+    };
+    writeln!(
+        out,
+        "({}.{:06}) {iface} {frame} {mark}",
+        t.div_euclid(1_000_000_000),
+        t.rem_euclid(1_000_000_000) / 1000
+    )
+}
+
 #[cfg(not(target_os = "linux"))]
 async fn can_bridge_cmd(_socket: &Path, _cmd: cli::CanBridgeCmd) -> Result<()> {
     bail!("can bridge binds SocketCAN, which only Linux has")
@@ -381,7 +403,32 @@ async fn can_bridge_cmd(socket: &Path, cmd: cli::CanBridgeCmd) -> Result<()> {
     let mut port = qsi_can::SocketCanPort::open(&cmd.interface)
         .with_context(|| format!("bind SocketCAN interface {}", cmd.interface))?;
     let mut client = connect_hello(socket, Hello::lockstep(quantum)).await?;
-    let stats = qsi_can::run_bridge(&mut client, &mut port, &cfg).await?;
+    let mut log = cmd
+        .log
+        .as_deref()
+        .map(|p| {
+            std::fs::File::create(p)
+                .map(std::io::BufWriter::new)
+                .with_context(|| format!("create {}", p.display()))
+        })
+        .transpose()?;
+    let mut log_error = None;
+    let iface = cmd.interface.clone();
+    let stats = qsi_can::run_bridge(&mut client, &mut port, &cfg, &mut |dir, frame, t| {
+        if let Some(out) = log.as_mut() {
+            if let Err(e) = write_can_log(out, &iface, dir, frame, t) {
+                log_error.get_or_insert(e);
+            }
+        }
+    })
+    .await?;
+    if let Some(mut out) = log {
+        use std::io::Write;
+        out.flush()?;
+    }
+    if let Some(e) = log_error {
+        return Err(anyhow::Error::from(e).context("write the frame log"));
+    }
     println!("interface         {}", cmd.interface);
     println!("virtual time      {} ns", stats.virtual_ns);
     println!("to controller     {} frames", stats.to_target);
@@ -393,4 +440,38 @@ async fn can_bridge_cmd(socket: &Path, cmd: cli::CanBridgeCmd) -> Result<()> {
     println!("late edges        {}", stats.late_edges);
     println!("unreadable TX     {}", stats.unreadable_tx);
     Ok(())
+}
+
+#[cfg(test)]
+mod can_log_tests {
+    use super::write_can_log;
+    use qsi_can::{CanFrame, Direction};
+
+    // Verifies: SRS065
+    // Verifies: STD065
+    #[test]
+    fn bridge_log_lines_are_candump_with_virtual_time_and_direction() {
+        let mut out = Vec::new();
+        let frame = CanFrame::parse("123#DEADBEEF").unwrap();
+        write_can_log(
+            &mut out,
+            "vcan0",
+            Direction::FromTarget,
+            &frame,
+            1_234_567_890,
+        )
+        .unwrap();
+        let remote = CanFrame::parse("12345678#R2").unwrap();
+        write_can_log(&mut out, "vcan0", Direction::ToTarget, &remote, 5_000).unwrap();
+        let text = String::from_utf8(out).unwrap();
+        assert_eq!(
+            text,
+            "(1.234567) vcan0 123#DEADBEEF T\n(0.000005) vcan0 12345678#R2 R\n"
+        );
+        let parsed = qsi_capture::parse_candump(&text).unwrap();
+        assert_eq!(parsed[0].id, 0x123);
+        assert_eq!(parsed[0].data, vec![0xde, 0xad, 0xbe, 0xef]);
+        assert_eq!(parsed[0].wall_ns, 1_234_567_000);
+        assert!(parsed[1].extended && parsed[1].rtr);
+    }
 }

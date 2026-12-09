@@ -28,7 +28,7 @@ mod socket;
 mod transceiver;
 mod waveform;
 
-pub use bridge::{run_bridge, BridgeConfig, BridgeError, BridgeStats, FramePort};
+pub use bridge::{run_bridge, BridgeConfig, BridgeError, BridgeStats, Direction, FramePort};
 pub use decode::decode_waveform;
 pub use frame::{CanFrame, CanId, FrameError};
 pub use node::{BusError, Node, NodeConfig, NodeEvent, Timing};

@@ -958,6 +958,90 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SRS059
 
+[REQUIREMENT]
+UID: STD060
+STATUS: Draft
+TITLE: CAN frames round-trip through their bits
+STATEMENT: >>>
+Each sample frame (standard, extended, 0 and 8 data bytes, remote) shall decode from its coded bits to itself with a good CRC; no window of six coded bits before the CRC delimiter shall be uniform; and a flipped CRC bit shall be reported as a CRC mismatch.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-can``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS060
+
+[REQUIREMENT]
+UID: STD061
+STATUS: Draft
+TITLE: CAN frames cross the bridge both ways
+STATEMENT: >>>
+Against a scripted lockstep peer with a soft controller behind PB0 and PB1, three host frames shall reach the controller and two controller frames shall reach the host port, with no bus error, no late edge and the full virtual duration run.
+<<<
+COMMENT: >>>
+Level: component: ``cargo test -p qsi-can --test bridge``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS061
+
+[REQUIREMENT]
+UID: STD062
+STATUS: Draft
+TITLE: Arbitration order and missing acknowledgement
+STATEMENT: >>>
+With 0x200 queued on the host side and 0x100 on the controller, 0x100 shall complete first and 0x200 after it; with acknowledgement off on the host side and two attempts allowed, the controller's frame shall end in two acknowledgement errors and be dropped.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-can``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS062
+
+[REQUIREMENT]
+UID: STD063
+STATUS: Draft
+TITLE: Short loop delay refused
+STATEMENT: >>>
+A bridge with a 250 ns loop delay on a 500 ns quantum shall return an error naming the quantum.
+<<<
+COMMENT: >>>
+Level: component: ``cargo test -p qsi-can --test bridge``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS063
+
+[REQUIREMENT]
+UID: STD064
+STATUS: Draft
+TITLE: CAN frames decoded from a recorded pad
+STATEMENT: >>>
+A recorded pad waveform carrying 123#DEADBEEF and 18FF0001#01, each acknowledged, shall decode to those two frames in that order.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-can``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS064
+
+[REQUIREMENT]
+UID: STD065
+STATUS: Draft
+TITLE: Bridge log is candump
+STATEMENT: >>>
+Two logged frames shall be written as candump -l lines with the virtual time in seconds and microseconds and a T or R mark, and shall parse back to the same identifier, flags and data.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qemu-sil``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS065
+
 [[/SECTION]]
 
 [[/SECTION]]

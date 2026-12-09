@@ -37,6 +37,7 @@ fn push_bits(out: &mut Vec<bool>, value: u32, count: usize) {
 }
 
 /// SOF to the last CRC bit, before stuffing.
+// Implements: SRS060
 pub fn unstuffed_bits(frame: &CanFrame) -> Vec<bool> {
     let mut bits = Vec::with_capacity(HEADER_EXTENDED + 64 + CRC_BITS);
     bits.push(DOMINANT); /* SOF */
@@ -67,6 +68,7 @@ pub fn unstuffed_bits(frame: &CanFrame) -> Vec<bool> {
 }
 
 /// Insert a complementary bit after every five equal bits.
+// Implements: SRS060
 pub fn stuff(bits: &[bool]) -> Vec<bool> {
     let mut out = Vec::with_capacity(bits.len() + bits.len() / 4);
     let mut last = RECESSIVE;
@@ -119,6 +121,7 @@ pub struct Destuffer {
 }
 
 impl Destuffer {
+    // Implements: SRS060
     pub fn push(&mut self, level: bool) -> Destuffed {
         if self.run == 5 {
             if level == self.last {
@@ -191,6 +194,7 @@ impl FrameParser {
         })
     }
 
+    // Implements: SRS060
     pub fn push(&mut self, bit: bool) -> Parsed {
         self.bits.push(bit);
         let Some(header) = self.header() else {
@@ -264,6 +268,8 @@ mod tests {
         .collect()
     }
 
+    // Verifies: SRS060
+    // Verifies: STD060
     #[test]
     fn frames_round_trip_through_the_wire_bits() {
         for frame in samples() {
@@ -275,6 +281,8 @@ mod tests {
         }
     }
 
+    // Verifies: SRS060
+    // Verifies: STD060
     #[test]
     fn stuffed_part_never_holds_six_equal_bits() {
         for frame in samples() {
@@ -299,6 +307,8 @@ mod tests {
         assert_eq!(unstuffed_bits(&ext).len(), 39 + 16 + 15);
     }
 
+    // Verifies: SRS060
+    // Verifies: STD060
     #[test]
     fn crc_of_a_codeword_is_zero_and_a_flipped_bit_is_caught() {
         for frame in samples() {

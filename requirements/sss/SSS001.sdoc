@@ -118,6 +118,20 @@ COMMENT: >>>
 Acceptance: the SIL protocol has no message that carries UART, CAN or network payload.
 <<<
 
+[REQUIREMENT]
+UID: SSS024
+STATUS: Draft
+TITLE: Native transports, and CAN at the pads
+STATEMENT: >>>
+The system shall keep UART, CAN and network traffic on QEMU's existing backends (``-serial``, ``canbusN``, ``-netdev``) and shall carry none of it as payload on the SIL socket; in addition, the system shall be able to carry CAN between a Linux SocketCAN interface and a CAN controller's TX and RX pads as pad levels on the SIL socket.
+<<<
+COMMENT: >>>
+Replaces SSS019, which forbade any CAN on the SIL socket, to admit the pin-level CAN encoder (``can bridge``), a separate path from ``canbusN``. Acceptance: the SIL protocol still has no message that carries UART, CAN or network payload (SRS009), and a frame crosses between a SocketCAN interface and a controller's pads in both directions (SRS061).
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS019
+
 [[/SECTION]]
 
 [[SECTION]]
