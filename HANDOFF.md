@@ -214,11 +214,14 @@ feature-complete SIL plan). Docs that still said otherwise were stale.
 | 6 | `generate pulse` virtual time | Done |
 | 7 | `fault --at` / `--duration` virtual time | Done |
 | 8 | Scenario runner v2 / simulation | Done (wall/hil still refused; HIL deferred) |
-| 9 | CI (fmt/clippy/test) + `check-sil` | Done; Phase 18 `check-*` matrix in progress |
+| 9 | CI (fmt/clippy/test) + `check-sil` | Done; Phase 18 `check-matrix` landed |
 | 10 | LICENSE GPL-2.0-or-later | Done |
 | 18 | Trace replay / plant API | Done as library + `replay` CLI |
+| — | I2C/SPI CLI on HAL | Done — `qemu-sil i2c|spi` via `SilI2c`/`SilSpi` |
 
 ## Status: still needs doing
+
+Living list: [docs/gaps.md](docs/gaps.md).
 
 ### Integration after the split
 
@@ -231,9 +234,10 @@ feature-complete SIL plan). Docs that still said otherwise were stale.
 
 ### Client completeness (in progress)
 
-8b. Expand examples (analog scenario voltages ≤ 3.3 V; assert PWM when
-    capability allows); I2C/SPI CLI and programmable devices; seeded noise;
-    CLI fully on `qsi-hal` / `qsi-backend-sil`; requirements UID comments.
+8b. Scenario YAML I2C/SPI actions; pin/analog CLI on `SilBackend`;
+    `check-determinism` harness (target exits 77 today); broader
+    `Implements:` / `Verifies:` coverage; I2C/SPI device emulation
+    remains Unsupported until the bridge models buses.
 
 ### QEMU bridge / board fidelity (affects what SIL can claim)
 
@@ -347,16 +351,13 @@ make -C tests/e200 check-sil
 
 ## Suggested first work for the next owner
 
-1. Add a root `README.md` that points at this handoff and the QEMU
-   protocol doc (absolute GitHub URLs, not `../../../docs/...`).
-2. Decide submodule vs docs-only split; repair the QEMU `Makefile`
-   include so `make` in a QEMU build tree does not break.
-3. Re-test `generate` / compact `WAVE` against current QEMU and remove
-   the stale “no WAVE yet” branch.
-4. Implement `EDGE_BATCH` expansion in `qsi-client`.
-5. Fix pulse and fault timing to virtual time.
-6. Align LICENSE with `Cargo.toml`.
-7. Grow `examples/` and wire CI.
+1. Repair the QEMU `Makefile` include (`SIL_SRC` + `-include`) so a
+   QEMU build tree can build this client.
+2. Add scenario YAML actions for I2C/SPI (CLI already exists).
+3. Route pin/analog CLI through `SilBackend`.
+4. Add a client `check-determinism` dual lockstep run, or keep that
+   work in QEMU `tests/e200`.
+5. Expand `Implements:` / `Verifies:` coverage across crates.
 
 ---
 

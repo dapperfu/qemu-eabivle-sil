@@ -96,13 +96,27 @@ capture or scenarios. Firmware end-to-end checks are still in the QEMU
 tree (`make -C tests/e200 check-sil`, which uses the Python reference
 client).
 
-### Planned check targets
+### Phase 18 check targets
 
-Plan Phase 18 lists these targets. They do not exist yet, because no real
-tests back them. They will be added along with their tests:
-`check-protocol`, `check-gpio`, `check-i2c`, `check-spi`, `check-pwm`,
-`check-analog`, `check-faults`, `check-determinism`, `check-replay`,
-`check-hil HIL_CONFIG=…`.
+Each target runs real unit or integration tests. Exit status is 0 on
+pass, 1 on failure, and **77** when a dependency is missing (never a
+green placeholder).
+
+| Target | What it runs |
+| --- | --- |
+| `check-protocol` | `qsi-protocol` tests |
+| `check-gpio` | `qsi-backend-sil` digital HAL tests |
+| `check-i2c` | `SilI2c` fake-bridge tests + CLI parse tests |
+| `check-spi` | `SilSpi` fake-bridge tests + CLI parse tests |
+| `check-pwm` | `qsi-signal` + capture measure tests |
+| `check-analog` | protocol voltage units + analog-related HAL tests |
+| `check-faults` | CLI fault scheduling + stuck-line bus tests |
+| `check-replay` | `qsi-test` replay + e2e |
+| `check-matrix` | all of the above (no QEMU required) |
+| `check-determinism` | **77** until a client dual-run harness exists (use QEMU `tests/e200`) |
+| `check-hil HIL_CONFIG=…` | **77** — Phase 15 HIL backend not in this tree |
+
+`make check-sil` remains the smoke test against a live `qemu-system-ppc`.
 
 ## Using the client from the QEMU tree
 

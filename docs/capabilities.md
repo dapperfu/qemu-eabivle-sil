@@ -1,88 +1,65 @@
 # Capabilities
 
-This page records the state of the client at this revision. The status
-words follow plan Phase 0, and each one is a separate claim:
+State of the **client** at this revision. Status words:
 
 - **Implemented**: the code exists.
-- **Verified**: a passing automated test covers it. `unit` is
-  `make check`; `check-sil` is the QEMU smoke test in
-  [building.md](building.md#make-check-sil).
+- **Verified**: a passing automated test covers it (`unit` = `make check` /
+  `check-*`; `check-sil` = QEMU smoke test).
 - **Reference-validated**: checked against governing documentation.
 - **Hardware-correlated**: compared with measurements on a real board.
 
 No capability is reference-validated or hardware-correlated yet.
-"Manual" means that someone ran it by hand against QEMU, and no test
-repeats it.
+See [gaps.md](gaps.md) for open work and QEMU-side blockers.
 
 ## CLI commands
 
 Global options: `--socket` (default `/tmp/sil.sock`) and `--qmp`.
-Binary name: `qemu-eabivle-sil` (also built as `target/release/qemu-eabivle-sil`).
 
 | Command | Implemented | Verified | Notes |
 | --- | --- | --- | --- |
-| `info` | yes | check-sil | `HELLO` → `READY` summary |
-| `pin list` | yes | check-sil; unit (inventory resolve) | Pads, connectors, nets, parts from `READY` |
-| `pin get` | yes | check-sil (rejection of unknown names) | |
-| `pin set`, `pin release` | yes | manual | Released when the process exits (`on_disconnect release`) |
-| `pin set-many` | yes | manual | Applies several drives on one connection |
-| `pin watch` | yes | no | `--seconds` is host wall-clock time (UI watchdog only) |
-| `analog set`, `analog get` | yes | manual (`get`) | QEMU refuses voltages outside the I/O supply (3.3 V on DEVKIT-MPC5744P) |
-| `fault inject` | yes | unit (`plan_fault` virtual offsets) | `--at` / `--duration` are virtual-time offsets; no host sleep for the fault |
-| `capture` | yes | unit (duty measurement) | `--lockstep` or free mode; format follows output extension; `EDGE_BATCH` expanded |
-| `generate pwm`, `sine`, `ramp`, `pulse` | yes | unit (PWM / pulse planning) | Timed `DRIVE`s or compact `WAVE`; virtual time only |
-| `convert` | yes | no | JSONL or `.qsi` → CSV, VCD, JSONL, `.qsi`, Sigrok `.sr` |
-| `decode`, `measure`, `trigger` | yes | unit (analyzers / measure) | Offline I2C/SPI/UART/PWM decode and edge stats |
-| `replay` | yes | unit / e2e (fake bridge) | CSV/JSONL/VCD/`.qsi` → nets in lockstep; `wall`/`hil` refused |
-| `test run` | yes | e2e (fake bridge) | YAML v1 migrated + v2; `timebase: simulation` only; JUnit |
-| `can encode`, `can bridge` | yes | unit | Pin-level Classic CAN; separate from `canbusN` |
-| `qmp status`, `reset`, `cont`, `quit` | yes | check-sil (`status`, `quit`) | Lifecycle only |
-| `i2c` / `spi` lab commands | partial | unit (bit-bang backend) | HAL bit-bang + decode; programmable devices and CLI in progress |
+| `info` | yes | check-sil | `HELLO` → `READY` |
+| `pin list/get/set/release/set-many/watch` | yes | check-sil / unit | Inventory from READY only |
+| `analog set/get` | yes | unit | Outside `io_mv` refused by QEMU |
+| `fault inject` | yes | unit | Virtual-time `--at` / `--duration` |
+| `capture` | yes | unit | Lockstep or free; format by extension |
+| `generate pulse/pwm/sine/…` | yes | unit | Timed DRIVE / WAVE; no host sleep |
+| `convert` | yes | unit | JSONL/`.qsi` → CSV/VCD/Sigrok/… |
+| `decode` / `measure` / `trigger` | yes | unit | I2C/SPI/UART/PWM/CAN analyzers |
+| `test run/validate` | yes | unit / e2e | Scenario v2; wall/hil need HIL |
+| `replay` | yes | unit / e2e | CSV/JSONL/VCD/`.qsi` plant |
+| `i2c transfer/fault` | yes | unit + fake bridge | HAL `SilI2c` lockstep bit-bang |
+| `spi transfer/fault` | yes | unit + fake bridge | HAL `SilSpi` lockstep bit-bang |
+| `can encode/bridge` | yes | unit | SocketCAN path; Linux only for bridge |
+| `qmp status/reset/cont/quit` | yes | check-sil | Lifecycle only |
 
-## Laboratory HAL
+## Crates
 
-| Piece | Implemented | Verified | Notes |
-| --- | --- | --- | --- |
-| `qsi-hal` traits | yes | unit | Digital, analog, PWM, I2C, SPI, capabilities, fidelity |
-| `qsi-backend-sil` | yes | unit / integration | SIL socket backend; I2C/SPI bit-bang; device models partial |
-| HIL backend | no | — | `timebase: wall` / `hil` refused; traits reserved for later |
-| CLI routed through HAL | partial | — | Unifying; older path still uses `qsi-client` directly |
+| Crate | Role |
+| --- | --- |
+| `qsi-protocol` | Wire codec |
+| `qsi-client` | Async socket client; expands `EDGE_BATCH` |
+| `qsi-signal` | Waveform expansion / WAVE preference |
+| `qsi-capture` | Record, export, decode, measure, trigger |
+| `qsi-test` | Scenario v2, replay, plant, JUnit |
+| `qsi-can` | Pin-level CAN encoder / SocketCAN bridge |
+| `qsi-hal` | Backend-independent lab HAL |
+| `qsi-backend-sil` | HAL on the QEMU SIL socket (`SilI2c`, `SilSpi`) |
+| `qemu-sil` | CLI binary `qemu-eabivle-sil` |
 
 ## Scenario assertions (`qsi-test`)
 
-`digital_state`, `rising_edge`, `falling_edge`, `edge_count`,
-`pwm_duty` (alias `duty_cycle`), `frequency` (alias `frequency_range`),
-`analog_range`. Implemented; covered by runner e2e on a fake bridge.
+`digital_state`, edge counts, PWM duty/frequency, `analog_range`, and
+related checks are implemented. Scenario v2 supports parameters, RNG,
+requires/skip. Bus transfer actions in YAML are still open ([gaps.md](gaps.md)).
 
-Plant co-simulation API (`Plant`) and trace replay are implemented as
-library APIs; HIL backends are not.
+## Capture formats
 
-## Capture formats (`qsi-capture`)
+JSONL, CSV, VCD, native `.qsi`, Sigrok `.sr`, PCAP (CAN). Implemented;
+external-tool validation (PulseView/GTKWave) not claimed.
 
-JSONL, CSV (one row per event, or fixed-interval wide rows with
-`--interval`), VCD, native `.qsi` (a JSON header followed by JSONL),
-and Sigrok `.sr`. Sigrok export resamples onto a grid. It warns when
-transitions share a sample bin, which loses data. Formats are implemented
-but not yet validated with external tools such as PulseView or GTKWave.
+## Known limits
 
-## Known issues
-
-- `examples/analog_control.yaml` historically drove 4.0 V above the
-  board's 3.3 V I/O supply; fix voltages and assert PWM when capability
-  allows.
-- Hardware timer PWM at pads (`PWM_CONFIG`) is still listed unsupported
-  by the QEMU bridge until FlexPWM/eTimer pad output is modelled.
-- Physical HIL is out of scope for the current SIL-only completion plan.
-- Requirements UIDs are specified in StrictDoc; code `Implements` /
-  `Verifies` comments are being added.
-
-## Planned / in progress
-
-| Item | Plan phase |
-| --- | --- |
-| CLI fully on HAL; I2C/SPI device CLI | 2, 4–6 |
-| Seeded noise waveform | 9 |
-| QEMU FlexPWM pad output; mux enforcement | 10 |
-| Phase 18 `check-gpio` / `check-i2c` / … targets | 18 |
-| DEVKIT-MPC5748G SIL | 11 |
-| Physical HIL backend | 15 (deferred) |
+- I2C/SPI **device emulation** and routed-transaction fidelity return
+  `Unsupported` (bridge has no I2C/DSPI model).
+- HIL / `timebase: wall|hil` parse but refuse to run (Phase 15).
+- QEMU SoC gaps (mux, FlexPWM pad edges, migration) are outside this repo.

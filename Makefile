@@ -92,7 +92,9 @@ define require_cargo
 endef
 
 .PHONY: all build qemu-sil release check test clippy lint fmt format \
-	fmt-fix check-sil install deb clean help
+	fmt-fix check-sil check-protocol check-gpio check-i2c check-spi \
+	check-pwm check-analog check-faults check-replay check-determinism \
+	check-hil check-matrix install deb clean help
 all: qemu-sil
 
 # qemu-sil is the target name the QEMU tree's Makefile.include calls.
@@ -107,6 +109,70 @@ release:
 check test:
 	$(require_cargo)
 	$(CARGO) test $(MANIFEST) --workspace --all-features
+
+# Phase 18 matrix: each target runs real tests. Exit 77 when a dependency
+# (QEMU, HIL fixture) is absent — never a green placeholder.
+check-protocol:
+	$(require_cargo)
+	$(CARGO) test $(MANIFEST) -p qsi-protocol --all-features
+
+check-gpio:
+	$(require_cargo)
+	$(CARGO) test $(MANIFEST) -p qsi-backend-sil --test digital --all-features
+
+check-i2c:
+	$(require_cargo)
+	$(CARGO) test $(MANIFEST) -p qsi-backend-sil --test i2c --all-features
+	$(CARGO) test $(MANIFEST) -p qemu-sil --bin $(BIN_NAME) -- i2c::
+
+check-spi:
+	$(require_cargo)
+	$(CARGO) test $(MANIFEST) -p qsi-backend-sil --test spi --all-features
+	$(CARGO) test $(MANIFEST) -p qemu-sil --bin $(BIN_NAME) -- spi::
+
+check-pwm:
+	$(require_cargo)
+	$(CARGO) test $(MANIFEST) -p qsi-signal --all-features
+	$(CARGO) test $(MANIFEST) -p qsi-capture -- measure
+
+check-analog:
+	$(require_cargo)
+	$(CARGO) test $(MANIFEST) -p qsi-protocol -- Microvolts Voltage
+	$(CARGO) test $(MANIFEST) -p qsi-backend-sil --test digital -- analog
+
+check-faults:
+	$(require_cargo)
+	$(CARGO) test $(MANIFEST) -p qemu-sil --bin $(BIN_NAME) -- fault::
+	$(CARGO) test $(MANIFEST) -p qsi-backend-sil --test i2c -- stuck_sda
+	$(CARGO) test $(MANIFEST) -p qsi-backend-sil --test spi -- miso_stuck
+
+check-replay:
+	$(require_cargo)
+	$(CARGO) test $(MANIFEST) -p qsi-test -- replay
+	$(CARGO) test $(MANIFEST) -p qemu-sil --bin $(BIN_NAME) -- replay::
+
+check-determinism:
+	@if [ ! -x "$(QEMU_BIN)" ]; then \
+	  echo "check-determinism: missing dependency: QEMU_BIN=$(QEMU_BIN) is not an executable file;" \
+	       "lockstep determinism against QEMU needs the e200 fork (docs/building.md)" >&2; \
+	  exit $(SIL_EXIT_MISSING); \
+	fi
+	@echo "check-determinism: missing dependency: no client-side determinism scenario harness yet;" \
+	     "use make -C tests/e200 check-sil in the QEMU tree, or add a lockstep dual-run here" >&2
+	@exit $(SIL_EXIT_MISSING)
+
+check-hil:
+	@if [ -z "$(HIL_CONFIG)" ]; then \
+	  echo "check-hil: missing dependency: pass HIL_CONFIG=/path/to/fixture.yaml" \
+	       "(Phase 15 HIL backend is not in this tree yet)" >&2; \
+	  exit $(SIL_EXIT_MISSING); \
+	fi
+	@echo "check-hil: missing dependency: no HIL backend in this build (Phase 15)" >&2
+	@exit $(SIL_EXIT_MISSING)
+
+# Run every client-side check that does not need QEMU or HIL.
+check-matrix: check-protocol check-gpio check-i2c check-spi check-pwm \
+	check-analog check-faults check-replay
 
 clippy lint:
 	$(require_cargo)
@@ -246,7 +312,9 @@ clean:
 
 help:
 	@echo 'targets: all (qemu-sil), release, check, clippy (lint), fmt (format),'
-	@echo '         fmt-fix, check-sil, install, deb, clean'
+	@echo '         fmt-fix, check-sil, check-matrix, install, deb, clean'
+	@echo '         check-protocol, check-gpio, check-i2c, check-spi, check-pwm,'
+	@echo '         check-analog, check-faults, check-replay, check-determinism, check-hil'
 	@echo '         strictdoc-init, strictdoc-validate, strictdoc-generate,'
 	@echo '         strictdoc-export, strictdoc-serve, strictdoc-tree, strictdoc-help'
 	@echo "package: $(DEB_FILE)  PREFIX=$(PREFIX)"
@@ -255,6 +323,6 @@ help:
 	@echo "QEMU_SRC=$(QEMU_SRC)"
 	@echo "QEMU_BUILD=$(QEMU_BUILD)"
 	@echo "QEMU_BIN=$(QEMU_BIN)"
-	@echo 'check-sil: 0 pass, 1 failure, 77 missing dependency'
+	@echo 'check-*: 0 pass, 1 failure, 77 missing dependency'
 
 include $(SIL_SRC)/strictdoc.mk

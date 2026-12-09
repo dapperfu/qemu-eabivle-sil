@@ -1,7 +1,8 @@
 # Open gaps (client SIL, 2026-12-08)
 
 Living list after merging Claude feature branches onto `main`.
-Authoritative plan: [plans/qemu-sil-development-plan.html](../plans/qemu-sil-development-plan.html).
+Authoritative plan:
+[plans/qemu-sil-development-plan.html](https://github.com/dapperfu/qemu-eabivle-sil/blob/main/plans/qemu-sil-development-plan.html).
 Requirements: SSS/SRS/STD under `requirements/`.
 
 Status words match [capabilities.md](capabilities.md).
@@ -25,10 +26,10 @@ Status words match [capabilities.md](capabilities.md).
 | Done | `i2c` / `spi` CLI on HAL | 4–6 | SRS013, SRS016–018 | `qemu-sil i2c|spi transfer|fault` |
 | P1 | HAL not used for pin/analog path | 2–3 | SRS001–009 | Still direct `qsi-client` for pin cmds |
 | P1 | No scenario bus actions | 13 | SRS046–050 | Extend schema `Action` |
-| P1 | Incomplete `make check-*` matrix | 18 | SRS056–057 | Only `check` / `check-sil` today |
-| P1 | Zero `Implements:` / `Verifies:` in crates | 19 | all | Add as behavior lands |
-| P2 | Stale capabilities / HANDOFF | 20 | — | Refresh after P0 |
-| P2 | Example `analog_control.yaml` 4.0 V | 13 | SRS038 | Cap to `io_mv`; assert PWM |
+| Done | Phase 18 `check-*` / `check-matrix` | 18 | SRS056–057 | determinism/HIL still exit 77 |
+| P1 | Sparse `Implements:` / `Verifies:` | 19 | most UIDs | Link as behavior lands |
+| Done | capabilities / HANDOFF refresh | 20 | — | See those files |
+| Done | `analog_control.yaml` | 13 | SRS038 | Already ≤3.0 V with PWM asserts |
 | P3 | HIL / wall timebase | 15 | SRS050 | Explicitly out of SIL-only scope |
 | P3 | I2C/SPI device emulation | 4–6 | SRS014, SRS021 | Backend returns Unsupported |
 
