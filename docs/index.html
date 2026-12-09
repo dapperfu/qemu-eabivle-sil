@@ -1,0 +1,313 @@
+<!doctype html>
+<!--
+  Landing page for qemu-eabivle-sil. Static HTML so GitHub Pages can
+  serve docs/. Not an upstream QEMU document.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qemu-eabivle-sil</title>
+<meta name="description"
+      content="Host-side software-in-the-loop client for the e200 QEMU fork. Same firmware ELF, pin-level access, virtual time.">
+<style>
+  :root {
+    --bg: #fbfaf7;
+    --fg: #1d1d1b;
+    --muted: #5d5b56;
+    --rule: #d9d5cc;
+    --code-bg: #f1efe9;
+    --code-fg: #1d1d1b;
+    --accent: #2f5d8a;
+    --ok: #256b3a;
+    --card: #fff;
+    --tip-bg: #eef4fa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161614;
+      --fg: #e8e6e0;
+      --muted: #a09d95;
+      --rule: #3a3833;
+      --code-bg: #22211e;
+      --code-fg: #e8e6e0;
+      --accent: #8fb6dc;
+      --ok: #7fc596;
+      --card: #1e1d1a;
+      --tip-bg: #1b2330;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--accent); }
+  code {
+    font: 0.92em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--code-bg);
+    padding: 0.08em 0.3em;
+    border-radius: 3px;
+  }
+  header {
+    border-bottom: 1px solid var(--rule);
+    background:
+      radial-gradient(42rem 18rem at 100% -20%, rgba(47, 93, 138, 0.16), transparent 60%),
+      var(--bg);
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 28px 16px 72px; }
+  header .wrap { padding-top: 36px; padding-bottom: 32px; }
+  .tag {
+    font: 0.72rem system-ui, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 0 0 0.6em;
+  }
+  h1 { font-size: 2.4rem; line-height: 1.15; margin: 0 0 0.35em; }
+  h2 { font-size: 1.45rem; margin: 0 0 0.45em; }
+  h3 { font-size: 1.05rem; margin: 0 0 0.35em; }
+  .lede { font-size: 1.15rem; max-width: 68ch; margin: 0 0 1.2em; }
+  nav.jump { display: flex; flex-wrap: wrap; gap: 0.6em 1.1em; font-size: 0.95rem; }
+  section { padding: 2.4em 0 0.4em; border-top: 1px solid var(--rule); margin-top: 2.2em; }
+  p, li { max-width: 72ch; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin: 1.2em 0 0.4em;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+  ol.steps { padding-left: 1.2em; }
+  ol.steps li { margin: 0.55em 0; }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1em 0 1.2em;
+    font-size: 0.93rem;
+    display: block;
+    overflow-x: auto;
+  }
+  th, td {
+    text-align: left;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+    white-space: nowrap;
+  }
+  th { font-weight: 650; }
+  .pass { color: var(--ok); font-weight: 650; }
+  .note {
+    border-left: 4px solid var(--accent);
+    background: var(--tip-bg);
+    padding: 10px 14px;
+    margin: 1.1em 0;
+    border-radius: 0 6px 6px 0;
+    max-width: 72ch;
+  }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 0.8em; }
+  .links a {
+    text-decoration: none;
+    border: 1px solid var(--rule);
+    border-radius: 999px;
+    padding: 4px 12px;
+    background: var(--card);
+  }
+  footer { color: var(--muted); font-size: 0.9rem; margin-top: 2.4em; }
+  @media (max-width: 800px) {
+    .grid { grid-template-columns: 1fr; }
+    h1 { font-size: 1.8rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <p class="tag">Software-in-the-loop &middot; DEVKIT-MPC5744P &middot; not upstream QEMU</p>
+    <h1>Check the firmware you would flash, from the pins.</h1>
+    <p class="lede">
+      <code>qemu-eabivle-sil</code> is the host-side laboratory client for
+      the e200 QEMU fork. QEMU runs the MPC5744P ELF you would put on the
+      board. This client drives and samples the board nets the way a
+      fixture would, so a checkout can happen on a desk before a bench exists.
+    </p>
+    <nav class="jump">
+      <a href="#goal">Goal</a>
+      <a href="#how">How it works</a>
+      <a href="#tested">What's been tested</a>
+      <a href="getting-started.md">Getting started</a>
+      <a href="https://github.com/dapperfu/qemu-eabivle-sil">Source</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<section id="goal">
+  <h2>Goal</h2>
+  <p>
+    Most software-in-the-loop setups recompile the application for the
+    host and stub the drivers. This project keeps the production binary.
+    Startup, pad muxing, peripheral drivers, interrupts, and the scheduler
+    run as they do on the part. The harness never writes guest memory or
+    chip registers, so a test that passes here makes no assumption a bench
+    fixture could not also make.
+  </p>
+  <div class="grid">
+    <article class="card">
+      <h3>Same binary</h3>
+      <p>The image under test is the ELF you would flash to the MPC5744P, executed by <code>qemu-system-ppc</code>.</p>
+    </article>
+    <article class="card">
+      <h3>Pin-level access</h3>
+      <p>Stimuli and measurements go through board nets and MCU pads. Pin names come only from the emulator's <code>READY</code> inventory.</p>
+    </article>
+    <article class="card">
+      <h3>Time you can name</h3>
+      <p>Lockstep virtual time repeats a run. With no instruction counter, the same virtual clock can be checked against the host clock.</p>
+    </article>
+  </div>
+  <p>
+    SIL here is a checkout instrument. The electrical model is ideal: no
+    rise time, approximate logic thresholds, an ideal ADC. A result still
+    has to be read against
+    <a href="fidelity.md">the model's limits</a>, and timing that matters
+    on the product still has to be correlated on hardware.
+  </p>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <p>
+    Two repositories meet on a Unix socket. The
+    <a href="https://github.com/dapperfu/qemu/tree/e200-vle-mpc5744p">e200 QEMU fork</a>
+    owns the core, the SIUL2 pads, the board netlist, and the SIL bridge.
+    This repository is the Rust client, <code>qemu-eabivle-sil</code>.
+    They share no source tree. The wire format is JSON Lines protocol
+    version 2.
+  </p>
+  <ol class="steps">
+    <li>Build the firmware ELF you would flash.</li>
+    <li>
+      Start <code>qemu-system-ppc -M devkit-mpc5744p,sil=sil</code> with
+      that ELF and a socket chardev. QMP, on its own socket, is only for
+      machine lifecycle: status, reset, continue, quit.
+    </li>
+    <li>
+      The client sends <code>HELLO</code>. QEMU answers <code>READY</code>
+      with the board, the netlist hash, and every pad, connector, and net
+      the client is allowed to name.
+    </li>
+    <li>
+      A pad write in the guest updates the GPIO, the output buffer drives
+      the board net, and the bridge emits an <code>OBSERVE</code> whose
+      <code>t</code> is <code>QEMU_CLOCK_VIRTUAL</code> in nanoseconds.
+      Host drives take the same path in the other direction.
+    </li>
+    <li>
+      From there the client lists pins, sets levels and voltages, injects
+      faults, generates waveforms, captures traces (VCD, CSV, JSONL,
+      <code>.qsi</code>, Sigrok), and runs YAML scenarios that emit JUnit.
+    </li>
+  </ol>
+  <div class="note">
+    UART bytes and FlexCAN frames stay on QEMU's own <code>-serial</code>
+    and <code>canbusN</code> backends. A separate pin-level CAN encoder
+    can put a Classic CAN bitstream on the controller's TX and RX pads.
+    Those two CAN paths are not used on the same controller at once.
+  </div>
+  <p>
+    In lockstep the machine stops at each quantum and runs again only when
+    the client says <code>CONTINUE</code>, so a scenario can place an edge
+    at an exact virtual time. In free mode the guest runs on its own. Leave
+    <code>-icount</code> off and that free-running virtual clock follows
+    the host, which is how a rate can be checked against a wall clock.
+  </p>
+</section>
+
+<section id="tested">
+  <h2>What's been tested so far</h2>
+  <p>
+    Nothing here is a claim of hardware correlation. The client has no
+    measurement yet that was compared with a scope on a DEVKIT. What
+    follows is what has been run, and against what.
+  </p>
+
+  <h3>Client and bridge smoke</h3>
+  <p>
+    <code>make check</code> covers the protocol, capture measurement,
+    scenario runner, replay, and the I2C, SPI, and CAN paths against a
+    fake bridge. <code>make check-sil</code> boots
+    <code>devkit-mpc5744p</code> with no firmware and checks that the live
+    sockets answer. On 8 December 2026 that smoke test passed 7 of 7
+    against QEMU 11.1.92 (hello, inventory, rejection of an unknown pin
+    name, QMP status, and quit). The core stays halted in that test, so
+    it does not exercise a firmware image.
+  </p>
+
+  <h3>Blink6, on the host clock</h3>
+  <p>
+    On 9 December 2026, <code>examples/Blink6.elf</code> was booted on
+    <code>qemu-system-ppc</code> with no <code>-icount</code>.
+    <code>READY</code> reported <code>icount: false</code>. An 8&nbsp;second
+    free capture of the five J1 LED pads took 8.00&nbsp;seconds of host
+    time, and each square wave was inside 0.15% of the rate in the
+    firmware. The full procedure and the scoring rules are in the
+    <a href="blink-realtime.html">real-time blink lab</a>.
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>Connector</th>
+        <th>Pad</th>
+        <th>Measured</th>
+        <th>Nominal</th>
+        <th>Duty</th>
+        <th>Result</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>J1-12</td><td>PA8</td><td>1.998 Hz</td><td>2 Hz</td><td>50.0%</td><td class="pass">pass</td></tr>
+      <tr><td>J1-10</td><td>PA7</td><td>3.995 Hz</td><td>4 Hz</td><td>50.0%</td><td class="pass">pass</td></tr>
+      <tr><td>J1-8</td><td>PA6</td><td>7.988 Hz</td><td>8 Hz</td><td>50.1%</td><td class="pass">pass</td></tr>
+      <tr><td>J1-6</td><td>PA5</td><td>15.977 Hz</td><td>16 Hz</td><td>50.2%</td><td class="pass">pass</td></tr>
+      <tr><td>J1-4</td><td>PA4</td><td>31.955 Hz</td><td>32 Hz</td><td>50.0%</td><td class="pass">pass</td></tr>
+    </tbody>
+  </table>
+  <p>
+    Example scenarios for GPIO loopback, blink rates, the potentiometer-to-LED
+    path, and stuck or open faults live under <code>examples/</code>. The
+    blink and analog scenarios still say their expected numbers come from
+    the firmware source. The wall-clock blink lab above is the run that
+    has been executed and scored.
+  </p>
+</section>
+
+<section id="next">
+  <h2>Read next</h2>
+  <div class="links">
+    <a href="getting-started.md">Getting started</a>
+    <a href="blink-realtime.html">Blink lab</a>
+    <a href="what-it-supports.md">What it supports</a>
+    <a href="capabilities.md">Capabilities</a>
+    <a href="architecture.md">Architecture</a>
+    <a href="fidelity.md">Fidelity limits</a>
+    <a href="building.md">Building</a>
+  </div>
+</section>
+
+<footer>
+  Fork-adjacent laboratory software. It is not part of upstream QEMU and
+  must not be submitted there.
+</footer>
+</main>
+</body>
+</html>
