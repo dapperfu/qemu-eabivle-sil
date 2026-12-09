@@ -54,6 +54,9 @@ nav:
       - Overview: usecases/index.md
   - Reference:
       - Architecture: architecture.md
+      - Harness: harness.md
+      - Harness schema: harness-schema.md
+      - Harness timing: harness-timing.md
       - Capabilities: capabilities.md
       - Building: building.md
       - Protocol: protocol.md

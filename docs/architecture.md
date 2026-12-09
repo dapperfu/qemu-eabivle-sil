@@ -66,6 +66,13 @@ All crates use edition 2021 and `rust-version = "1.83"`, and forbid
 | `qsi-backend-sil` | SIL socket backend for `qsi-hal` (bit-bang I2C/SPI on nets) | `qsi-hal`, `qsi-client` |
 | `qsi-can` | Pin-level Classic CAN encoder / SocketCAN bridge | `qsi-client` |
 | `qemu-sil` | CLI (`qemu-eabivle-sil`) that wires the crates together | the crates above |
+| `qsi-harness` | Multi-instance netlist, digital 0/1/Z/X resolve, READY resolve | `qsi-client`, `serde_yaml` |
+| `qsi-orchestrator` | Spawn/attach QEMU, SocketCAN checks, reset, failure isolation | `qsi-client`, `qsi-harness` |
+| `qsi-scheduler` | Free-running and fixed-step barriers, namespaced system capture | `qsi-orchestrator`, `qsi-capture` |
+| `qemu-harness` | CLI for the virtual wiring harness | the harness crates above |
+
+Multi-instance wiring is documented in [harness.md](harness.md),
+[harness-schema.md](harness-schema.md) and [harness-timing.md](harness-timing.md).
 
 A physical HIL backend is deferred; `timebase: wall` / `hil` are refused.
 

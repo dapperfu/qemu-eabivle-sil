@@ -14,6 +14,11 @@ through the board nets and the MCU pads, as a fixture would. Pin names
 come only from the `READY` inventory that QEMU sends. There is no pin
 database in this repository. QMP is used for machine lifecycle only.
 
+`qemu-harness` extends the same stack to multiple QEMU instances: a YAML
+netlist wires controllers together (digital/analog nets, SocketCAN), with
+fixed-step or free-running coordination. See
+[docs/harness.md](docs/harness.md).
+
 This is fork-adjacent laboratory software. It is not part of upstream QEMU
 and must not be submitted there.
 
