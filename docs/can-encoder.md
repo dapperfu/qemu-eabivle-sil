@@ -73,9 +73,37 @@ the encoder serves.
 | `--no-error-flags` | | Detect errors without signalling them |
 | `--listen-only` | | Decode the TX pad; never drive RX dominant |
 | `--duration` | until the machine stops | Virtual time to run |
+| `--log FILE` | | Log every bridged frame in `candump -l` format |
 
 `qemu-eabivle-sil can encode 123#DEADBEEF` prints the levels of one frame without
 a machine.
+
+### Frame log
+
+`--log` writes one `candump -l` line for each frame that crosses the
+bridge. The time stamp is virtual time, not host time, and a last field
+says which way the frame went, seen from the controller: `T` it sent the
+frame, `R` it received it.
+
+```text
+(0.000195) vcan0 123#DEADBEEF T
+(0.001402) vcan0 18FF0001#01 R
+```
+
+`canplayer` and `decode can` read the file; they ignore the last field.
+
+### Decoding a recorded pad
+
+`decode can --pin` reads the bits on one CAN pad of a capture (`.jsonl`,
+`.qsi`, `.vcd`) and prints each frame, and each bus error, as a JSON line
+with its virtual time. It runs the encoder's node as a listener, so a
+frame decodes only when another node acknowledged it on that pad.
+
+```bash
+qemu-eabivle-sil decode can run.jsonl --pin PB0 --bitrate 500k
+```
+
+Without `--pin`, `decode can` reads a `candump -l` log as before.
 
 ## Timing
 
@@ -120,4 +148,10 @@ stand-in in `crates/qsi-can/tests/bridge.rs`.
 | `node` | Bit-level CAN node: receive, ACK, transmit, arbitration, error flag |
 | `transceiver` | TX pad waveform + node on a wired-AND bus → RX pad edges |
 | `socket` | SocketCAN port (`FramePort`) |
-| `bridge` | Lockstep duplexer on a `qsi-client` session |
+| `bridge` | Lockstep duplexer on a `qsi-client` session, with a frame log hook |
+| `decode` | Frames from a recorded pad waveform |
+
+## Requirements
+
+SSS024 (replacing SSS019) admits CAN as pad levels on the SIL socket.
+SRS060 to SRS065 specify the encoder; STD060 to STD065 are their tests.
