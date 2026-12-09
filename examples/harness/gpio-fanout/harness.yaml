@@ -1,3 +1,14 @@
+# Signal view (docs only; not parsed — see docs/harness-signals.md):
+# boards: ecu_a .. ecu_e
+# signals:
+#   broadcast:
+#     kind: logic
+#     join:
+#       - ecu_a.GPIO_OUT
+#       - ecu_b.GPIO_IN
+#       - ecu_c.GPIO_IN
+#       - ecu_d.GPIO_IN
+#       - ecu_e.GPIO_IN
 version: 1
 name: gpio-fanout
 

@@ -1,3 +1,9 @@
+# Signal view (docs only; not parsed — see docs/harness-signals.md):
+# boards: ecu_a, ecu_b
+# signals:
+#   wire0:
+#     kind: logic
+#     join: [ecu_a.GPIO_OUT, ecu_b.GPIO_IN]
 version: 1
 name: gpio-loopback
 

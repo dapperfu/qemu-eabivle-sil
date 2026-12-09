@@ -1,3 +1,10 @@
+# Signal view (docs only; not parsed — see docs/harness-signals.md):
+# boards: ecu_a, ecu_b, ecu_c
+# media:
+#   powertrain:
+#     kind: can
+#     on: vcan0
+#     join: [ecu_a.can0, ecu_b.can0, ecu_c.can0]
 version: 1
 name: can-heartbeats
 
