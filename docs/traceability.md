@@ -137,19 +137,19 @@ does not establish verification (plan Phase 0).
 
 Phase 19 asks each hardware-dependent requirement to record its
 reference document, revision, section and table, its source, its tests,
-its verification status and its fidelity limits. No governing schematic
-or reference manual is identified by number and revision in this
-repository yet, and none is invented here. The reference fields stay
-open until the documents are cited in the bridge source (SRS059).
+its verification status and its fidelity limits. Citations below are
+taken from the QEMU fork's `Reference:` comments (SRS059); they are not
+fabricated here. Schematics remain as named in the DEVKIT plans until a
+revision-stamped PDF is listed under `reference/`.
 
 | UID | Reference (document, revision, section, table) | Source (function or block) | Tests | Verification | Known fidelity limits |
 | --- | --- | --- | --- | --- | --- |
-| SRS004 | not yet identified: DEVKIT-MPC5744P schematic; MPC5744P reference manual, SIUL2 chapter | `hw/misc/e200_board.c` net resolution; `hw/gpio/mpc57xx_siul2.c` GPDI | STD004 | not verified | ideal drivers, no rise time; digital threshold about 35 % / 65 % of I/O supply |
-| SRS005 | not yet identified: DEVKIT-MPC5744P schematic (pull-ups) | `hw/misc/e200_board.c` driver classes | STD005 | not verified | ideal pulls, no impedance |
-| SRS010–SRS015 | not yet identified: I2C module chapter of the target reference manual, where present | none yet | STD010–STD015 | not verified | edge timing only as modelled |
-| SRS016–SRS021 | not yet identified: MPC5744P reference manual, DSPI and SIUL2 (MSCR/IMCR) chapters | none yet | STD016–STD021 | not verified | — |
-| SRS039 | not yet identified: FlexPWM, eTimer and eMIOS chapters | none yet | STD039 | not verified | `PWM_CONFIG` refused as unsupported |
-| SRS054 | — (QEMU migration, not hardware) | `hw/misc/e200_sil.c` | STD054 | not verified | bridge and board-net state not migratable |
+| SRS004 | MPC5744PRM Rev. 6 ch. 16 (SIUL2); pin mux Table 4-7 (cited in `mpc57xx_siul2.c`) | `hw/misc/e200_board.c`; `hw/gpio/mpc57xx_siul2.c` | STD004; qtest SIUL2 | unit/qtest | ideal drivers, no rise time; digital threshold about 35 % / 65 % of I/O supply |
+| SRS005 | DEVKIT-MPC5744P netlist / schematic pulls (board plans) | `hw/misc/e200_board.c` driver classes | STD005 | partial | ideal pulls, no impedance |
+| SRS010–SRS015 | Host bit-bang + optional `e200-lab-i2c` (no on-SoC I2C module on 5744P SIL path) | `qsi-backend-sil` `SilI2c`; `hw/misc/e200_lab_i2c.c` | STD010–STD015; backend i2c tests | unit | edge timing as modelled; host register devices at transaction fidelity |
+| SRS016–SRS021 | MPC5744PRM DSPI + SIUL2 MSCR/IMCR (cited with DSPI/SIUL2 models) | `hw/ssi/mpc57xx_dspi.c`; `SilSpi` | STD016–STD021; dspi/bus qtests | unit/qtest | bit-bang and DSPI pad routing as modelled |
+| SRS039 | MPC5744PRM FlexPWM (`reference/MPC5744PRM.pdf`, cited in `mpc5744p_flexpwm.c`) | `hw/timer/mpc5744p_flexpwm.c` pad outs | STD039; `mpc5744p-flexpwm-test` | qtest | harness `PWM_CONFIG` opcode still unsupported; firmware FlexPWM at pads |
+| SRS054 | QEMU migration (not silicon) | `hw/misc/e200_sil.c` | STD054; sil-test | qtest | bridge/board-net migration refused or handled per bridge merge |
 
 ## Citing UIDs in code
 

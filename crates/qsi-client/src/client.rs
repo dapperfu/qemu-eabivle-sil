@@ -629,6 +629,7 @@ fn sync_event(frame: &Frame) -> Event {
 
 /// The events one message carries. An `EDGE_BATCH` yields the OBSERVE
 /// and DIAG messages in it, in order, each with its own seq and `t`.
+// Implements: SRS029
 fn classify(frame: &Frame) -> Result<Vec<Event>, ProtocolError> {
     if frame.message_kind() == MessageKind::EdgeBatch {
         let mut out = Vec::new();
@@ -691,6 +692,8 @@ mod tests {
     use super::*;
 
     #[test]
+    // Verifies: SRS029
+    // Verifies: STD029
     fn edge_batch_expands_to_events() {
         let frame = Frame::parse(
             r#"{"v":2,"type":"EDGE_BATCH","seq":9,"t":100,"edges":[
