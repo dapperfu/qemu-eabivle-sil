@@ -77,8 +77,15 @@ test against a real QEMU binary (see [docs/building.md](docs/building.md)).
 
 ## Documentation
 
+Published site (GitHub Pages):
+[https://dapperfu.github.io/qemu-eabivle-sil/](https://dapperfu.github.io/qemu-eabivle-sil/)
+
 | Document | Contents |
 | --- | --- |
+| [docs/index.md](docs/index.md) | What qemu-sil is and what it aims to do |
+| [docs/what-it-supports.md](docs/what-it-supports.md) | Boards, lab actions, formats, and stack |
+| [docs/getting-started.md](docs/getting-started.md) | Short path to a first SIL session |
+| [docs/usecases/](docs/usecases/index.md) | Use cases (added as they land) |
 | [docs/architecture.md](docs/architecture.md) | The two repositories, the crates, and the data path |
 | [docs/building.md](docs/building.md) | Building, make targets and path overrides, using the client from a QEMU tree |
 | [docs/compatibility.md](docs/compatibility.md) | QEMU commits and protocol version |
