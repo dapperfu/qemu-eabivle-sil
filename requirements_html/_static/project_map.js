@@ -177,7 +177,45 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS054","_LINK":"SRS054" },
 
-  {"_LINK":"3.2.14-Unsupported-operations-and-test-outcomes" },
+  {"_LINK":"3.2.14-Distributed-harness" },
+
+  {"UID":"SRS066","_LINK":"SRS066" },
+
+  {"UID":"SRS067","_LINK":"SRS067" },
+
+  {"UID":"SRS068","_LINK":"SRS068" },
+
+  {"UID":"SRS069","_LINK":"SRS069" },
+
+  {"UID":"SRS070","_LINK":"SRS070" },
+
+  {"UID":"SRS071","_LINK":"SRS071" },
+
+  {"UID":"SRS072","_LINK":"SRS072" },
+
+  {"UID":"SRS073","_LINK":"SRS073" },
+
+  {"UID":"SRS074","_LINK":"SRS074" },
+
+  {"UID":"SRS075","_LINK":"SRS075" },
+
+  {"UID":"SRS076","_LINK":"SRS076" },
+
+  {"UID":"SRS077","_LINK":"SRS077" },
+
+  {"UID":"SRS078","_LINK":"SRS078" },
+
+  {"UID":"SRS079","_LINK":"SRS079" },
+
+  {"UID":"SRS080","_LINK":"SRS080" },
+
+  {"UID":"SRS081","_LINK":"SRS081" },
+
+  {"UID":"SRS082","_LINK":"SRS082" },
+
+  {"UID":"SRS083","_LINK":"SRS083" },
+
+  {"_LINK":"3.2.15-Unsupported-operations-and-test-outcomes" },
 
   {"UID":"SRS055","_LINK":"SRS055" },
 
@@ -341,7 +379,45 @@ window.StrictDoc.project.map = {
 
   {"UID":"SSS022","_LINK":"SSS022" },
 
-  {"_LINK":"3.2.6-Errors-and-verification" },
+  {"_LINK":"3.2.6-Distributed-harness" },
+
+  {"UID":"SSS025","_LINK":"SSS025" },
+
+  {"UID":"SSS026","_LINK":"SSS026" },
+
+  {"UID":"SSS027","_LINK":"SSS027" },
+
+  {"UID":"SSS028","_LINK":"SSS028" },
+
+  {"UID":"SSS029","_LINK":"SSS029" },
+
+  {"UID":"SSS030","_LINK":"SSS030" },
+
+  {"UID":"SSS031","_LINK":"SSS031" },
+
+  {"UID":"SSS032","_LINK":"SSS032" },
+
+  {"UID":"SSS033","_LINK":"SSS033" },
+
+  {"UID":"SSS034","_LINK":"SSS034" },
+
+  {"UID":"SSS035","_LINK":"SSS035" },
+
+  {"UID":"SSS036","_LINK":"SSS036" },
+
+  {"UID":"SSS037","_LINK":"SSS037" },
+
+  {"UID":"SSS038","_LINK":"SSS038" },
+
+  {"UID":"SSS039","_LINK":"SSS039" },
+
+  {"UID":"SSS040","_LINK":"SSS040" },
+
+  {"UID":"SSS041","_LINK":"SSS041" },
+
+  {"UID":"SSS042","_LINK":"SSS042" },
+
+  {"_LINK":"3.2.7-Errors-and-verification" },
 
   {"UID":"SSS015","_LINK":"SSS015" },
 
@@ -612,6 +688,44 @@ window.StrictDoc.project.map = {
   {"UID":"STD064","_LINK":"STD064" },
 
   {"UID":"STD065","_LINK":"STD065" },
+
+  {"_LINK":"4.10-Distributed-harness" },
+
+  {"UID":"STD066","_LINK":"STD066" },
+
+  {"UID":"STD067","_LINK":"STD067" },
+
+  {"UID":"STD068","_LINK":"STD068" },
+
+  {"UID":"STD069","_LINK":"STD069" },
+
+  {"UID":"STD070","_LINK":"STD070" },
+
+  {"UID":"STD071","_LINK":"STD071" },
+
+  {"UID":"STD072","_LINK":"STD072" },
+
+  {"UID":"STD073","_LINK":"STD073" },
+
+  {"UID":"STD074","_LINK":"STD074" },
+
+  {"UID":"STD075","_LINK":"STD075" },
+
+  {"UID":"STD076","_LINK":"STD076" },
+
+  {"UID":"STD077","_LINK":"STD077" },
+
+  {"UID":"STD078","_LINK":"STD078" },
+
+  {"UID":"STD079","_LINK":"STD079" },
+
+  {"UID":"STD080","_LINK":"STD080" },
+
+  {"UID":"STD081","_LINK":"STD081" },
+
+  {"UID":"STD082","_LINK":"STD082" },
+
+  {"UID":"STD083","_LINK":"STD083" },
 
   {"_LINK":"5-Requirements-traceability" },
 

@@ -973,6 +973,263 @@ RELATIONS:
 [[/SECTION]]
 
 [[SECTION]]
+TITLE: Distributed harness
+
+[REQUIREMENT]
+UID: SRS066
+STATUS: Draft
+TITLE: Separate emulator process per controller
+STATEMENT: >>>
+The harness orchestrator shall launch or attach exactly one emulator process per configured controller identity.
+<<<
+COMMENT: >>>
+Acceptance: ``qemu-harness up`` with two controllers yields two QEMU PIDs (owned mode) or two open SIL sessions (attach mode).
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS025
+
+[REQUIREMENT]
+UID: SRS067
+STATUS: Draft
+TITLE: No harness-specific firmware changes
+STATEMENT: >>>
+The harness shall load each controller's configured firmware ELF without rewriting the image or requiring harness-only symbols.
+<<<
+COMMENT: >>>
+Acceptance: owned mode passes ``-kernel`` the path given in the YAML unchanged.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS026
+
+[REQUIREMENT]
+UID: SRS068
+STATUS: Draft
+TITLE: Pin I/O through modeled interfaces only
+STATEMENT: >>>
+Cross-controller coupling in the harness shall use only SIL DRIVE, OBSERVE and SAMPLE against READY names, never guest memory or register poke APIs.
+<<<
+COMMENT: >>>
+Acceptance: the harness crates depend on ``qsi-client`` for pin I/O and expose no guest-memory API.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS027
+
+[REQUIREMENT]
+UID: SRS069
+STATUS: Draft
+TITLE: Arbitrary endpoints per net
+STATEMENT: >>>
+A harness digital or analog net shall accept any number of endpoints and shall deliver the resolved value to every sink endpoint.
+<<<
+COMMENT: >>>
+Acceptance: unit test: one driver and N sinks; all sinks receive the resolved level after a resolve cycle.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS028
+
+[REQUIREMENT]
+UID: SRS070
+STATUS: Draft
+TITLE: Architecture-independent connections
+STATEMENT: >>>
+Harness endpoint references shall be ``controller:net:NAME`` or ``controller:canN`` forms resolved against READY, without architecture-specific fields in the netlist.
+<<<
+COMMENT: >>>
+Acceptance: YAML without an architecture key validates; endpoints parse by controller id and inventory name only.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS029
+
+[REQUIREMENT]
+UID: SRS071
+STATUS: Draft
+TITLE: Pin identities from emulator discovery
+STATEMENT: >>>
+Endpoint validation and resolution shall use each controller's READY inventory as the sole name authority.
+<<<
+COMMENT: >>>
+Acceptance: an unknown net name fails resolve with the controller id and name in the error.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS030
+
+[REQUIREMENT]
+UID: SRS072
+STATUS: Draft
+TITLE: Conflicting digital drivers diagnosed
+STATEMENT: >>>
+Digital net resolution shall support states 0, 1, Z and X; opposite strong drivers shall yield X and a contention diagnostic according to ``on_contention``.
+<<<
+COMMENT: >>>
+Acceptance: unit matrix covers push-pull, open-drain, release and contention cases.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS031
+
+[REQUIREMENT]
+UID: SRS073
+STATUS: Draft
+TITLE: CAN via host SocketCAN
+STATEMENT: >>>
+When a harness bus is ``type: socketcan``, the orchestrator shall require the named host interface to exist and be up, pass QEMU SocketCAN backend arguments when spawning, and shall not create or delete the interface.
+<<<
+COMMENT: >>>
+Acceptance: missing or down interface fails ``up`` with a clear error; existing up ``vcan0`` is accepted without ``ip link add``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS032
+
+[REQUIREMENT]
+UID: SRS074
+STATUS: Draft
+TITLE: Coordinated events carry virtual timestamps
+STATEMENT: >>>
+The harness scheduler shall tag forwarded observations and applied drives with virtual time from each controller's SIL timebase.
+<<<
+COMMENT: >>>
+Acceptance: system capture entries include virtual ``t`` for each namespaced channel sample.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS033
+
+[REQUIREMENT]
+UID: SRS075
+STATUS: Draft
+TITLE: Deterministic fixed-step ordering
+STATEMENT: >>>
+In lockstep mode the scheduler shall barrier all live controllers at each quantum boundary, resolve nets, then apply inputs before the next CONTINUE.
+<<<
+COMMENT: >>>
+Acceptance: two fixed-step runs with the same quantum produce identical ordered capture traces for a deterministic gpio-loopback fixture.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS034
+
+[REQUIREMENT]
+UID: SRS076
+STATUS: Draft
+TITLE: Controller failure isolation
+STATEMENT: >>>
+If one owned emulator exits or its SIL session fails, the orchestrator shall mark that controller failed and keep the harness process and remaining sessions alive.
+<<<
+COMMENT: >>>
+Acceptance: component test or integration: killing one child leaves ``ps`` showing failed for that id and running for others.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS035
+
+[REQUIREMENT]
+UID: SRS077
+STATUS: Draft
+TITLE: Individual and global controller reset
+STATEMENT: >>>
+The harness CLI and orchestrator shall reset one controller by id and reset all controllers when requested.
+<<<
+COMMENT: >>>
+Acceptance: ``qemu-harness reset ecu_b`` and ``qemu-harness reset --all`` succeed against an up system.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS036
+
+[REQUIREMENT]
+UID: SRS078
+STATUS: Draft
+TITLE: Unified system capture
+STATEMENT: >>>
+System capture shall write one file whose channel names are namespaced by controller and net (for example ``ecu_a.ENABLE``).
+<<<
+COMMENT: >>>
+Acceptance: after a multi-controller run, the VCD or JSONL lists at least one channel per observed net endpoint namespace.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS037
+
+[REQUIREMENT]
+UID: SRS079
+STATUS: Draft
+TITLE: Machine-validatable harness configuration
+STATEMENT: >>>
+``qemu-harness validate`` shall parse the YAML schema and reject unknown modes, bad endpoints and missing fields without starting QEMU.
+<<<
+COMMENT: >>>
+Acceptance: unit/CLI tests: valid YAML exits 0; ``mode: event`` and malformed endpoints exit non-zero with no QEMU spawn.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS038
+
+[REQUIREMENT]
+UID: SRS080
+STATUS: Draft
+TITLE: Unattended CI harness smoke
+STATEMENT: >>>
+Harness smoke tests shall skip with a named missing dependency when ``QEMU_BIN`` or a required SocketCAN interface is absent, and shall never count that skip as a pass.
+<<<
+COMMENT: >>>
+Acceptance: running the smoke target without ``QEMU_BIN`` reports skipped, not passed.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS039
+
+[REQUIREMENT]
+UID: SRS081
+STATUS: Draft
+TITLE: Harness requirements traceability
+STATEMENT: >>>
+Harness implementation units shall cite the SRS UID they implement; harness tests shall cite the SRS and STD UIDs they verify.
+<<<
+COMMENT: >>>
+Acceptance: ``git grep 'Implements: SRS06'`` and ``git grep 'Verifies: STD06'`` find the M01–M04 code and tests.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS040
+
+[REQUIREMENT]
+UID: SRS082
+STATUS: Draft
+TITLE: Unsupported harness behaviour refused
+STATEMENT: >>>
+Unsupported simulation modes and bus types shall be refused with an error naming the feature; the harness shall not silently degrade to another mode.
+<<<
+COMMENT: >>>
+Acceptance: ``mode: event`` and ``type: lin`` fail validate with the unsupported name in the message.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS041
+
+[REQUIREMENT]
+UID: SRS083
+STATUS: Draft
+TITLE: No electrical circuit simulation required
+STATEMENT: >>>
+Digital resolution shall be logical (0/1/Z/X) and analog nets shall carry ideal scalar voltages in microvolts; the harness shall not require an RLC solver.
+<<<
+COMMENT: >>>
+Acceptance: schema and resolver documentation and unit tests use only logical and ideal-voltage models.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS042
+
+[[/SECTION]]
+
+[[SECTION]]
 TITLE: Unsupported operations and test outcomes
 
 [REQUIREMENT]

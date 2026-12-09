@@ -1044,6 +1044,263 @@ RELATIONS:
 
 [[/SECTION]]
 
+[[SECTION]]
+TITLE: Distributed harness
+
+[REQUIREMENT]
+UID: STD066
+STATUS: Draft
+TITLE: Separate emulator process per controller
+STATEMENT: >>>
+With a two-controller owned harness, ``ps`` shall report two distinct process identifiers while both controllers are running.
+<<<
+COMMENT: >>>
+Level: integration: ``cargo test -p qsi-orchestrator`` or harness smoke with ``QEMU_BIN``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS066
+
+[REQUIREMENT]
+UID: STD067
+STATUS: Draft
+TITLE: Firmware path passed unchanged
+STATEMENT: >>>
+Owned-mode argv for each controller shall include ``-kernel`` with the exact firmware path from the YAML.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-orchestrator``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS067
+
+[REQUIREMENT]
+UID: STD068
+STATUS: Draft
+TITLE: Pin I/O uses qsi-client only
+STATEMENT: >>>
+The harness routing path shall call ``qsi-client`` drive and observe APIs and shall not expose a guest-memory poke function.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-harness``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS068
+
+[REQUIREMENT]
+UID: STD069
+STATUS: Draft
+TITLE: Fan-out delivers to all sinks
+STATEMENT: >>>
+Resolving a digital net with one strong driver and four input sinks shall produce the driver level at every sink.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-harness``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS069
+
+[REQUIREMENT]
+UID: STD070
+STATUS: Draft
+TITLE: Endpoints parse without architecture fields
+STATEMENT: >>>
+A harness YAML that omits any architecture key and uses ``controller:net:NAME`` endpoints shall validate structurally.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-harness``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS070
+
+[REQUIREMENT]
+UID: STD071
+STATUS: Draft
+TITLE: Unknown READY names rejected
+STATEMENT: >>>
+Resolving an endpoint whose net name is absent from a fixture READY inventory shall fail naming the controller and net.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-harness``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS071
+
+[REQUIREMENT]
+UID: STD072
+STATUS: Draft
+TITLE: Digital contention yields X
+STATEMENT: >>>
+Two opposite strong drivers on one net shall resolve to X with a contention diagnostic; push-pull, open-drain and release cases shall match the documented matrix.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-harness``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS072
+
+[REQUIREMENT]
+UID: STD073
+STATUS: Draft
+TITLE: SocketCAN interface required up
+STATEMENT: >>>
+``up`` against a bus naming a missing or down SocketCAN interface shall fail with an error; an existing up interface shall be accepted without creating or deleting it.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-orchestrator``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS073
+
+[REQUIREMENT]
+UID: STD074
+STATUS: Draft
+TITLE: Capture carries virtual timestamps
+STATEMENT: >>>
+A fixed-step run that records one edge shall write a capture sample whose virtual time is present and non-negative.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-scheduler``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS074
+
+[REQUIREMENT]
+UID: STD075
+STATUS: Draft
+TITLE: Fixed-step barrier ordering
+STATEMENT: >>>
+A scheduler fixture with two controllers shall issue CONTINUE only after both have reached the quantum boundary and nets have been resolved.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-scheduler``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS075
+
+[REQUIREMENT]
+UID: STD076
+STATUS: Draft
+TITLE: One controller failure isolates
+STATEMENT: >>>
+When one owned child process is marked failed, the orchestrator status shall show that controller failed and at least one other still running, and the harness process shall not exit solely because of that failure.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-orchestrator``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS076
+
+[REQUIREMENT]
+UID: STD077
+STATUS: Draft
+TITLE: Reset one and reset all
+STATEMENT: >>>
+Reset by controller id and reset-all shall each invoke reset on the targeted session set only.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-orchestrator``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS077
+
+[REQUIREMENT]
+UID: STD078
+STATUS: Draft
+TITLE: Namespaced system capture channels
+STATEMENT: >>>
+Exporting a multi-controller capture shall include channel names that embed the controller id and net name.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-harness`` or ``qsi-scheduler``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS078
+
+[REQUIREMENT]
+UID: STD079
+STATUS: Draft
+TITLE: Validate without starting QEMU
+STATEMENT: >>>
+``validate`` on valid YAML exits 0; ``mode: event`` and a malformed endpoint exit non-zero; neither case starts a QEMU process.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qemu-harness``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS079
+
+[REQUIREMENT]
+UID: STD080
+STATUS: Draft
+TITLE: Smoke skips without QEMU_BIN
+STATEMENT: >>>
+Harness smoke without ``QEMU_BIN`` shall report skipped with ``QEMU_BIN`` named, not passed.
+<<<
+COMMENT: >>>
+Level: integration: make or cargo harness smoke target.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS080
+
+[REQUIREMENT]
+UID: STD081
+STATUS: Draft
+TITLE: Implements and Verifies comments present
+STATEMENT: >>>
+Repository search shall find ``Implements: SRS066`` through ``Implements: SRS083`` (or the subset landed) and matching ``Verifies: STD`` comments on tests.
+<<<
+COMMENT: >>>
+Level: process: ``git grep``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS081
+
+[REQUIREMENT]
+UID: STD082
+STATUS: Draft
+TITLE: Unsupported mode and bus refused
+STATEMENT: >>>
+Validating YAML with ``mode: event`` or ``type: lin`` shall fail with an error that names the unsupported feature.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-harness``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS082
+
+[REQUIREMENT]
+UID: STD083
+STATUS: Draft
+TITLE: Logical and ideal-voltage models only
+STATEMENT: >>>
+Digital resolve unit tests shall use only 0/1/Z/X; analog passthrough tests shall use scalar microvolts with no RLC parameters.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-harness``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS083
+
+[[/SECTION]]
+
 [[/SECTION]]
 
 [[SECTION]]

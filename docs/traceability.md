@@ -11,9 +11,9 @@ directory per MIL-STD-498 data item. The rendered HTML is committed under
 
 | Data item | Source | HTML | UIDs |
 | --- | --- | --- | --- |
-| SSS, System/Subsystem Specification | `requirements/sss/SSS001.sdoc` | `requirements_html/sss/SSS001.html` | SSS001–SSS023 |
-| SRS, Software Requirements Specification | `requirements/srs/SRS001.sdoc` | `requirements_html/srs/SRS001.html` | SRS001–SRS059 |
-| STD, Software Test Description | `requirements/std/STD001.sdoc` | `requirements_html/std/STD001.html` | STD001–STD059 |
+| SSS, System/Subsystem Specification | `requirements/sss/SSS001.sdoc` | `requirements_html/sss/SSS001.html` | SSS001–SSS042 |
+| SRS, Software Requirements Specification | `requirements/srs/SRS001.sdoc` | `requirements_html/srs/SRS001.html` | SRS001–SRS083 |
+| STD, Software Test Description | `requirements/std/STD001.sdoc` | `requirements_html/std/STD001.html` | STD001–STD083 |
 
 Links run from child to parent: each SRS requirement names the SSS
 requirement it allocates, and each STD case names the SRS requirement it
@@ -61,6 +61,35 @@ became one SRS requirement. Cite the UID, never the old identifier.
 
 The plan lists no other proposed identifiers. The remaining requirements
 come from Phases 3–13 and the definition of done.
+
+### Harness plan identifiers (HRN)
+
+The `qemu-harness` design proposed `HRN-001`…`HRN-018`. Those labels are
+plan aliases only. StrictDoc UIDs are SSS025–SSS042, SRS066–SRS083 and
+STD066–STD083. Cite the UID in code and commits, never `HRN-*`.
+
+| Plan ID | Plan requirement | UID | Test case |
+| --- | --- | --- | --- |
+| HRN-001 | Separate emulator process per controller | SRS066 | STD066 |
+| HRN-002 | No harness-specific firmware changes | SRS067 | STD067 |
+| HRN-003 | Pin I/O through modeled interfaces only | SRS068 | STD068 |
+| HRN-004 | Arbitrary endpoints per net | SRS069 | STD069 |
+| HRN-005 | Architecture-independent connections | SRS070 | STD070 |
+| HRN-006 | Pin identities from emulator discovery | SRS071 | STD071 |
+| HRN-007 | Conflicting digital drivers diagnosed | SRS072 | STD072 |
+| HRN-008 | CAN via host SocketCAN | SRS073 | STD073 |
+| HRN-009 | Coordinated events carry virtual timestamps | SRS074 | STD074 |
+| HRN-010 | Deterministic fixed-step ordering | SRS075 | STD075 |
+| HRN-011 | Controller failure isolation | SRS076 | STD076 |
+| HRN-012 | Individual and global controller reset | SRS077 | STD077 |
+| HRN-013 | Unified system capture | SRS078 | STD078 |
+| HRN-014 | Machine-validatable harness configuration | SRS079 | STD079 |
+| HRN-015 | Unattended CI harness smoke | SRS080 | STD080 |
+| HRN-016 | Harness requirements traceability | SRS081 | STD081 |
+| HRN-017 | Unsupported harness behaviour refused | SRS082 | STD082 |
+| HRN-018 | No electrical circuit simulation required | SRS083 | STD083 |
+
+Parent SSS UIDs for the same rows are SSS025–SSS042 (HRN-00*n* → SSS024+*n*).
 
 ## Software requirements
 
@@ -132,6 +161,30 @@ does not establish verification (plan Phase 0).
 | SRS057 | Client builds without QEMU | SSS017 | STD057 | client | 1 | — |
 | SRS058 | No firmware cooperation | SSS016 | STD058 | bridge, client | 2 (intent) | — |
 | SRS059 | Reference comments on hardware-dependent code | SSS018 | STD059 | bridge | 2, 19 | — |
+| SRS060 | CAN frame coding | SSS024 | STD060 | client | CAN | — |
+| SRS061 | CAN frames cross between SocketCAN and the pads | SSS024 | STD061 | client | CAN | — |
+| SRS062 | CAN arbitration and error signalling | SSS024 | STD062 | client | CAN | — |
+| SRS063 | CAN encoder timing limits | SSS024 | STD063 | client | CAN | — |
+| SRS064 | CAN frames decoded from a recorded pad | SSS024, SSS013 | STD064 | client | CAN | — |
+| SRS065 | Bridged CAN frames logged | SSS024, SSS013 | STD065 | client | CAN | — |
+| SRS066 | Separate emulator process per controller | SSS025 | STD066 | harness | HRN-001 | — |
+| SRS067 | No harness-specific firmware changes | SSS026 | STD067 | harness | HRN-002 | — |
+| SRS068 | Pin I/O through modeled interfaces only | SSS027 | STD068 | harness | HRN-003 | — |
+| SRS069 | Arbitrary endpoints per net | SSS028 | STD069 | harness | HRN-004 | — |
+| SRS070 | Architecture-independent connections | SSS029 | STD070 | harness | HRN-005 | — |
+| SRS071 | Pin identities from emulator discovery | SSS030 | STD071 | harness | HRN-006 | — |
+| SRS072 | Conflicting digital drivers diagnosed | SSS031 | STD072 | harness | HRN-007 | — |
+| SRS073 | CAN via host SocketCAN | SSS032 | STD073 | harness | HRN-008 | — |
+| SRS074 | Coordinated events carry virtual timestamps | SSS033 | STD074 | harness | HRN-009 | — |
+| SRS075 | Deterministic fixed-step ordering | SSS034 | STD075 | harness | HRN-010 | — |
+| SRS076 | Controller failure isolation | SSS035 | STD076 | harness | HRN-011 | — |
+| SRS077 | Individual and global controller reset | SSS036 | STD077 | harness | HRN-012 | — |
+| SRS078 | Unified system capture | SSS037 | STD078 | harness | HRN-013 | — |
+| SRS079 | Machine-validatable harness configuration | SSS038 | STD079 | harness | HRN-014 | — |
+| SRS080 | Unattended CI harness smoke | SSS039 | STD080 | harness | HRN-015 | — |
+| SRS081 | Harness requirements traceability | SSS040 | STD081 | harness | HRN-016 | — |
+| SRS082 | Unsupported harness behaviour refused | SSS041 | STD082 | harness | HRN-017 | — |
+| SRS083 | No electrical circuit simulation required | SSS042 | STD083 | harness | HRN-018 | — |
 
 ## Hardware-dependent requirements
 

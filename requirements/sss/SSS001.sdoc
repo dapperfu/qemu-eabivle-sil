@@ -309,6 +309,209 @@ Acceptance: after each reset kind the nets match RESET_DONE ``signals``; a migra
 [[/SECTION]]
 
 [[SECTION]]
+TITLE: Distributed harness
+
+[REQUIREMENT]
+UID: SSS025
+STATUS: Draft
+TITLE: Separate emulator process per controller
+STATEMENT: >>>
+The system shall execute each harness controller in a separate emulator process.
+<<<
+COMMENT: >>>
+Acceptance: a harness configuration with two controllers yields two distinct QEMU process identifiers while both are running.
+<<<
+
+[REQUIREMENT]
+UID: SSS026
+STATUS: Draft
+TITLE: No harness-specific firmware changes
+STATEMENT: >>>
+The system shall run each controller's firmware without harness-specific instrumentation, symbols or conditional compilation in that firmware.
+<<<
+COMMENT: >>>
+Acceptance: the same ELF image used on a physical board boots under the harness without a SIL or harness build flag.
+<<<
+
+[REQUIREMENT]
+UID: SSS027
+STATUS: Draft
+TITLE: Pin I/O through modeled interfaces only
+STATEMENT: >>>
+The harness shall perform all pin interactions through modeled hardware interfaces (board nets and pads advertised by each emulator), and shall not read or write guest memory or chip registers to couple controllers.
+<<<
+COMMENT: >>>
+Acceptance: cross-controller signal propagation uses only SIL DRIVE, OBSERVE and SAMPLE on READY names; no guest memory path is used.
+<<<
+
+[REQUIREMENT]
+UID: SSS028
+STATUS: Draft
+TITLE: Arbitrary endpoints per net
+STATEMENT: >>>
+The harness shall support an arbitrary number of endpoints on each virtual net, so one driver may fan out to many inputs.
+<<<
+COMMENT: >>>
+Acceptance: a digital net with one output and four inputs delivers the same resolved level to every input endpoint.
+<<<
+
+[REQUIREMENT]
+UID: SSS029
+STATUS: Draft
+TITLE: Architecture-independent connections
+STATEMENT: >>>
+Harness connections shall be independent of each controller's MCU architecture: endpoints are named by controller identity and READY inventory names, not by architecture-specific register maps.
+<<<
+COMMENT: >>>
+Acceptance: a harness YAML that names only controller ids and READY net names validates without an architecture field.
+<<<
+
+[REQUIREMENT]
+UID: SSS030
+STATUS: Draft
+TITLE: Pin identities from emulator discovery
+STATEMENT: >>>
+The harness shall obtain pin and net identities solely from each emulator's READY inventory, and shall maintain no independent pin database.
+<<<
+COMMENT: >>>
+Acceptance: an endpoint whose name is absent from that controller's READY is rejected at validation or resolve time with the unknown name.
+<<<
+
+[REQUIREMENT]
+UID: SSS031
+STATUS: Draft
+TITLE: Conflicting digital drivers diagnosed
+STATEMENT: >>>
+When two or more digital drivers on one net drive opposite strong values, the harness shall report a contention diagnostic and shall not silently select one driver's value.
+<<<
+COMMENT: >>>
+Acceptance: two strong opposite drivers resolve to contention (X) with a diagnostic; the harness follows the configured on_contention policy.
+<<<
+
+[REQUIREMENT]
+UID: SSS032
+STATUS: Draft
+TITLE: CAN via host SocketCAN
+STATEMENT: >>>
+Harness CAN networks shall attach controllers to native Linux SocketCAN interfaces so host tools can participate without a second CAN stack in the harness.
+<<<
+COMMENT: >>>
+Acceptance: two controllers attached to the same named vcan interface exchange frames visible to candump on that interface.
+<<<
+
+[REQUIREMENT]
+UID: SSS033
+STATUS: Draft
+TITLE: Coordinated events carry virtual timestamps
+STATEMENT: >>>
+All events the harness coordinates across controllers shall carry virtual timestamps from the simulation timebase.
+<<<
+COMMENT: >>>
+Acceptance: system capture records each forwarded or applied edge with a virtual time, not only a host wall-clock stamp.
+<<<
+
+[REQUIREMENT]
+UID: SSS034
+STATUS: Draft
+TITLE: Deterministic fixed-step ordering
+STATEMENT: >>>
+In fixed-step (lockstep) mode the harness shall produce reproducible event ordering for identical configurations, firmware and quantum.
+<<<
+COMMENT: >>>
+Acceptance: two consecutive fixed-step runs of the same harness YAML and firmware produce bit-identical namespaced capture traces.
+<<<
+
+[REQUIREMENT]
+UID: SSS035
+STATUS: Draft
+TITLE: Controller failure isolation
+STATEMENT: >>>
+Failure or exit of one controller process shall not crash the harness process; the harness shall mark that controller failed and continue managing the others.
+<<<
+COMMENT: >>>
+Acceptance: killing one owned QEMU child leaves the harness process running and reports that controller as failed in status.
+<<<
+
+[REQUIREMENT]
+UID: SSS036
+STATUS: Draft
+TITLE: Individual and global controller reset
+STATEMENT: >>>
+The harness shall support resetting one named controller and resetting all controllers together.
+<<<
+COMMENT: >>>
+Acceptance: ``reset <id>`` and ``reset --all`` each return the targeted session or sessions to a post-reset READY or RESET_DONE state.
+<<<
+
+[REQUIREMENT]
+UID: SSS037
+STATUS: Draft
+TITLE: Unified system capture
+STATEMENT: >>>
+The harness shall expose the complete system through a unified capture interface with channels namespaced by controller and net.
+<<<
+COMMENT: >>>
+Acceptance: one VCD (or JSONL) file contains channels named for each participating controller net observed during the run.
+<<<
+
+[REQUIREMENT]
+UID: SSS038
+STATUS: Draft
+TITLE: Machine-validatable harness configuration
+STATEMENT: >>>
+Every harness configuration shall be machine-validatable: structural and referential checks shall run without executing firmware behaviour.
+<<<
+COMMENT: >>>
+Acceptance: ``qemu-harness validate`` rejects unknown simulation modes, malformed endpoints and missing required fields with a non-zero exit before any QEMU process is started.
+<<<
+
+[REQUIREMENT]
+UID: SSS039
+STATUS: Draft
+TITLE: Unattended CI harness smoke
+STATEMENT: >>>
+System-level harness demos shall support unattended CI execution when ``QEMU_BIN`` and required host interfaces are present, and shall skip with a named dependency when they are not.
+<<<
+COMMENT: >>>
+Acceptance: a make or cargo check target reports pass, fail, or skipped-with-reason; missing QEMU_BIN never counts as pass.
+<<<
+
+[REQUIREMENT]
+UID: SSS040
+STATUS: Draft
+TITLE: Harness requirements traceability
+STATEMENT: >>>
+Harness requirements shall be traceable to implementation and verification evidence through StrictDoc UIDs and Implements/Verifies comments.
+<<<
+COMMENT: >>>
+Acceptance: each SRS066–SRS083 has a Parent SSS, a STD case, and docs/traceability.md lists the HRN plan alias.
+<<<
+
+[REQUIREMENT]
+UID: SSS041
+STATUS: Draft
+TITLE: Unsupported harness behaviour refused
+STATEMENT: >>>
+The harness shall refuse unsupported peripheral or timing behaviour with an explicit error, and shall never silently approximate it.
+<<<
+COMMENT: >>>
+Acceptance: configuring event-synchronized mode or an unsupported bus type fails validation or start with an error naming the unsupported feature.
+<<<
+
+[REQUIREMENT]
+UID: SSS042
+STATUS: Draft
+TITLE: No electrical circuit simulation required
+STATEMENT: >>>
+The harness shall not require electrical circuit simulation: digital nets resolve logical levels and analog nets carry ideal scalar voltages.
+<<<
+COMMENT: >>>
+Acceptance: documentation and schema describe logical 0/1/Z/X and ideal volts; no SPICE or RLC model is required to run the harness.
+<<<
+
+[[/SECTION]]
+
+[[SECTION]]
 TITLE: Errors and verification
 
 [REQUIREMENT]
