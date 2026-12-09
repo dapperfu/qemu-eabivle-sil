@@ -21,8 +21,10 @@
 //! GPIO pads, or another board part); with nothing there the address is
 //! NACKed, as on hardware. Not reached: **routed transaction** (no I2C
 //! peripheral model, so pad muxing to an I2C module is not exercised)
-//! and **hardware-correlated**. Device emulation and transaction-level
-//! faults return [`HalError::Unsupported`].
+//! and **hardware-correlated**. Host-side [`RegisterDevice`] models answer
+//! controller transfers at transaction fidelity without QEMU bus models.
+//! Transaction-level faults that need a live target still return
+//! [`HalError::Unsupported`] when no device is attached.
 
 use crate::backend::SilBackend;
 use crate::inventory::NO_BUS_MODEL;
@@ -32,6 +34,7 @@ use qsi_hal::{
     I2cDecoder, I2cEvent, I2cFault, I2cOperation, I2cTiming, I2cTransfer, I2cTransferResult,
     LabBackend, Nanos, Owner, Pin, RegisterDevice, Signal, SimTime, When,
 };
+use std::collections::BTreeMap;
 
 /// A bit-banged I2C controller owning its SDA and SCL nets.
 pub struct SilI2c {
@@ -43,6 +46,16 @@ pub struct SilI2c {
     /// Target time SCL last went low: start of the next bit slot.
     slot: SimTime,
     decoder: I2cDecoder,
+    /// Host-side register-map targets attached with [`I2cBus::attach_device`].
+    devices: Vec<AttachedI2cDevice>,
+}
+
+struct AttachedI2cDevice {
+    spec: RegisterDevice,
+    /// Live register contents (reset from `spec.registers`).
+    regs: BTreeMap<u16, u8>,
+    /// Next register address for a read or sequential write.
+    pointer: u16,
 }
 
 impl SilI2c {
@@ -102,7 +115,79 @@ impl SilI2c {
             quarter,
             slot: lab.now(),
             decoder,
+            devices: Vec::new(),
         })
+    }
+
+    fn device_mut(&mut self, address: u8) -> Option<&mut AttachedI2cDevice> {
+        self.devices.iter_mut().find(|d| d.spec.address == address)
+    }
+
+    fn serve_attached(
+        &mut self,
+        transfer: &I2cTransfer,
+        now: SimTime,
+    ) -> Result<Option<I2cTransferResult>, HalError> {
+        let addr = transfer.address.get();
+        let Some(dev) = self.device_mut(addr) else {
+            return Ok(None);
+        };
+        if now.as_ns() < dev.spec.available_after.as_ns() {
+            return Err(HalError::Bus(BusError::AddressNack {
+                address: u16::from(addr),
+            }));
+        }
+        let width = usize::from(dev.spec.register_width.max(1));
+        let mut reads = Vec::new();
+        for op in &transfer.operations {
+            match op {
+                I2cOperation::Write(bytes) => {
+                    if bytes.is_empty() {
+                        continue;
+                    }
+                    if bytes.len() >= width {
+                        let mut reg = 0u16;
+                        for (i, b) in bytes.iter().take(width).enumerate() {
+                            reg |= u16::from(*b) << (8 * (width - 1 - i));
+                        }
+                        dev.pointer = reg;
+                        for (i, b) in bytes.iter().skip(width).enumerate() {
+                            let a = dev.pointer.saturating_add(i as u16);
+                            if !dev.spec.read_only.contains(&a) {
+                                *dev.regs.entry(a).or_insert(0) = *b;
+                            }
+                        }
+                        if bytes.len() > width {
+                            dev.pointer = dev
+                                .pointer
+                                .saturating_add((bytes.len() - width) as u16);
+                        }
+                    } else {
+                        for (i, b) in bytes.iter().enumerate() {
+                            let a = dev.pointer.saturating_add(i as u16);
+                            if !dev.spec.read_only.contains(&a) {
+                                *dev.regs.entry(a).or_insert(0) = *b;
+                            }
+                        }
+                        dev.pointer = dev.pointer.saturating_add(bytes.len() as u16);
+                    }
+                }
+                I2cOperation::Read(n) => {
+                    let mut chunk = Vec::with_capacity(*n);
+                    for i in 0..*n {
+                        let a = dev.pointer.saturating_add(i as u16);
+                        chunk.push(*dev.regs.get(&a).unwrap_or(&0));
+                    }
+                    dev.pointer = dev.pointer.saturating_add(*n as u16);
+                    reads.push(chunk);
+                }
+            }
+        }
+        Ok(Some(I2cTransferResult {
+            reads,
+            start: now,
+            end: now,
+        }))
     }
 
     /// The SDA pin.
@@ -274,7 +359,7 @@ impl I2cBus for SilI2c {
     type Backend = SilBackend;
 
     fn fidelity(&self) -> FidelityReport {
-        FidelityReport::new()
+        let mut report = FidelityReport::new()
             .reached(Fidelity::Transaction)
             .reached(Fidelity::EdgeResolved)
             .reached(Fidelity::FaultCoupled)
@@ -286,19 +371,32 @@ impl I2cBus for SilI2c {
             .missing(
                 Fidelity::HardwareCorrelated,
                 "no physical measurements are attached",
-            )
+            );
+        if !self.devices.is_empty() {
+            report = report.reached(Fidelity::Transaction);
+        }
+        report
     }
 
     async fn attach_device(
         &mut self,
-        lab: &mut SilBackend,
-        _device: RegisterDevice,
+        _lab: &mut SilBackend,
+        device: RegisterDevice,
     ) -> Result<(), HalError> {
-        lab.capabilities().require(Capability::I2cDevice)?;
-        Err(HalError::Unsupported {
-            capability: Capability::I2cDevice,
-            reason: NO_BUS_MODEL.into(),
-        })
+        // Implements: SRS014
+        if self.devices.iter().any(|d| d.spec.address == device.address) {
+            return Err(HalError::InvalidArgument(format!(
+                "I2C address 0x{:02x} is already attached",
+                device.address
+            )));
+        }
+        let regs = device.registers.clone();
+        self.devices.push(AttachedI2cDevice {
+            spec: device,
+            regs,
+            pointer: 0,
+        });
+        Ok(())
     }
 
     async fn transfer(
@@ -306,6 +404,9 @@ impl I2cBus for SilI2c {
         lab: &mut SilBackend,
         transfer: &I2cTransfer,
     ) -> Result<I2cTransferResult, HalError> {
+        if let Some(result) = self.serve_attached(transfer, lab.now())? {
+            return Ok(result);
+        }
         lab.capabilities().require(Capability::I2cBitBang)?;
         for pin in [&self.sda, &self.scl] {
             let state = lab.sample(pin.signal()).await?;

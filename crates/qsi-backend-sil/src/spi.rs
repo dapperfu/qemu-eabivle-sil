@@ -50,6 +50,14 @@ pub struct SilSpi {
     decoders: Vec<Option<SpiDecoder>>,
     levels: BTreeMap<NetName, Option<bool>>,
     events: Vec<SpiEvent>,
+    /// Host-side devices attached with [`SpiBus::attach_device`].
+    devices: Vec<AttachedSpiDevice>,
+}
+
+struct AttachedSpiDevice {
+    spec: SpiDevice,
+    /// Remaining response frames after reset.
+    responses: Vec<u32>,
 }
 
 fn net_of(signal: &Signal) -> Result<NetName, HalError> {
@@ -119,6 +127,7 @@ impl SilSpi {
             cs,
             levels,
             events: Vec::new(),
+            devices: Vec::new(),
         })
     }
 
@@ -257,14 +266,26 @@ impl SpiBus for SilSpi {
 
     async fn attach_device(
         &mut self,
-        lab: &mut SilBackend,
-        _device: SpiDevice,
+        _lab: &mut SilBackend,
+        device: SpiDevice,
     ) -> Result<(), HalError> {
-        lab.capabilities().require(Capability::SpiDevice)?;
-        Err(HalError::Unsupported {
-            capability: Capability::SpiDevice,
-            reason: NO_BUS_MODEL.into(),
-        })
+        // Implements: SRS021
+        if self
+            .devices
+            .iter()
+            .any(|d| d.spec.chip_select == device.chip_select)
+        {
+            return Err(HalError::InvalidArgument(format!(
+                "SPI chip select {} is already attached",
+                device.chip_select
+            )));
+        }
+        let responses = device.responses.clone();
+        self.devices.push(AttachedSpiDevice {
+            spec: device,
+            responses,
+        });
+        Ok(())
     }
 
     async fn transfer(
@@ -274,7 +295,6 @@ impl SpiBus for SilSpi {
         config: &SpiConfig,
         tx: &[u32],
     ) -> Result<SpiTransferResult, HalError> {
-        lab.capabilities().require(Capability::SpiBitBang)?;
         config.validate()?;
         if cs >= self.cs.len() {
             return Err(HalError::OutOfRange {
@@ -284,6 +304,24 @@ impl SpiBus for SilSpi {
                 max: i64::try_from(self.cs.len()).unwrap_or(i64::MAX) - 1,
             });
         }
+        if let Some(dev) = self.devices.iter_mut().find(|d| d.spec.chip_select == cs) {
+            // Implements: SRS021
+            let now = lab.now();
+            let end = now.after(dev.spec.latency)?;
+            let mut rx = Vec::with_capacity(tx.len());
+            for _ in tx {
+                rx.push(dev.responses.first().copied().unwrap_or(0));
+                if !dev.responses.is_empty() {
+                    dev.responses.remove(0);
+                }
+            }
+            return Ok(SpiTransferResult {
+                rx,
+                start: now,
+                end,
+            });
+        }
+        lab.capabilities().require(Capability::SpiBitBang)?;
         let width = (1u64 << config.bits) - 1;
         if let Some(w) = tx.iter().find(|w| u64::from(**w) > width) {
             return Err(HalError::OutOfRange {

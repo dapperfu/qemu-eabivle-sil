@@ -124,14 +124,17 @@ async fn bad_arguments_and_device_emulation() {
     let dev = SpiDevice {
         chip_select: 0,
         config: cfg(),
-        responses: vec![1],
+        responses: vec![0x5A, 0xA5],
         latency: Nanos::ZERO,
     };
-    assert!(bus
-        .attach_device(&mut lab, dev)
+    // Verifies: SRS021
+    // Verifies: STD021
+    bus.attach_device(&mut lab, dev).await.unwrap();
+    let got = bus
+        .transfer(&mut lab, 0, &cfg(), &[0x00, 0x00])
         .await
-        .unwrap_err()
-        .is_unsupported());
+        .unwrap();
+    assert_eq!(got.rx, vec![0x5A, 0xA5]);
     assert!(bus
         .fault(&mut lab, SpiFault::WrongResponse, When::Now, None)
         .await

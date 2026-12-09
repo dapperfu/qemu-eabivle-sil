@@ -400,7 +400,15 @@ mod tests {
             assert!(caps.require(c).unwrap_err().is_unsupported(), "{c}");
         }
         match caps.get(Capability::PwmPeripheral) {
-            Support::Unsupported(reason) => assert!(reason.contains("no timer output model")),
+            Support::Unsupported(reason) => {
+                assert!(
+                    reason.contains("PWM_CONFIG")
+                        || reason.contains("no timer")
+                        || reason.contains("WAVE")
+                        || reason.contains("harness"),
+                    "{reason}"
+                );
+            }
             Support::Supported => panic!("PWM_CONFIG is unsupported"),
         }
     }

@@ -211,19 +211,35 @@ async fn stuck_sda_fault_couples_into_the_transfer() {
 }
 
 #[tokio::test]
-async fn device_emulation_and_transaction_faults_are_unsupported() {
+async fn host_register_device_serves_transfers() {
+    // Verifies: SRS014
+    // Verifies: STD014
     let (_fake, mut lab, mut bus, _regs) = setup().await;
-    let err = bus
-        .attach_device(&mut lab, RegisterDevice::default())
+    let mut regs = std::collections::BTreeMap::new();
+    regs.insert(0, 0xAB);
+    bus.attach_device(
+        &mut lab,
+        RegisterDevice {
+            address: ADDR,
+            register_width: 1,
+            registers: regs,
+            read_only: Default::default(),
+            available_after: Nanos::ZERO,
+        },
+    )
+    .await
+    .unwrap();
+    let result = bus
+        .transfer(
+            &mut lab,
+            &I2cTransfer {
+                address: addr(ADDR),
+                operations: vec![I2cOperation::Write(vec![0]), I2cOperation::Read(1)],
+            },
+        )
         .await
-        .unwrap_err();
-    assert!(matches!(
-        err,
-        HalError::Unsupported {
-            capability: Capability::I2cDevice,
-            ..
-        }
-    ));
+        .unwrap();
+    assert_eq!(result.reads, vec![vec![0xAB]]);
     let err = bus
         .fault(&mut lab, I2cFault::AddressNack, When::Now, None)
         .await
@@ -232,6 +248,7 @@ async fn device_emulation_and_transaction_faults_are_unsupported() {
     let f = bus.fidelity();
     assert!(f.reaches(Fidelity::EdgeResolved));
     assert!(f.reaches(Fidelity::FaultCoupled));
+    assert!(f.reaches(Fidelity::Transaction));
     assert!(!f.reaches(Fidelity::RoutedTransaction));
 }
 
