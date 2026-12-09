@@ -1,45 +1,42 @@
-# Open gaps (client SIL, 2026-12-08)
+# Open gaps (client SIL)
 
-Living list after merging Claude feature branches onto `main`.
+Living list after the feature-complete SIL plan (both repos, SIL-only).
 Authoritative plan:
 [plans/qemu-sil-development-plan.html](https://github.com/dapperfu/qemu-eabivle-sil/blob/main/plans/qemu-sil-development-plan.html).
 Requirements: SSS/SRS/STD under `requirements/`.
 
 Status words match [capabilities.md](capabilities.md).
 
-## Already landed (docs/HANDOFF often stale)
+## Landed
 
 | Area | Evidence |
 | --- | --- |
 | GPL-2.0, README, CI | root `LICENSE`, `README.md`, `.github/workflows/ci.yml` |
-| EDGE_BATCH expansion | `qsi-client` `classify` + unit test |
-| Virtual-time pulse / fault / generate | `qemu-sil` `generate.rs`, `fault.rs`, `timing.rs` |
-| Scenario v2, replay, plant | `qsi-test` schema/runner/replay/plant; CLI `test`, `replay` |
-| Capture decode / measure / trigger | `qsi-capture` + CLI `decode` / `measure` / `trigger` |
-| Lab HAL crates | `qsi-hal`, `qsi-backend-sil` (not yet used by CLI) |
+| EDGE_BATCH expansion | `qsi-client` `classify` + `Verifies: SRS029` |
+| Virtual-time pulse / fault / generate / noise | `generate.rs`, `fault.rs`, `plan_noise` |
+| Scenario v2, replay, plant | `qsi-test`; CLI `test`, `replay`; `examples/plant_heater` |
+| Capture decode / measure / trigger | `qsi-capture` + CLI |
+| Lab HAL + SIL backend | `qsi-hal`, `qsi-backend-sil` |
+| Pin/analog CLI on HAL | `qemu-sil` `main.rs` via `SilBackend` |
+| I2C/SPI CLI + host device models | `i2c`/`spi` CLI; `attach_device` serves transfers |
+| Phase 18 `check-matrix` | Makefile `check-*` |
 | StrictDoc SSS/SRS/STD | `requirements/` + `make strictdoc-*` |
+| QEMU SIL_SRC include + docs | QEMU `Makefile`, `e200-sil.rst`, `sil.html` |
+| FlexPWM pads, mux, 5748G, VLE, bridge | Merged QEMU feature branches on `e200-vle-mpc5744p` |
 
-## Open in this repository
+## Still open
 
-| Priority | Gap | Plan phase | SRS (approx.) | Notes |
-| --- | --- | --- | --- | --- |
-| Done | `i2c` / `spi` CLI on HAL | 4–6 | SRS013, SRS016–018 | `qemu-sil i2c|spi transfer|fault` |
-| P1 | HAL not used for pin/analog path | 2–3 | SRS001–009 | Still direct `qsi-client` for pin cmds |
-| P1 | No scenario bus actions | 13 | SRS046–050 | Extend schema `Action` |
-| Done | Phase 18 `check-*` / `check-matrix` | 18 | SRS056–057 | determinism/HIL still exit 77 |
-| P1 | Sparse `Implements:` / `Verifies:` | 19 | most UIDs | Link as behavior lands |
-| Done | capabilities / HANDOFF refresh | 20 | — | See those files |
-| Done | `analog_control.yaml` | 13 | SRS038 | Already ≤3.0 V with PWM asserts |
-| P3 | HIL / wall timebase | 15 | SRS050 | Explicitly out of SIL-only scope |
-| P3 | I2C/SPI device emulation | 4–6 | SRS014, SRS021 | Backend returns Unsupported |
+| Priority | Gap | Plan phase | Notes |
+| --- | --- | --- | --- |
+| P1 | Scenario YAML I2C/SPI bus actions | 13 | CLI transfers exist; schema `Action` for buses still thin |
+| P1 | Broader `Implements:` / `Verifies:` coverage | 19 | Partial; expand as tests grow |
+| P2 | Capture validation with PulseView / GTKWave | 12 | Formats implemented, not externally validated |
+| P2 | `check-determinism` dual-run in this repo | 18 | Exits 77; use QEMU `tests/e200 check-sil` |
+| P3 | Physical HIL / wall timebase | 15 | Deferred; refused with clear errors |
+| P3 | Remaining SoC gaps (ADC/CTU/…), some `periph` pads | 10–11 | UART/CAN stay on QEMU transports (SSS019) |
 
-## External (QEMU fork — not this repo)
+## Next slice (post SIL-only)
 
-Mux enforcement, FlexPWM pad edges, bridge migration, VLE `check-sil` image,
-MPC5748G nets. See HANDOFF QEMU section and SSS010–SSS012 / SSS019.
-
-## Next slice
-
-1. `qemu-sil i2c` CLI on `SilBackend` + `SilI2c` (SRS013).
-2. `qemu-sil spi` CLI on `SilSpi` (SRS016–SRS018).
-3. Scenario actions + examples; then check-* and traceability.
+1. Scenario YAML bus actions + examples.
+2. Expand UID comments across remaining STD cases.
+3. HIL backend when hardware adapters are in scope.

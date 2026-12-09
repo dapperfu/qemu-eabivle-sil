@@ -223,44 +223,24 @@ feature-complete SIL plan). Docs that still said otherwise were stale.
 
 Living list: [docs/gaps.md](docs/gaps.md).
 
-### Integration after the split
+### Closed by feature-complete SIL merges
 
-1. **Wire this repo back to the QEMU tree** via absolute `SIL_SRC` and
-   `-include $(SIL_SRC)/Makefile.include` (not an in-tree
-   `tools/qemu-sil`).
-2. **Fix QEMU docs and Makefile** that still assume in-tree
-   `tools/qemu-sil` (`Makefile`, `docs/system/ppc/e200-sil.rst`,
-   `docs/sil.html`).
+| ID | Item | Status |
+| --- | --- | --- |
+| 1–2 | External `SIL_SRC` + QEMU docs | Done |
+| 8b | Pin/analog on HAL; I2C/SPI devices; noise; UID comments | Done |
+| 11 | LINFlexD / FlexCAN mux | Done (QEMU `sil-mux-pwm`) |
+| 13 | FlexPWM pad output; PWM_CONFIG reason | Done |
+| 14 | Bridge migration / CANCEL / framing | Done (`sil-bridge`) |
+| 15 | VLE check-sil / pad interrupt path | Done (`sil-vle-fw`) |
+| 19 | DEVKIT-MPC5748G | Done (`sil-5748g`) |
 
-### Client completeness (in progress)
+### Still open
 
-8b. Scenario YAML I2C/SPI actions; pin/analog CLI on `SilBackend`;
-    `check-determinism` harness (target exits 77 today); broader
-    `Implements:` / `Verifies:` coverage; I2C/SPI device emulation
-    remains Unsupported until the bridge models buses.
-
-### QEMU bridge / board fidelity (affects what SIL can claim)
-
-From `docs/system/ppc/e200-sil.rst` and `plans/qemu-mpc5744p.md`:
-
-11. Pin muxing still not enforced for LINFlexD / FlexCAN (firmware that
-    skips MSCR/IMCR works in QEMU and fails on hardware).
-12. Peripheral pin edges: modules that own a pad show as `periph`; UART /
-    CAN traffic is not visible as OBSERVE edges.
-13. `PWM_CONFIG` / timer PWM *output* at the pins (FlexPWM, eTimer,
-    eMIOS) not modelled.
-14. Bridge state not migrated (must refuse unsupported migration).
-15. `check-sil` not yet on a VLE image on e200z4251n3; no pad-interrupt
-    path in `devkit_crt0.S`.
-16. Broader SoC gaps that SIL users will hit: clocks (XOSC/PLLDIG/MC_CGM/
-    MC_ME), remaining ADCs, CTU, etc. — see plan open items, not SIL-only.
-
-### Product / HIL follow-through
-
-17. Same YAML / assertions driving the real DEVKIT (OpenSDA / adapters) —
-    designed for, **deferred** (SIL-only completion plan).
-19. MPC5748G board nets + SIL on `devkit-mpc5748g` when that machine
-    matures.
+See [docs/gaps.md](docs/gaps.md). Notably: scenario YAML bus actions,
+broader UID coverage, PulseView/GTKWave validation, physical HIL
+(deferred), and remaining SoC gaps (some `periph` pads; UART/CAN stay on
+QEMU transports per SSS019).
 
 ---
 
