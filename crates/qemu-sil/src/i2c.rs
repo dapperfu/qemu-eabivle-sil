@@ -7,8 +7,8 @@ use anyhow::{bail, Context, Result};
 use clap::Subcommand;
 use qsi_backend_sil::{SilBackend, SilConfig, SilI2c};
 use qsi_hal::{
-    Hertz, I2cAddress, I2cBus, I2cEvent, I2cFault, I2cOperation, I2cTiming, I2cTransfer, LabBackend,
-    Nanos, SignalName, When,
+    Hertz, I2cAddress, I2cBus, I2cEvent, I2cFault, I2cOperation, I2cTiming, I2cTransfer,
+    LabBackend, Nanos, SignalName, When,
 };
 use qsi_protocol::parse_duration_ns;
 use std::path::Path;
@@ -221,15 +221,14 @@ async fn fault(
         .transpose()
         .map_err(anyhow::Error::msg)?;
     let (mut lab, mut bus) = open_bus(socket, sda, scl, freq, stretch, quantum).await?;
-    let when = When::At(lab.now().after(Nanos::from_ns(at_ns)).map_err(anyhow::Error::msg)?);
-    bus.fault(
-        &mut lab,
-        fault,
-        when,
-        duration_ns.map(Nanos::from_ns),
-    )
-    .await
-    .map_err(anyhow::Error::msg)?;
+    let when = When::At(
+        lab.now()
+            .after(Nanos::from_ns(at_ns))
+            .map_err(anyhow::Error::msg)?,
+    );
+    bus.fault(&mut lab, fault, when, duration_ns.map(Nanos::from_ns))
+        .await
+        .map_err(anyhow::Error::msg)?;
     println!("i2c fault {kind} at +{at_ns} ns");
     Ok(())
 }
@@ -316,10 +315,7 @@ fn parse_hex_u8(text: &str) -> Result<u8> {
 
 fn parse_u8(text: &str) -> Result<u8> {
     let t = text.trim();
-    if let Some(hex) = t
-        .strip_prefix("0x")
-        .or_else(|| t.strip_prefix("0X"))
-    {
+    if let Some(hex) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
         u8::from_str_radix(hex, 16).with_context(|| format!("byte {text}"))
     } else {
         t.parse::<u8>().with_context(|| format!("byte {text}"))

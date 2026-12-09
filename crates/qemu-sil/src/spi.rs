@@ -3,13 +3,13 @@
 
 //! `qemu-sil spi`: bit-bang transfers on SCK/MOSI/MISO/CS through the lab HAL.
 
-use crate::i2c::{parse_hex_bytes, parse_hertz};
+use crate::i2c::{parse_hertz, parse_hex_bytes};
 use anyhow::{bail, Result};
 use clap::Subcommand;
 use qsi_backend_sil::{SilBackend, SilConfig, SilSpi, SpiLines};
 use qsi_hal::{
-    BitOrder, ChipSelectPolarity, LabBackend, Nanos, Signal, SignalName, SpiBus, SpiConfig, SpiEvent,
-    SpiFault, SpiMode, When,
+    BitOrder, ChipSelectPolarity, LabBackend, Nanos, Signal, SignalName, SpiBus, SpiConfig,
+    SpiEvent, SpiFault, SpiMode, When,
 };
 use qsi_protocol::parse_duration_ns;
 use std::path::Path;
@@ -250,7 +250,11 @@ async fn fault(
         .map_err(anyhow::Error::msg)?;
     let mut lab = connect(socket, quantum).await?;
     let mut bus = open_spi(&mut lab, sck, mosi, miso, cs).await?;
-    let when = When::At(lab.now().after(Nanos::from_ns(at_ns)).map_err(anyhow::Error::msg)?);
+    let when = When::At(
+        lab.now()
+            .after(Nanos::from_ns(at_ns))
+            .map_err(anyhow::Error::msg)?,
+    );
     bus.fault(&mut lab, fault, when, duration_ns.map(Nanos::from_ns))
         .await
         .map_err(anyhow::Error::msg)?;
@@ -320,10 +324,7 @@ fn parse_fault(text: &str) -> Result<SpiFault> {
 fn print_event(ev: &SpiEvent) {
     match ev {
         SpiEvent::Frame { t, mosi, miso } => match miso {
-            Some(m) => println!(
-                "event frame t={} mosi=0x{mosi:x} miso=0x{m:x}",
-                t.as_ns()
-            ),
+            Some(m) => println!("event frame t={} mosi=0x{mosi:x} miso=0x{m:x}", t.as_ns()),
             None => println!("event frame t={} mosi=0x{mosi:x}", t.as_ns()),
         },
         other => println!("event {other:?}"),
