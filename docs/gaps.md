@@ -1,0 +1,44 @@
+# Open gaps (client SIL, 2026-12-08)
+
+Living list after merging Claude feature branches onto `main`.
+Authoritative plan: [plans/qemu-sil-development-plan.html](../plans/qemu-sil-development-plan.html).
+Requirements: SSS/SRS/STD under `requirements/`.
+
+Status words match [capabilities.md](capabilities.md).
+
+## Already landed (docs/HANDOFF often stale)
+
+| Area | Evidence |
+| --- | --- |
+| GPL-2.0, README, CI | root `LICENSE`, `README.md`, `.github/workflows/ci.yml` |
+| EDGE_BATCH expansion | `qsi-client` `classify` + unit test |
+| Virtual-time pulse / fault / generate | `qemu-sil` `generate.rs`, `fault.rs`, `timing.rs` |
+| Scenario v2, replay, plant | `qsi-test` schema/runner/replay/plant; CLI `test`, `replay` |
+| Capture decode / measure / trigger | `qsi-capture` + CLI `decode` / `measure` / `trigger` |
+| Lab HAL crates | `qsi-hal`, `qsi-backend-sil` (not yet used by CLI) |
+| StrictDoc SSS/SRS/STD | `requirements/` + `make strictdoc-*` |
+
+## Open in this repository
+
+| Priority | Gap | Plan phase | SRS (approx.) | Notes |
+| --- | --- | --- | --- | --- |
+| P0 | HAL unused by `qemu-sil` | 2–3 | SRS001–009 | Wire `SilBackend` for bus commands first |
+| P0 | No `i2c` / `spi` CLI | 4–6 | SRS010–021 | Bit-bang via `SilI2c` / `SilSpi` exists |
+| P1 | No scenario bus actions | 13 | SRS046–050 | Extend schema `Action` |
+| P1 | Incomplete `make check-*` matrix | 18 | SRS056–057 | Only `check` / `check-sil` today |
+| P1 | Zero `Implements:` / `Verifies:` in crates | 19 | all | Add as behavior lands |
+| P2 | Stale capabilities / HANDOFF | 20 | — | Refresh after P0 |
+| P2 | Example `analog_control.yaml` 4.0 V | 13 | SRS038 | Cap to `io_mv`; assert PWM |
+| P3 | HIL / wall timebase | 15 | SRS050 | Explicitly out of SIL-only scope |
+| P3 | I2C/SPI device emulation | 4–6 | SRS014, SRS021 | Backend returns Unsupported |
+
+## External (QEMU fork — not this repo)
+
+Mux enforcement, FlexPWM pad edges, bridge migration, VLE `check-sil` image,
+MPC5748G nets. See HANDOFF QEMU section and SSS010–SSS012 / SSS019.
+
+## Next slice
+
+1. `qemu-sil i2c` CLI on `SilBackend` + `SilI2c` (SRS013).
+2. `qemu-sil spi` CLI on `SilSpi` (SRS016–SRS018).
+3. Scenario actions + examples; then check-* and traceability.
