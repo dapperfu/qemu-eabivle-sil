@@ -5,7 +5,9 @@ behind the SIL bridge. These limits are in QEMU, not in this client. This
 repository cannot resolve them. It must not paper over them: when a
 measurement depends on one of them, the report has to say so.
 
-The source is [HANDOFF.md](../HANDOFF.md) ("Fidelity limits" and
+The source is
+[HANDOFF.md](https://github.com/dapperfu/qemu-eabivle-sil/blob/main/HANDOFF.md)
+("Fidelity limits" and
 items 11-16), which summarises the
 [protocol authority](https://github.com/dapperfu/qemu/blob/9dea69cf2b6a79e272747a6e078de7c7adc479b9/docs/system/ppc/e200-sil.rst)
 and `plans/qemu-mpc5744p.md` in the QEMU fork. Status is as of QEMU

@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# MkDocs site for qemu-sil (GitHub Pages).
+
+site_name: qemu-sil
+site_description: >-
+  Host-side laboratory client for software-in-the-loop checkout of
+  MPC5744P firmware on the e200 QEMU fork.
+site_url: https://dapperfu.github.io/qemu-eabivle-sil/
+repo_url: https://github.com/dapperfu/qemu-eabivle-sil
+repo_name: dapperfu/qemu-eabivle-sil
+edit_uri: edit/main/docs/
+
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: deep orange
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: deep orange
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - search.highlight
+    - content.tabs.link
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - What it supports: what-it-supports.md
+  - Getting started: getting-started.md
+  - Use cases:
+      - Overview: usecases/index.md
+  - Reference:
+      - Architecture: architecture.md
+      - Capabilities: capabilities.md
+      - Building: building.md
+      - Protocol: protocol.md
+      - Compatibility: compatibility.md
+      - Fidelity: fidelity.md
+      - CAN encoder: can-encoder.md
+      - Development: development.md
+      - Traceability: traceability.md
+      - Gaps: gaps.md
+
+plugins:
+  - search
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/dapperfu/qemu-eabivle-sil

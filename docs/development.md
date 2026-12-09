@@ -4,15 +4,16 @@
 
 Read these before changing anything:
 
-- [`CLAUDE.md`](../CLAUDE.md): commit and git rules. These include one
-  commit per created or changed file (with listed exceptions), a fixed
-  commit message format with a technical attribution section, and a push
-  after each commit.
-- [`HANDOFF.md`](../HANDOFF.md): open items 1-19.
-- [`plans/qemu-sil-development-plan.html`](../plans/qemu-sil-development-plan.html):
+- [`CLAUDE.md`](https://github.com/dapperfu/qemu-eabivle-sil/blob/main/CLAUDE.md):
+  commit and git rules. These include one commit per created or changed
+  file (with listed exceptions), a fixed commit message format with a
+  technical attribution section, and a push after each commit.
+- [`HANDOFF.md`](https://github.com/dapperfu/qemu-eabivle-sil/blob/main/HANDOFF.md):
+  open items 1-19.
+- [`plans/qemu-sil-development-plan.html`](https://github.com/dapperfu/qemu-eabivle-sil/blob/main/plans/qemu-sil-development-plan.html):
   the development plan, Phases 0-20.
-- `.cursor/rules/rust/*.mdc` (a submodule): Rust style, errors, logging
-  and testing.
+- [`.cursor/rules/rust/`](https://github.com/dapperfu/qemu-eabivle-sil/tree/main/.cursor/rules):
+  Rust style, errors, logging and testing (submodule).
 
 Principles that bind every change:
 
