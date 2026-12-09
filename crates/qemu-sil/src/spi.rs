@@ -179,6 +179,7 @@ async fn open_spi(
         .map_err(anyhow::Error::msg)
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn transfer(
     socket: &Path,
     sck: &str,
@@ -229,6 +230,7 @@ async fn transfer(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn fault(
     socket: &Path,
     sck: &str,
@@ -265,7 +267,7 @@ fn parse_frames(text: &str, bits: u8) -> Result<Vec<u32>> {
         return Ok(bytes.into_iter().map(u32::from).collect());
     }
     // Wider frames: pack consecutive bytes big-endian into each frame.
-    let width = ((bits as usize) + 7) / 8;
+    let width = (bits as usize).div_ceil(8);
     if bytes.len() % width != 0 {
         bail!(
             "--write length {} is not a multiple of {width} bytes for --bits {bits}",

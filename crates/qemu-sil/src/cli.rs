@@ -282,6 +282,27 @@ pub enum GenerateCmd {
         #[command(flatten)]
         timing: TimingArgs,
     },
+    /// Seeded uniform noise around an offset voltage (reproducible).
+    Noise {
+        pin: String,
+        /// Centre voltage.
+        #[arg(long)]
+        offset: String,
+        /// Peak deviation from the centre.
+        #[arg(long)]
+        amplitude: String,
+        #[arg(long = "update-interval", default_value = "100us")]
+        update_interval: String,
+        #[arg(long, default_value = "1s")]
+        duration: String,
+        /// Deterministic seed (SRS037).
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        #[arg(long)]
+        delay: Option<String>,
+        #[command(flatten)]
+        timing: TimingArgs,
+    },
 }
 
 #[derive(Debug, Parser)]

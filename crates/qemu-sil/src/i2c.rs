@@ -145,6 +145,7 @@ async fn open_bus(
     Ok((lab, bus))
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn transfer(
     socket: &Path,
     sda: &str,
@@ -201,6 +202,7 @@ async fn transfer(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn fault(
     socket: &Path,
     sda: &str,

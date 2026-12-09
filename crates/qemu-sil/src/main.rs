@@ -19,8 +19,10 @@ mod timing;
 use anyhow::{bail, Context, Result};
 use clap::Parser;
 use cli::{Cli, Command};
+use qsi_backend_sil::{SilBackend, SilConfig};
 use qsi_capture::CaptureEvent;
 use qsi_client::{Client, DigitalState, Event, Hello, Microvolts, Qmp};
+use qsi_hal::{AnalogIo, DigitalDrive, DigitalIo, DigitalLevel, LabBackend, SignalName, When};
 use std::path::Path;
 use tracing_subscriber::EnvFilter;
 
@@ -92,42 +94,25 @@ fn print_info(ready: &qsi_client::Ready) {
     }
 }
 
+fn digital_drive(state: DigitalState) -> DigitalDrive {
+    match state {
+        DigitalState::Low => DigitalDrive::PushPull(DigitalLevel::Low),
+        DigitalState::High => DigitalDrive::PushPull(DigitalLevel::High),
+        DigitalState::Z => DigitalDrive::Release,
+        DigitalState::OpenDrainLow => DigitalDrive::OpenDrainLow,
+        DigitalState::OpenDrainRelease => DigitalDrive::Release,
+    }
+}
+
+/// Pin list/get/set/release/set-many through the laboratory HAL.
+// Implements: SRS002
+// Implements: SRS003
+// Implements: SRS006
 async fn pin_cmd(socket: &Path, cmd: cli::PinCmd) -> Result<()> {
-    let mut client = connect_hello(socket, Hello::default()).await?;
     match cmd {
-        cli::PinCmd::List => {
-            for line in client.inventory().unwrap().list_lines() {
-                println!("{line}");
-            }
-        }
-        cli::PinCmd::Get { pin } => {
-            let obs = client.sample(&pin).await?;
-            println!("{}", serde_json::to_string_pretty(&obs_json(&obs))?);
-        }
-        cli::PinCmd::Set { pin, state } => {
-            let state = DigitalState::parse(&state).map_err(anyhow::Error::msg)?;
-            let ack = client.set_digital(&pin, state, None).await?;
-            if ack.bool("contention").unwrap_or(false) {
-                eprintln!("warning: contention on {pin}");
-            }
-        }
-        cli::PinCmd::Release { pin } => {
-            client.release(&pin, None).await?;
-        }
-        cli::PinCmd::SetMany { assignments } => {
-            let mut pairs = Vec::new();
-            for a in assignments {
-                let (name, val) = a
-                    .split_once('=')
-                    .ok_or_else(|| anyhow::anyhow!("expected PIN=state, got {a}"))?;
-                pairs.push((
-                    name.to_string(),
-                    DigitalState::parse(val).map_err(anyhow::Error::msg)?,
-                ));
-            }
-            client.set_many(&pairs, None).await?;
-        }
         cli::PinCmd::Watch { pins, seconds } => {
+            // Host wall-clock UI watchdog only; not a timed stimulus (SRS032).
+            let mut client = connect_hello(socket, Hello::default()).await?;
             let filter: Vec<String> = pins;
             let end = tokio::time::Instant::now() + std::time::Duration::from_secs_f64(seconds);
             while tokio::time::Instant::now() < end {
@@ -154,21 +139,124 @@ async fn pin_cmd(socket: &Path, cmd: cli::PinCmd) -> Result<()> {
                     Err(_) => {}
                 }
             }
+            return Ok(());
+        }
+        other => {
+            let mut lab = SilBackend::connect(SilConfig::free(socket))
+                .await
+                .map_err(anyhow::Error::msg)?;
+            match other {
+                cli::PinCmd::List => {
+                    for pad in lab.pads() {
+                        println!("{pad}");
+                    }
+                    for line in lab.client().inventory().unwrap().list_lines() {
+                        if !line.starts_with("pad:") {
+                            println!("{line}");
+                        }
+                    }
+                }
+                cli::PinCmd::Get { pin } => {
+                    let sig = lab
+                        .resolve(&SignalName::parse(&pin).map_err(anyhow::Error::msg)?)
+                        .map_err(anyhow::Error::msg)?;
+                    let state = DigitalIo::sample(&mut lab, &sig)
+                        .await
+                        .map_err(anyhow::Error::msg)?;
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "t": state.t.as_ns(),
+                            "id": state.endpoint,
+                            "value": state.value.as_str(),
+                            "net": state.net.as_ref().map(|n| n.as_str()),
+                            "pad": state.pad.as_ref().map(|p| p.as_str()),
+                            "uv": state.voltage.as_ref().map(|v| v.get()),
+                            "direction": state.direction.as_ref().map(|d| format!("{d:?}")),
+                            "function": state.function,
+                            "cause": state.cause,
+                            "contention": state.contention,
+                            "fault": state.fault,
+                        }))?
+                    );
+                }
+                cli::PinCmd::Set { pin, state } => {
+                    let state = DigitalState::parse(&state).map_err(anyhow::Error::msg)?;
+                    let sig = lab
+                        .resolve(&SignalName::parse(&pin).map_err(anyhow::Error::msg)?)
+                        .map_err(anyhow::Error::msg)?;
+                    let owner = lab.owner("qemu-sil");
+                    let claimed = lab.claim(&owner, &sig).map_err(anyhow::Error::msg)?;
+                    lab.drive(&claimed, digital_drive(state), When::Now)
+                        .await
+                        .map_err(anyhow::Error::msg)?;
+                }
+                cli::PinCmd::Release { pin } => {
+                    let sig = lab
+                        .resolve(&SignalName::parse(&pin).map_err(anyhow::Error::msg)?)
+                        .map_err(anyhow::Error::msg)?;
+                    let owner = lab.owner("qemu-sil");
+                    let claimed = lab.claim(&owner, &sig).map_err(anyhow::Error::msg)?;
+                    lab.release(&claimed, When::Now)
+                        .await
+                        .map_err(anyhow::Error::msg)?;
+                }
+                cli::PinCmd::SetMany { assignments } => {
+                    let owner = lab.owner("qemu-sil");
+                    for a in assignments {
+                        let (name, val) = a
+                            .split_once('=')
+                            .ok_or_else(|| anyhow::anyhow!("expected PIN=state, got {a}"))?;
+                        let state = DigitalState::parse(val).map_err(anyhow::Error::msg)?;
+                        let sig = lab
+                            .resolve(&SignalName::parse(name).map_err(anyhow::Error::msg)?)
+                            .map_err(anyhow::Error::msg)?;
+                        let claimed = lab.claim(&owner, &sig).map_err(anyhow::Error::msg)?;
+                        lab.drive(&claimed, digital_drive(state), When::Now)
+                            .await
+                            .map_err(anyhow::Error::msg)?;
+                    }
+                }
+                cli::PinCmd::Watch { .. } => unreachable!(),
+            }
         }
     }
     Ok(())
 }
 
+/// Analog set/get through the laboratory HAL.
+// Implements: SRS038
 async fn analog_cmd(socket: &Path, cmd: cli::AnalogCmd) -> Result<()> {
-    let mut client = connect_hello(socket, Hello::default()).await?;
+    let mut lab = SilBackend::connect(SilConfig::free(socket))
+        .await
+        .map_err(anyhow::Error::msg)?;
     match cmd {
         cli::AnalogCmd::Set { pin, voltage } => {
             let uv = Microvolts::parse(&voltage).map_err(anyhow::Error::msg)?;
-            client.set_voltage(&pin, uv, None).await?;
+            let sig = lab
+                .resolve(&SignalName::parse(&pin).map_err(anyhow::Error::msg)?)
+                .map_err(anyhow::Error::msg)?;
+            let owner = lab.owner("qemu-sil");
+            let claimed = lab.claim(&owner, &sig).map_err(anyhow::Error::msg)?;
+            lab.drive_voltage(&claimed, uv, When::Now)
+                .await
+                .map_err(anyhow::Error::msg)?;
         }
         cli::AnalogCmd::Get { pin } => {
-            let obs = client.sample(&pin).await?;
-            println!("{}", serde_json::to_string_pretty(&obs_json(&obs))?);
+            let sig = lab
+                .resolve(&SignalName::parse(&pin).map_err(anyhow::Error::msg)?)
+                .map_err(anyhow::Error::msg)?;
+            let m = AnalogIo::measure(&mut lab, &sig)
+                .await
+                .map_err(anyhow::Error::msg)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "t": m.t.as_ns(),
+                    "id": pin,
+                    "uv": m.voltage.as_ref().map(|v| v.get()),
+                }))?
+            );
         }
     }
     Ok(())
@@ -207,30 +295,6 @@ async fn qmp_cmd(qmp: Option<&Path>, cmd: cli::QmpCmd) -> Result<()> {
         cli::QmpCmd::Quit => q.quit().await?,
     }
     Ok(())
-}
-
-fn obs_json(o: &qsi_protocol::Observe) -> serde_json::Value {
-    serde_json::json!({
-        "t": o.t,
-        "seq": o.seq,
-        "id": o.id,
-        "value": o.value,
-        "net": o.net,
-        "pad": o.pad,
-        "uv": o.uv.map(|v| v.get()),
-        "direction": o.direction,
-        "function": o.function,
-        "cause": o.cause,
-        "contention": o.contention,
-        "fault": o.fault,
-        "adc": o.adc.iter().map(|a| serde_json::json!({
-            "input": a.input,
-            "code": a.code,
-            "bits": a.bits,
-            "vref_uv": a.vref_uv,
-            "undefined": a.undefined,
-        })).collect::<Vec<_>>(),
-    })
 }
 
 /// 500k, 125000, 1M: bits per second.

@@ -11,9 +11,12 @@ use crate::timing;
 use anyhow::{bail, Result};
 use qsi_client::{Microvolts, Wave, WaveShape};
 use qsi_protocol::{high_ns_from_duty, parse_duration_ns, parse_period_ns, Schedule};
-use qsi_signal::{plan_pulse, plan_wave, PulseTrain};
+use qsi_signal::{plan_noise, plan_pulse, plan_wave, PulseTrain};
 use std::path::Path;
 
+// Implements: SRS030
+// Implements: SRS032
+// Implements: SRS037
 pub(crate) async fn run(socket: &Path, cmd: GenerateCmd) -> Result<()> {
     let (pin, timing_args, build): (String, TimingArgs, Plan) = match cmd {
         GenerateCmd::Pwm {
@@ -101,6 +104,27 @@ pub(crate) async fn run(socket: &Path, cmd: GenerateCmd) -> Result<()> {
             };
             (pin, timing, Plan::Wave(opt_ns(delay)?, wave))
         }
+        GenerateCmd::Noise {
+            pin,
+            offset,
+            amplitude,
+            update_interval,
+            duration,
+            seed,
+            delay,
+            timing,
+        } => (
+            pin,
+            timing,
+            Plan::Noise {
+                delay_ns: opt_ns(delay)?,
+                offset_uv: uv(&offset)?,
+                amplitude_uv: uv(&amplitude)?,
+                step_ns: ns(parse_duration_ns(&update_interval))?,
+                duration_ns: ns(parse_duration_ns(&duration))?,
+                seed,
+            },
+        ),
     };
 
     let mut client = timing::connect(socket, timing::hello(&timing_args, false)?).await?;
@@ -115,6 +139,14 @@ pub(crate) async fn run(socket: &Path, cmd: GenerateCmd) -> Result<()> {
 enum Plan {
     Pulse(PulseTrain),
     Wave(i64, Wave),
+    Noise {
+        delay_ns: i64,
+        offset_uv: i64,
+        amplitude_uv: i64,
+        step_ns: i64,
+        duration_ns: i64,
+        seed: u64,
+    },
 }
 
 impl Plan {
@@ -122,6 +154,22 @@ impl Plan {
         Ok(match self {
             Plan::Pulse(train) => plan_pulse(id, train, max_deferred)?,
             Plan::Wave(delay, wave) => plan_wave(id, *delay, wave, max_deferred)?,
+            Plan::Noise {
+                delay_ns,
+                offset_uv,
+                amplitude_uv,
+                step_ns,
+                duration_ns,
+                seed,
+            } => plan_noise(
+                id,
+                *delay_ns,
+                *offset_uv,
+                *amplitude_uv,
+                *step_ns,
+                *duration_ns,
+                *seed,
+            )?,
         })
     }
 }
