@@ -1,0 +1,522 @@
+<!doctype html>
+<!--
+  Real-time blink-rate lab for examples/Blink6.elf on qemu-system-ppc.
+
+  Documents one host-clock run of the five J1 outputs. Not an upstream
+  QEMU document.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real-time blink rate check</title>
+<meta name="description"
+      content="Lab procedure and results for checking Blink6 J1 LED rates against wall time on qemu-system-ppc.">
+<style>
+  :root {
+    --bg: #fbfaf7;
+    --fg: #1d1d1b;
+    --muted: #5d5b56;
+    --rule: #d9d5cc;
+    --code-bg: #f1efe9;
+    --code-fg: #1d1d1b;
+    --accent: #2f5d8a;
+    --ok: #256b3a;
+    --warn: #8a5a12;
+    --warn-bg: #fbf3e2;
+    --tip-bg: #eef4fa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #161614;
+      --fg: #e8e6e0;
+      --muted: #a09d95;
+      --rule: #3a3833;
+      --code-bg: #22211e;
+      --code-fg: #e8e6e0;
+      --accent: #8fb6dc;
+      --ok: #7fc596;
+      --warn: #e0b36b;
+      --warn-bg: #2a2516;
+      --tip-bg: #1b2330;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #161614;
+    --fg: #e8e6e0;
+    --muted: #a09d95;
+    --rule: #3a3833;
+    --code-bg: #22211e;
+    --code-fg: #e8e6e0;
+    --accent: #8fb6dc;
+    --ok: #7fc596;
+    --warn: #e0b36b;
+    --warn-bg: #2a2516;
+    --tip-bg: #1b2330;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px 16px 80px;
+  }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0.4em 0 0.2em; }
+  h2 { font-size: 1.45rem; margin: 2.2em 0 0.5em; padding-top: 0.6em;
+       border-top: 1px solid var(--rule); }
+  h3 { font-size: 1.12rem; margin: 1.6em 0 0.4em; }
+  p, li, blockquote { max-width: 72ch; }
+  a { color: var(--accent); }
+  code {
+    font: 0.92em/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--code-bg);
+    padding: 0.08em 0.3em;
+    border-radius: 3px;
+  }
+  pre {
+    position: relative;
+    background: var(--code-bg);
+    color: var(--code-fg);
+    padding: 14px 16px;
+    border-radius: 6px;
+    overflow-x: auto;
+    margin: 0.9em 0 1.2em;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.88rem;
+    white-space: pre;
+  }
+  pre.output { border-left: 3px solid var(--muted); }
+  .copy {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font: 0.75rem system-ui, sans-serif;
+    color: var(--muted);
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    padding: 2px 8px;
+    cursor: pointer;
+  }
+  .copy:hover { color: var(--fg); }
+  .note, .warn, .check, .goal {
+    border-left: 4px solid var(--accent);
+    background: var(--tip-bg);
+    padding: 10px 14px;
+    margin: 1.1em 0;
+    border-radius: 0 6px 6px 0;
+    max-width: 72ch;
+  }
+  .warn { border-color: var(--warn); background: var(--warn-bg); }
+  .check { border-color: var(--ok); }
+  .goal { border-color: var(--ok); }
+  .goal strong { display: block; margin-bottom: 0.3em; }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 1em 0 1.4em;
+    font-size: 0.93rem;
+    display: block;
+    overflow-x: auto;
+  }
+  th, td {
+    text-align: left;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+    white-space: nowrap;
+  }
+  th { font-weight: 650; }
+  .pass { color: var(--ok); font-weight: 650; }
+  .meta { color: var(--muted); font-size: 0.9rem; }
+  .toc { font-size: 0.95rem; }
+  .toc ol { padding-left: 1.2em; }
+  .tag {
+    font: 0.72rem system-ui, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  @media (max-width: 600px) {
+    body { font-size: 15px; }
+    h1 { font-size: 1.6rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<p class="tag">qemu-eabivle-sil &middot; lab note &middot; 9 December 2026</p>
+<h1>Real-time blink rate check</h1>
+
+<div class="goal">
+  <strong>Goal</strong>
+  Run <code>examples/Blink6.elf</code> on <code>qemu-system-ppc</code> with
+  the virtual clock following the host clock, and show that the five J1
+  outputs blink at 2, 4, 8, 16, and 32&nbsp;Hz. A pass is a square wave
+  within 2% of each of those rates, with duty near 50%, measured over a
+  stretch of virtual time that took the same stretch of wall time.
+</div>
+
+<p class="meta">
+  Firmware image: <code>examples/Blink6.elf</code> in this repository
+  (the Blink5 example; the binary is named Blink6).
+  Source of the rates:
+  <code>DEVKIT-MPC5744P-Examples/examples/basics/Blink5/src/main.c</code>.
+  Client: <code>target/release/qemu-eabivle-sil</code>.
+  Emulator: QEMU 11.1.92,
+  <code>/projects/qemu-powerpc-e200-eabi/build-e200/qemu-system-ppc</code>,
+  machine <code>devkit-mpc5744p</code>.
+</p>
+
+<nav class="toc">
+  <ol>
+    <li><a href="#rates">The rates under test</a></li>
+    <li><a href="#run">How to run it</a></li>
+    <li><a href="#analyze">How to analyze the results</a></li>
+    <li><a href="#results">Recorded results</a></li>
+    <li><a href="#limits">What this run does and does not show</a></li>
+  </ol>
+</nav>
+
+<h2 id="rates">1. The rates under test</h2>
+<p>
+  Five FreeRTOS tasks share one function. Each waits a whole number of
+  ticks with <code>xTaskDelayUntil</code>, then toggles one pad. The tick
+  rate in <code>FreeRTOSConfig.h</code> is 1600&nbsp;Hz, so one tick is
+  0.625&nbsp;ms. The PIT model used by this QEMU build is fixed at
+  40&nbsp;MHz, which is the firmware's <code>configPIT_CLOCK_HZ</code>,
+  so one tick is 25&nbsp;000 PIT clocks.
+</p>
+<pre><code>static struct blink leds[] = {
+    { "J1-12", PA8, configTICK_RATE_HZ / 4U },     /* 2 Hz */
+    { "J1-10", PA7, configTICK_RATE_HZ / 8U },     /* 4 Hz */
+    { "J1-08", PA6, configTICK_RATE_HZ / 16U },    /* 8 Hz */
+    { "J1-06", PA5, configTICK_RATE_HZ / 32U },    /* 16 Hz */
+    { "J1-04", PA4, configTICK_RATE_HZ / 64U }     /* 32 Hz */
+};</code></pre>
+<p>
+  The comment is the full on/off cycle. The divisor is the time from one
+  change to the next: <code>configTICK_RATE_HZ / N</code> ticks is
+  <code>1/N</code> seconds, and the square-wave frequency is
+  <code>N/2</code> hertz. A 2&nbsp;Hz LED therefore changes every
+  250&nbsp;ms.
+</p>
+<table>
+  <thead>
+    <tr>
+      <th>Task name</th>
+      <th>Pad</th>
+      <th>Connector on this board</th>
+      <th>Ticks between edges</th>
+      <th>Edge spacing</th>
+      <th>Square wave</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td>J1-12</td><td>PA8</td><td>J1-12</td><td>400</td><td>250 ms</td><td>2 Hz</td></tr>
+    <tr><td>J1-10</td><td>PA7</td><td>J1-10</td><td>200</td><td>125 ms</td><td>4 Hz</td></tr>
+    <tr><td>J1-08</td><td>PA6</td><td>J1-8</td><td>100</td><td>62.5 ms</td><td>8 Hz</td></tr>
+    <tr><td>J1-06</td><td>PA5</td><td>J1-6</td><td>50</td><td>31.25 ms</td><td>16 Hz</td></tr>
+    <tr><td>J1-04</td><td>PA4</td><td>J1-4</td><td>25</td><td>15.625 ms</td><td>32 Hz</td></tr>
+  </tbody>
+</table>
+<p>
+  The connector column is what <code>pin list</code> reported for this
+  machine. The firmware's task names zero-pad the pin
+  (<code>J1-08</code>, <code>J1-04</code>). The board inventory does not
+  (<code>J1-8</code>, <code>J1-4</code>). The capture below uses the pad
+  names, because each <code>OBSERVE</code> is labeled with the pad.
+</p>
+<div class="note">
+  <code>examples/gpio_blink.yaml</code> states the same 2&nbsp;Hz and
+  32&nbsp;Hz claims, and only those two pins, under
+  <code>timebase: simulation</code>. This lab is the wall-clock run.
+  The scenario runner refuses <code>timebase: wall</code>, so the check
+  is a free-running capture, timed on the host.
+</div>
+
+<h2 id="run">2. How to run it</h2>
+<p>
+  Work from the root of this repository. The QEMU binary is the e200
+  fork's <code>qemu-system-ppc</code>. The path below is the one used
+  for the recorded run. Point <code>QEMU_BIN</code> at yours if it lives
+  somewhere else.
+</p>
+
+<h3>Build the client</h3>
+<pre><code>cd /projects/qemu-eabivle-sil
+make
+# writes target/release/qemu-eabivle-sil</code></pre>
+
+<h3>Boot the ELF with the host clock</h3>
+<p>
+  Leave <code>-icount</code> off the command line. With no instruction
+  counter, <code>QEMU_CLOCK_VIRTUAL</code> advances with the host while
+  the machine is running, which is the clock the PIT and the capture
+  both use. The bridge is in free mode (the machine default;
+  <code>sil-strict</code> stays off), so the guest runs without the
+  client stepping it.
+</p>
+<pre><code>rm -f /tmp/sil-blink.sock /tmp/qmp-blink.sock
+QEMU_BIN=/projects/qemu-powerpc-e200-eabi/build-e200/qemu-system-ppc
+"$QEMU_BIN" \
+  -M devkit-mpc5744p,sil=sil \
+  -chardev socket,id=sil,path=/tmp/sil-blink.sock,server=on,wait=off \
+  -qmp unix:/tmp/qmp-blink.sock,server=on,wait=off \
+  -display none \
+  -kernel examples/Blink6.elf</code></pre>
+<p>
+  Leave that process running. The next commands are a second terminal,
+  still in the repository root.
+</p>
+
+<h3>Confirm the session and the pin names</h3>
+<pre><code>./target/release/qemu-eabivle-sil --socket /tmp/sil-blink.sock info
+./target/release/qemu-eabivle-sil --socket /tmp/sil-blink.sock pin list</code></pre>
+<p>
+  <code>info</code> should name DEVKIT-MPC5744P and <code>mode free</code>.
+  It does not print the timebase. Read <code>READY</code> once and check
+  <code>icount</code> before trusting a frequency. This is the check
+  used on the recorded run:
+</p>
+<pre><code>python3 -c '
+import json, socket
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect("/tmp/sil-blink.sock")
+s.sendall(b"{\"v\":2,\"type\":\"HELLO\",\"seq\":1,\"version\":2,\"mode\":\"free\"}\n")
+data = b""
+while b"\n" not in data:
+    chunk = s.recv(65536)
+    if not chunk:
+        break
+    data += chunk
+msg = json.loads(data.split(b"\n", 1)[0])
+print(json.dumps(msg.get("timebase")))
+print("type", msg.get("type"), "mode", msg.get("mode"))
+s.close()
+'</code></pre>
+<p>
+  Continue only when that prints <code>"icount": false</code> and
+  <code>"clock": "virtual"</code>. On the recorded run it did:
+</p>
+<pre class="output"><code>{"icount": false, "order": "t,seq", "sync_timeout_ms": 0, "clock": "virtual", "unit": "ns", "resolution_ns": 1, "default_quantum_ns": 1000000}
+type READY mode free</code></pre>
+<p>
+  In <code>pin list</code>, confirm the five connectors before capturing.
+  On this netlist they are <code>J1-12</code> / PA8, <code>J1-10</code> /
+  PA7, <code>J1-8</code> / PA6, <code>J1-6</code> / PA5, and
+  <code>J1-4</code> / PA4.
+</p>
+
+<h3>Capture eight seconds, and time the host</h3>
+<p>
+  Eight seconds is eight full cycles of the 2&nbsp;Hz pin and 256 of the
+  32&nbsp;Hz pin. Omit <code>--lockstep</code>. Lockstep would step
+  virtual time itself and the host interval would no longer be the
+  measurement. The client prints one frequency line per pad. The pads
+  are the names to pass: the frequency line matches the pad field of
+  each <code>OBSERVE</code>, and a connector name such as
+  <code>J1-12</code> would not match those events.
+</p>
+<pre><code>/usr/bin/time -p ./target/release/qemu-eabivle-sil \
+  --socket /tmp/sil-blink.sock \
+  capture --pins PA8,PA7,PA6,PA5,PA4 \
+  --duration 8s \
+  --output /tmp/gpio_blink_rt.vcd</code></pre>
+
+<h3>Stop the machine</h3>
+<pre><code>./target/release/qemu-eabivle-sil --qmp /tmp/qmp-blink.sock qmp quit</code></pre>
+<p>
+  QEMU should exit 0. On the recorded run the guest-error log was empty.
+</p>
+
+<h2 id="analyze">3. How to analyze the results</h2>
+<p>
+  Two clocks have to agree, and then each pad has to sit inside its band.
+  Read them in that order. A frequency that looks right while the capture
+  returns in a fraction of a second is a fast virtual clock, and it does
+  not answer the goal.
+</p>
+
+<h3>Wall time matched virtual time</h3>
+<p>
+  <code>/usr/bin/time -p</code> prints <code>real</code>, the host seconds
+  from the start of the client to its exit. The client's last line prints
+  the virtual window, <code>t=&lt;start&gt; ns</code> to
+  <code>t=&lt;end&gt; ns</code>. Subtract those two timestamps.
+</p>
+<pre><code>virtual_s = (t_end - t_start) / 1e9</code></pre>
+<p>
+  For <code>--duration 8s</code> the virtual span is 8.000&nbsp;s. Host
+  <code>real</code> should be about 8&nbsp;s. About a second of connect
+  and startup is acceptable. A return in a small fraction of 8&nbsp;s
+  means virtual time ran ahead of the host. A run that takes many times
+  8&nbsp;s means the guest did not keep the virtual clock level with the
+  wall clock. Either case fails this lab even if the printed hertz look
+  plausible, because those hertz are computed from virtual timestamps.
+</p>
+
+<h3>Frequency and duty from the edges</h3>
+<p>
+  The client scores each pad from the <code>OBSERVE</code> edges collected
+  during that window (<code>crates/qsi-capture/src/measure.rs</code>).
+  A rising edge is a change from low to high. The period is the gap from
+  one rising edge to the next. The printed frequency is the reciprocal
+  of the mean of those gaps:
+</p>
+<pre><code>period_ns = t_rise[i + 1] - t_rise[i]
+freq_Hz   = 1e9 / mean(period_ns)</code></pre>
+<p>
+  Duty is the mean of <code>high_time / period</code> over the same
+  cycles, printed as a percent. A blink that is on and off for the same
+  number of ticks is 50%. The opening sample of a pad is a level, so the
+  rising count is the number of low-to-high changes after that, and the
+  period count is one less than the rising count. Judge the rate from
+  <code>freq=</code>, which is the mean period, and use the edge counts
+  only as a sanity check that the pin was moving for the whole window.
+</p>
+
+<h3>Pass band</h3>
+<p>
+  The band is 2% either side of the nominal square-wave frequency, the
+  same width <code>examples/gpio_blink.yaml</code> uses for the 32&nbsp;Hz
+  pin. Duty should stay near 50%.
+</p>
+<table>
+  <thead>
+    <tr><th>Pad</th><th>Nominal</th><th>Pass if frequency is</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>PA8</td><td>2 Hz</td><td>1.96 Hz to 2.04 Hz</td></tr>
+    <tr><td>PA7</td><td>4 Hz</td><td>3.92 Hz to 4.08 Hz</td></tr>
+    <tr><td>PA6</td><td>8 Hz</td><td>7.84 Hz to 8.16 Hz</td></tr>
+    <tr><td>PA5</td><td>16 Hz</td><td>15.68 Hz to 16.32 Hz</td></tr>
+    <tr><td>PA4</td><td>32 Hz</td><td>31.36 Hz to 32.64 Hz</td></tr>
+  </tbody>
+</table>
+<p>
+  All five have to pass, and the host interval has to match the virtual
+  window, for the run to pass.
+</p>
+
+<h2 id="results">4. Recorded results</h2>
+<p>
+  Captured 9 December 2026. <code>READY</code> reported
+  <code>icount: false</code>. The client printed:
+</p>
+<pre class="output"><code>PA8: rising=16 falling=15 freq=1.998Hz duty=50.0%
+PA7: rising=31 falling=32 freq=3.995Hz duty=50.0%
+PA6: rising=63 falling=64 freq=7.988Hz duty=50.1%
+PA5: rising=128 falling=127 freq=15.977Hz duty=50.2%
+PA4: rising=255 falling=256 freq=31.955Hz duty=50.0%
+wrote 992 events from t=51386243259 ns to t=59386243259 ns to /tmp/gpio_blink_rt.vcd
+real 8.00
+user 0.01
+sys 0.02</code></pre>
+<p>
+  Virtual span: 59&nbsp;386&nbsp;243&nbsp;259 &minus;
+  51&nbsp;386&nbsp;243&nbsp;259 = 8&nbsp;000&nbsp;000&nbsp;000&nbsp;ns,
+  which is 8.000&nbsp;s. Host <code>real</code> was 8.00&nbsp;s. The
+  printed frequencies are wall-clock frequencies.
+</p>
+<table>
+  <thead>
+    <tr>
+      <th>Connector</th>
+      <th>Pad</th>
+      <th>Measured</th>
+      <th>Nominal</th>
+      <th>Error</th>
+      <th>Duty</th>
+      <th>Result</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>J1-12</td><td>PA8</td><td>1.998 Hz</td><td>2 Hz</td>
+      <td>&minus;0.10%</td><td>50.0%</td><td class="pass">pass</td>
+    </tr>
+    <tr>
+      <td>J1-10</td><td>PA7</td><td>3.995 Hz</td><td>4 Hz</td>
+      <td>&minus;0.13%</td><td>50.0%</td><td class="pass">pass</td>
+    </tr>
+    <tr>
+      <td>J1-8</td><td>PA6</td><td>7.988 Hz</td><td>8 Hz</td>
+      <td>&minus;0.15%</td><td>50.1%</td><td class="pass">pass</td>
+    </tr>
+    <tr>
+      <td>J1-6</td><td>PA5</td><td>15.977 Hz</td><td>16 Hz</td>
+      <td>&minus;0.14%</td><td>50.2%</td><td class="pass">pass</td>
+    </tr>
+    <tr>
+      <td>J1-4</td><td>PA4</td><td>31.955 Hz</td><td>32 Hz</td>
+      <td>&minus;0.14%</td><td>50.0%</td><td class="pass">pass</td>
+    </tr>
+  </tbody>
+</table>
+<div class="check">
+  Every pin is inside its 2% band, duty is 50%, and 8&nbsp;s of virtual
+  time took 8.00&nbsp;s on the host. The five outputs were running at the
+  rates in <code>leds[]</code> in real time. QEMU then left on
+  <code>qmp quit</code> with status 0.
+</div>
+<p>
+  The five errors sit together, about 0.14% slow. That is common-mode
+  across the pins, so it is the shared tick against the host clock over
+  this window, and it is well inside one 0.625&nbsp;ms tick of a 15.625&nbsp;ms
+  half-period. The rising counts track the same rates: 16 rises on PA8
+  in 8&nbsp;s is two rises per second, and 255 rises on PA4 is the 32&nbsp;Hz
+  pin with the window cutting one edge.
+</p>
+
+<h2 id="limits">5. What this run does and does not show</h2>
+<p>
+  The harness sees the level at the moment the guest stores
+  <code>SIUL2.GPDO</code>. A pass says the PIT tick and
+  <code>xTaskDelayUntil</code> produced these square waves, and that
+  those virtual timestamps kept pace with the host for this 8&nbsp;s
+  window. The model has no rise or fall time, so this is the period of
+  the firmware's writes.
+</p>
+<p>
+  The same image under <code>-icount</code> is a different experiment.
+  Virtual time then advances by a fixed number of nanoseconds per
+  instruction, and an 8&nbsp;s capture can finish in a fraction of a
+  second of wall time. That checks the delay counts. It does not check
+  that the LEDs blink this fast on a clock you could time with a watch.
+</p>
+
+</main>
+<script>
+  (function () {
+    document.querySelectorAll("pre").forEach(function (pre) {
+      if (pre.classList.contains("output")) { return; }
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "copy";
+      btn.textContent = "Copy";
+      btn.addEventListener("click", function () {
+        var code = pre.querySelector("code");
+        var text = (code || pre).textContent;
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).then(function () {
+            btn.textContent = "Copied";
+            setTimeout(function () { btn.textContent = "Copy"; }, 1500);
+          });
+        }
+      });
+      pre.appendChild(btn);
+    });
+  })();
+</script>
+</body>
+</html>
