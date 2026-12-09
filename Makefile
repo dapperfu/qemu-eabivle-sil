@@ -62,16 +62,22 @@ BINDIR := $(PREFIX)/bin
 DOCDIR := $(PREFIX)/share/doc/$(BIN_NAME)
 INSTALL ?= install
 
-# Debian package. The version comes from the CLI crate's Cargo.toml.
+# Debian package. Filename and control Version both use DEB_VER so each
+# build is uniquely versioned: <crate>~git<YYYYMMDD>.<hash>[.dirty].
+# Override DEB_VER on the command line to set the version outright.
 DEB_NAME := $(BIN_NAME)
-DEB_VERSION := $(shell sed -n 's/^version *= *"\(.*\)"/\1/p' \
+DEB_CARGO_VERSION := $(shell sed -n 's/^version *= *"\(.*\)"/\1/p' \
 	$(SIL_SRC)/crates/$(CLI_PACKAGE)/Cargo.toml | head -n 1)
-DEB_REVISION ?= 1
+DEB_GIT_STAMP := $(shell git -C $(SIL_SRC) log -1 --date=format:%Y%m%d \
+	--format=%cd.%h 2>/dev/null)
+DEB_GIT_DIRTY := $(shell git -C $(SIL_SRC) diff --quiet HEAD 2>/dev/null \
+	|| echo .dirty)
+DEB_VER ?= $(DEB_CARGO_VERSION)$(if $(DEB_GIT_STAMP),~git$(DEB_GIT_STAMP)$(DEB_GIT_DIRTY))
 DEB_ARCH ?= $(shell dpkg --print-architecture 2>/dev/null)
 DEB_MAINTAINER ?= $(shell git -C $(SIL_SRC) config user.email 2>/dev/null)
 DIST_DIR := $(CARGO_TARGET_DIR)/dist
 DEB_ROOT := $(CARGO_TARGET_DIR)/deb/$(DEB_NAME)
-DEB_FILE := $(DIST_DIR)/$(DEB_NAME)_$(DEB_VERSION)-$(DEB_REVISION)_$(DEB_ARCH).deb
+DEB_FILE := $(DIST_DIR)/$(DEB_NAME)_$(DEB_VER)_$(DEB_ARCH).deb
 
 # check-sil settings. SIL_TIMEOUT bounds host waits for QEMU's sockets and
 # each client call, in seconds; it is a connection watchdog, not a
@@ -281,8 +287,8 @@ install: build
 deb:
 	@command -v dpkg-deb >/dev/null || \
 		{ echo 'make deb: dpkg-deb not found (install dpkg)' >&2; exit 1; }
-	@test -n '$(DEB_VERSION)' || \
-		{ echo 'make deb: no version in crates/$(CLI_PACKAGE)/Cargo.toml' >&2; exit 1; }
+	@test -n '$(DEB_VER)' || \
+		{ echo 'make deb: empty DEB_VER (set DEB_VER= or fix crates/$(CLI_PACKAGE)/Cargo.toml)' >&2; exit 1; }
 	rm -rf $(DEB_ROOT)
 	$(MAKE) -f $(SIL_SRC)/Makefile install PROFILE=release \
 		PREFIX=$(PREFIX) DESTDIR=$(DEB_ROOT)
@@ -290,7 +296,7 @@ deb:
 	$(INSTALL) -d $(DEB_ROOT)/DEBIAN $(DIST_DIR)
 	{ \
 		echo 'Package: $(DEB_NAME)'; \
-		echo 'Version: $(DEB_VERSION)-$(DEB_REVISION)'; \
+		echo 'Version: $(DEB_VER)'; \
 		echo 'Architecture: $(DEB_ARCH)'; \
 		echo 'Maintainer: $(DEB_MAINTAINER)'; \
 		echo "Installed-Size: $$(du -sk --apparent-size --exclude=DEBIAN $(DEB_ROOT) | cut -f1)"; \
@@ -317,7 +323,7 @@ help:
 	@echo '         check-analog, check-faults, check-replay, check-determinism, check-hil'
 	@echo '         strictdoc-init, strictdoc-validate, strictdoc-generate,'
 	@echo '         strictdoc-export, strictdoc-serve, strictdoc-tree, strictdoc-help'
-	@echo "package: $(DEB_FILE)  PREFIX=$(PREFIX)"
+	@echo "package: $(DEB_FILE)  DEB_VER=$(DEB_VER)  PREFIX=$(PREFIX)"
 	@echo "SIL_SRC=$(SIL_SRC)"
 	@echo "SIL_BIN=$(SIL_BIN)  PROFILE=$(PROFILE)"
 	@echo "QEMU_SRC=$(QEMU_SRC)"
