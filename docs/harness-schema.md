@@ -1,6 +1,13 @@
 # Harness YAML schema (version 1)
 
-Canonical netlist for `qemu-harness`. Connectivity only — not firmware behaviour.
+Canonical **machine** netlist for `qemu-harness`. Connectivity only — not
+firmware behaviour.
+
+Human description prefers the signal vocabulary (`boards`, `signals` /
+`join`, `media`) in [harness-signals.md](harness-signals.md). Version 1 of
+the parser still uses the field names below (`controllers`, `nets`,
+`buses`). Schema v2 is not parsed yet; translate with the mapping table on
+that page.
 
 ## Top level
 
