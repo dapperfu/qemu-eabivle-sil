@@ -1,0 +1,31 @@
+version: 1
+name: can-heartbeats
+
+simulation:
+  mode: free
+  quantum_ns: 1000
+  on_disconnect: halt
+
+controllers:
+  ecu_a:
+    machine: devkit-mpc5744p
+    firmware: firmware/heartbeat_a.elf
+  ecu_b:
+    machine: devkit-mpc5744p
+    firmware: firmware/heartbeat_b.elf
+  ecu_c:
+    machine: devkit-mpc5744p
+    firmware: firmware/heartbeat_c.elf
+
+buses:
+  powertrain:
+    type: socketcan
+    interface: vcan0
+    endpoints:
+      - ecu_a:can0
+      - ecu_b:can0
+      - ecu_c:can0
+
+capture:
+  format: vcd
+  output: can-heartbeats.vcd

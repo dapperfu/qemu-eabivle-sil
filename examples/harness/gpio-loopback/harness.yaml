@@ -1,0 +1,29 @@
+version: 1
+name: gpio-loopback
+
+simulation:
+  mode: lockstep
+  quantum_ns: 1000
+  on_contention: error
+  on_disconnect: halt
+
+controllers:
+  ecu_a:
+    machine: devkit-mpc5744p
+    firmware: firmware/controller_a.elf
+
+  ecu_b:
+    machine: devkit-mpc5744p
+    firmware: firmware/controller_b.elf
+
+nets:
+  wire0:
+    type: digital
+    endpoints:
+      - ecu_a:net:GPIO_OUT
+      - ecu_b:net:GPIO_IN
+
+capture:
+  format: vcd
+  output: gpio-loopback.vcd
+  nets: all

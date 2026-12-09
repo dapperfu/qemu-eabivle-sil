@@ -1,0 +1,40 @@
+version: 1
+name: gpio-fanout
+
+simulation:
+  mode: lockstep
+  quantum_ns: 1000
+  on_contention: error
+  on_disconnect: halt
+
+controllers:
+  ecu_a:
+    machine: devkit-mpc5744p
+    firmware: firmware/driver.elf
+  ecu_b:
+    machine: devkit-mpc5744p
+    firmware: firmware/listener_b.elf
+  ecu_c:
+    machine: devkit-mpc5744p
+    firmware: firmware/listener_c.elf
+  ecu_d:
+    machine: devkit-mpc5744p
+    firmware: firmware/listener_d.elf
+  ecu_e:
+    machine: devkit-mpc5744p
+    firmware: firmware/listener_e.elf
+
+nets:
+  broadcast:
+    type: digital
+    endpoints:
+      - ecu_a:net:GPIO_OUT
+      - ecu_b:net:GPIO_IN
+      - ecu_c:net:GPIO_IN
+      - ecu_d:net:GPIO_IN
+      - ecu_e:net:GPIO_IN
+
+capture:
+  format: vcd
+  output: gpio-fanout.vcd
+  nets: all
