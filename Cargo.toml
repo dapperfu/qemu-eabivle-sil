@@ -13,6 +13,10 @@ members = [
     "crates/qemu-sil",
     "crates/qsi-hal",
     "crates/qsi-backend-sil",
+    "crates/qsi-harness",
+    "crates/qsi-orchestrator",
+    "crates/qsi-scheduler",
+    "crates/qemu-harness",
 ]
 
 [workspace.package]
@@ -30,14 +34,17 @@ qsi-can = { path = "crates/qsi-can" }
 qsi-capture = { path = "crates/qsi-capture" }
 qsi-client = { path = "crates/qsi-client" }
 qsi-hal = { path = "crates/qsi-hal" }
+qsi-harness = { path = "crates/qsi-harness" }
+qsi-orchestrator = { path = "crates/qsi-orchestrator" }
 qsi-protocol = { path = "crates/qsi-protocol" }
+qsi-scheduler = { path = "crates/qsi-scheduler" }
 qsi-signal = { path = "crates/qsi-signal" }
 qsi-test = { path = "crates/qsi-test" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
 thiserror = "1"
-tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 vcd = "0.7"

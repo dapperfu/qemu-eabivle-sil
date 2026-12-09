@@ -1,0 +1,20 @@
+# e200 fork only. Not an upstream QEMU file.
+
+[package]
+name = "qsi-harness"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Harness netlist, digital resolution and routing for multi-instance SIL"
+
+[dependencies]
+qsi-client.workspace = true
+qsi-protocol.workspace = true
+serde.workspace = true
+serde_yaml.workspace = true
+thiserror.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"

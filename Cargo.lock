@@ -233,6 +233,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "00d174d5400e5e8fd687ad1049e2f578285fa914201b1af7e8b112a4546bd826"
 
 [[package]]
+name = "errno"
+version = "0.3.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
+dependencies = [
+ "libc",
+ "windows-sys 0.52.0",
+]
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -410,6 +420,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "qemu-harness"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "qsi-capture",
+ "qsi-harness",
+ "qsi-orchestrator",
+ "qsi-protocol",
+ "qsi-scheduler",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "qemu-sil"
 version = "0.1.0"
 dependencies = [
@@ -489,11 +515,50 @@ dependencies = [
 ]
 
 [[package]]
+name = "qsi-harness"
+version = "0.1.0"
+dependencies = [
+ "qsi-client",
+ "qsi-protocol",
+ "serde",
+ "serde_yaml",
+ "thiserror 1.0.69",
+]
+
+[[package]]
+name = "qsi-orchestrator"
+version = "0.1.0"
+dependencies = [
+ "qsi-client",
+ "qsi-harness",
+ "qsi-protocol",
+ "serde",
+ "serde_yaml",
+ "thiserror 1.0.69",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "qsi-protocol"
 version = "0.1.0"
 dependencies = [
  "serde_json",
  "thiserror 1.0.69",
+]
+
+[[package]]
+name = "qsi-scheduler"
+version = "0.1.0"
+dependencies = [
+ "qsi-capture",
+ "qsi-client",
+ "qsi-harness",
+ "qsi-orchestrator",
+ "qsi-protocol",
+ "thiserror 1.0.69",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -616,6 +681,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f40ca3c46823713e0d4209592e8d6e826aa57e928f09752619fc696c499637f6"
 dependencies = [
  "lazy_static",
+]
+
+[[package]]
+name = "signal-hook-registry"
+version = "1.4.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b"
+dependencies = [
+ "errno",
+ "libc",
 ]
 
 [[package]]
@@ -755,6 +830,7 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2 0.6.5",
  "tokio-macros",
  "windows-sys 0.61.2",
