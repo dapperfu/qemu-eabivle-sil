@@ -1416,7 +1416,7 @@ Required targets:
 - `make strictdoc-init` — initialize the StrictDoc project structure, once
 - `make strictdoc-generate` — generate HTML from `.sdoc` files
 - `make strictdoc-validate` — validate every StrictDoc document
-- `make strictdoc-export` — export requirements (HTML, PDF, and the other formats the project uses)
+- `make strictdoc-export` — export requirements as HTML only
 - `make strictdoc-serve` — start the StrictDoc web server
 - `make strictdoc-tree` — show the document tree
 - `make strictdoc-help` — show the requirements-management help
@@ -1519,6 +1519,8 @@ requirements/
 Each file is `<ACRONYM><number>.sdoc`, for example `requirements/srs/SRS001.sdoc` and `requirements/sss/SSS001.sdoc`.
 
 Generated HTML SHALL be written to `requirements_html/` and SHALL mirror the source tree. `requirements/srs/SRS001.sdoc` generates `requirements_html/srs/SRS001.html`. StrictDoc SHALL be configured to that directory in `strictdoc.toml` or `strictdoc_config.py`. HTML SHALL be regenerated when a source file changes, SHALL be committed with that source, and SHALL NOT be edited by hand.
+
+Requirements SHALL be generated and exported as HTML only. PDF files of the requirements SHALL NOT be generated: the StrictDoc `HTML2PDF` feature SHALL stay disabled and `html2pdf` SHALL NOT be an export format.
 
 ### Identifiers
 
