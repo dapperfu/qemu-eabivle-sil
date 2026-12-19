@@ -30,7 +30,7 @@ implementing component and the reference records are kept in this file.
 | --- | --- |
 | `make strictdoc-validate` | StrictDoc parse and link check, then `tools/strictdoc/check_taxa.py` (data-item directories, UID form, section UIDs, parent rules, orphans) |
 | `make strictdoc-generate` | validate, then write `requirements_html/` |
-| `make strictdoc-export` | HTML, PDF, JSON and ReqIF into `target/strictdoc/export` |
+| `make strictdoc-export` | HTML into `target/strictdoc/export` (no PDF is generated) |
 | `make strictdoc-serve` | StrictDoc web UI |
 | `make strictdoc-tree` | documents and their UIDs |
 | `make strictdoc-init` | create the directories and install the pre-commit hook |
