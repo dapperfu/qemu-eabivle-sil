@@ -7,7 +7,7 @@
 #   make strictdoc-init      create requirements/ and install the hook, once
 #   make strictdoc-validate  StrictDoc parse + links, then MIL-STD-498 checks
 #   make strictdoc-generate  HTML into requirements_html/ (committed)
-#   make strictdoc-export    HTML, PDF, JSON, ReqIF into target/strictdoc/
+#   make strictdoc-export    HTML into target/strictdoc/export (no PDF)
 #   make strictdoc-serve     StrictDoc web server on STRICTDOC_PORT
 #   make strictdoc-tree      list the documents and their requirements
 #   make strictdoc-help      this help
@@ -25,18 +25,14 @@ SDOC_SRC := requirements
 SDOC_HTML := requirements_html
 # Scratch output under Cargo's ignored target/ directory.
 SDOC_BUILD := target/strictdoc
-STRICTDOC_FORMATS ?= html,html2pdf,json,reqif-sdoc
+# HTML only: the project does not generate PDF files of the requirements.
+STRICTDOC_FORMATS ?= html
 STRICTDOC_PORT ?= 5111
-# Chrome or Chromium for the PDF export (html2pdf4doc does not find a
-# distribution's Chromium by itself).
-STRICTDOC_CHROME ?= $(firstword $(shell command -v chromium \
-	chromium-browser google-chrome google-chrome-stable 2>/dev/null))
 # MIL-STD-498 data items this project uses (CLAUDE.md: a directory only
 # for a type in use).
 SDOC_TYPES := sss srs std
-# Hash randomisation changes StrictDoc's search-index order. The venv's
-# bin/ goes first on PATH: PDF export runs its html2pdf4doc tool.
-SDOC_ENV := PYTHONHASHSEED=0 PATH="$(SDOC_VENV)/bin:$$PATH"
+# Hash randomisation changes StrictDoc's search-index order.
+SDOC_ENV := PYTHONHASHSEED=0
 SDOC_RUN = cd $(SDOC_ROOT) && $(SDOC_ENV) $(SDOC_BIN)
 SDOC_HOOKS = $(shell git -C $(SDOC_ROOT) rev-parse --git-path hooks)
 
@@ -78,7 +74,6 @@ strictdoc-export: strictdoc-validate
 	rm -rf $(SDOC_ROOT)/$(SDOC_BUILD)/export
 	$(SDOC_RUN) export --config $(SDOC_CONFIG) \
 		--formats $(STRICTDOC_FORMATS) \
-		$(if $(STRICTDOC_CHROME),--chrome-binary $(STRICTDOC_CHROME)) \
 		--output-dir $(SDOC_BUILD)/export $(SDOC_SRC)
 	@echo "exported $(STRICTDOC_FORMATS) to $(SDOC_BUILD)/export"
 
