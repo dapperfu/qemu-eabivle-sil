@@ -10,9 +10,10 @@ The source is
 ("Fidelity limits" and
 items 11-16), which summarises the
 [protocol authority](https://github.com/dapperfu/qemu/blob/9dea69cf2b6a79e272747a6e078de7c7adc479b9/docs/system/ppc/e200-sil.rst)
-and `plans/qemu-mpc5744p.md` in the QEMU fork. Status is as of QEMU
-`9dea69cf2b`. "Unresolved" means that this repository has no evidence the
-limit has been lifted. It has not re-audited the QEMU source for each item.
+and `plans/qemu-mpc5744p.md` in the QEMU fork. Status was re-checked
+against `origin/e200-vle-mpc5744p` at `d2c053f26d` (2026-12-19).
+"Unresolved" means that this repository has no evidence the limit has
+been lifted; "Resolved" names the QEMU commit that lifted it.
 
 ## Electrical model
 
@@ -33,22 +34,23 @@ cycle-accurate physical timing.
 
 | Limit | Handoff item | Status |
 | --- | --- | --- |
-| Pads owned by a peripheral read as `periph`. UART and CAN data do not appear as pin edges. | 12 | Unresolved |
-| Pin muxing is not enforced for LINFlexD and FlexCAN. Firmware that skips MSCR / IMCR works in QEMU and fails on hardware. | 11 | Unresolved |
-| Timer PWM output at the pins (FlexPWM, eTimer, eMIOS) is not modelled. `PWM_CONFIG` is refused as `unsupported`. Firmware GPIO PWM does appear as `OBSERVE` edges. | 13 | Unresolved |
-| Broader SoC gaps: clocks (XOSC, PLLDIG, MC_CGM, MC_ME), the remaining ADCs, CTU. | 16 | Unresolved |
+| Pads owned by a peripheral read as `periph`. UART and CAN data do not appear as pin edges. | 12 | Partly resolved: FlexCAN puts frames on CAN TX/RX (`d2c053f26d`); LINFlexD data still `periph` |
+| Pin muxing is not enforced for LINFlexD and FlexCAN. | 11 | Resolved (`34d19916ed`, `3cfe25c883`) |
+| FlexPWM output at the pins. | 13 | Resolved (`e8eddc3b0b`); `PWM_CONFIG` still refused, with an updated reason (`901890c203`) |
+| eTimer and eMIOS PWM at the pins. | 13 | Unresolved |
+| Broader SoC gaps: MC_ME, MC_RGM, PLLDIG/XOSC, ADC_0/2/3, CTU, eTimer, eDMA, FCCU and the other safety modules, ENET, FlexRay, SENT, Zipwire. MC_CGM registers are modelled. | 16 | Unresolved |
 
 ## State and verification
 
 | Limit | Handoff item | Status |
 | --- | --- | --- |
-| Bridge and board-net state is not migratable. A machine with the bridge cannot be saved or migrated (stated in `e200-sil.rst` at `9dea69cf2b`). | 14 | Unresolved |
-| `check-sil` has not run on a VLE image on e200z4251n3, and `devkit_crt0.S` has no pad-interrupt path. | 15 | Unresolved |
+| Bridge and board-net state is not migratable. | 14 | Resolved (`a3fceef60f`): the bridge migrates; a *connected* harness still blocks migration and `savevm` |
+| `check-sil` on a VLE image and a pad-interrupt path in `devkit_crt0.S`. | 15 | Resolved (`fb1cd2b0b3`, `ca29ebd299`) |
 
 ## Client-side timing limits
 
-These limits are in this repository. They are tracked in
-[capabilities.md](capabilities.md#known-issues): `generate pulse` and
-`fault inject --duration` use host sleeps (items 6 and 7), and
-`EDGE_BATCH` is not expanded (item 5). Do not use their results where
-timing matters until they are fixed.
+Items 5–7 (`EDGE_BATCH` expansion, `generate pulse` and
+`fault inject --duration` in virtual time) are fixed in this repository
+([HANDOFF.md](https://github.com/dapperfu/qemu-eabivle-sil/blob/main/HANDOFF.md)).
+CAN bridged through host `vcan` is still scheduled by the host, not the
+virtual clock ([gaps.md](gaps.md)).
