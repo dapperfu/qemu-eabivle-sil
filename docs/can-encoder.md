@@ -123,19 +123,44 @@ long runs.
 
 ## What QEMU must provide
 
-The encoder needs two things from the machine, and the fork has neither
-yet (`docs/system/ppc/e200-sil.rst`, fidelity limits):
+FlexCAN must put its frames on its pins, and the e200 fork does that
+when no `can-bus` is linked to the controller (fork branch
+`claude/flexcan-bits`, `hw/net/can/mpc5744p_flexcan.c`):
 
-1. **A level on the TX pad.** A pad owned by FlexCAN reads `periph` today:
-   the controller model hands frames to a `can-bus` and drives no pad. The
-   encoder reports such a pad as unreadable and treats it as recessive.
-2. **A controller that reads the RX pad.** FlexCAN must sample the pad at
-   its bit timing, destuff, check the CRC, acknowledge, and fill its
-   message buffers and status registers from what it sampled.
+1. **A level on the TX pad.** Each bit, FlexCAN drives CAN Tx from a
+   bit-level CAN node (`hw/net/can/can_bit.c`): stuffing, CRC-15, ACK
+   slot, arbitration, active error flag. Through the SIUL2 the level
+   reaches the pad the firmware muxed (PB0 for CAN0), and the harness
+   reports it as a module-driven pad.
+2. **A controller that reads the RX pad.** The SIUL2 module input of
+   CAN Rx (PB1 for CAN0) feeds FlexCAN, which samples it at the bit
+   timing of `CTRL1` (PRESDIV, PROPSEG, PSEG1, PSEG2, RJW on the 40 MHz
+   crystal, or CAN_PLL_CLK with CLKSRC), synchronises on falling edges,
+   and fills its message buffers, `IFLAG` and `ESR1` from what it
+   sampled.
 
-Until then the encoder works against anything that does drive and sample
-the two pads bit by bit: firmware bit-banging CAN on GPIO, or the test
-stand-in in `crates/qsi-can/tests/bridge.rs`.
+So for a controller the encoder serves, leave `canbusN` off:
+
+```bash
+qemu-system-ppc -M devkit-mpc5744p,sil=sil \
+    -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
+    -icount shift=4,sleep=off -display none -kernel firmware.elf
+```
+
+With `canbusN` set, FlexCAN goes back to whole frames on QEMU's CAN
+core and its TX pad stays recessive.
+
+Not modelled on the pins: error counters, error-passive and bus-off,
+triple sampling (`CTRL1[SMP]`), loop-back (`CTRL1[LPB]`).
+
+Checked with `Buttons_Pot_CAN_MPC5744P` from the DEVKIT examples, 30 ms
+of virtual time on `vcan0`: its `120#00000000` frames reach `candump`,
+and `cansend vcan0 7FF#0102` reaches the controller with its ACK. No bus
+errors.
+
+Any other node that drives and samples the two pads bit by bit works
+too: firmware bit-banging CAN on GPIO, or the test stand-in in
+`crates/qsi-can/tests/bridge.rs`.
 
 ## Crate
 
