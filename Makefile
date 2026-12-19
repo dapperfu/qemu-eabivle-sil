@@ -157,15 +157,15 @@ check-replay:
 	$(CARGO) test $(MANIFEST) -p qsi-test -- replay
 	$(CARGO) test $(MANIFEST) -p qemu-sil --bin $(BIN_NAME) -- replay::
 
-check-determinism:
-	@if [ ! -x "$(QEMU_BIN)" ]; then \
-	  echo "check-determinism: missing dependency: QEMU_BIN=$(QEMU_BIN) is not an executable file;" \
-	       "lockstep determinism against QEMU needs the e200 fork (docs/building.md)" >&2; \
-	  exit $(SIL_EXIT_MISSING); \
-	fi
-	@echo "check-determinism: missing dependency: no client-side determinism scenario harness yet;" \
-	     "use make -C tests/e200 check-sil in the QEMU tree, or add a lockstep dual-run here" >&2
-	@exit $(SIL_EXIT_MISSING)
+# Boot DET_ELF twice under strict lockstep, capture DET_PINS for
+# DET_DURATION of virtual time, and require identical captures.
+DET_ELF ?= $(SIL_SRC)/examples/Blink6.elf
+DET_PINS ?= led-red,led-green,led-blue
+DET_DURATION ?= 200ms
+check-determinism: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
+	@sh $(SIL_SRC)/tools/check-determinism.sh "$(QEMU_BIN)" "$(SIL_BIN)" \
+	  "$(DET_ELF)" "$(SIL_MACHINE)" "$(CARGO_TARGET_DIR)/check-determinism" \
+	  "$(DET_PINS)" "$(DET_DURATION)" "$(SIL_TIMEOUT)"
 
 check-hil:
 	@if [ -z "$(HIL_CONFIG)" ]; then \
