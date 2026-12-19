@@ -7,7 +7,7 @@ QEMU e200 fork into this repository.
 | Piece | Location |
 | --- | --- |
 | This client (`qemu-sil` + crates) | `/projects/qemu-eabivle-sil` (`github.com/dapperfu/qemu-eabivle-sil`) |
-| QEMU bridge, board nets, protocol doc, Python reference | `/projects/qemu` branch `e200-vle-mpc5744p` (`github.com/dapperfu/qemu`) |
+| QEMU bridge, board nets, protocol doc, Python reference | `/projects/qemu-powerpc-e200-eabi` branch `e200-vle-mpc5744p` (`github.com/dapperfu/qemu-powerpc-e200-eabi`); FlexCAN on its pins: branch `claude/flexcan-bits` |
 
 ---
 
@@ -59,7 +59,7 @@ Firmware ELF
     │
     ▼
 ┌──────────────────────────────────────────────────────────┐
-│  QEMU e200 fork  (/projects/qemu)                        │
+│  QEMU e200 fork  (/projects/qemu-powerpc-e200-eabi)      │
 │                                                          │
 │  MCU pads (SIUL2)                                        │
 │       ↕                                                  │
@@ -126,7 +126,7 @@ Example scenarios live under `examples/` (GPIO, fault, analog, replay).
 
 ---
 
-## What the QEMU side does (still in `/projects/qemu`)
+## What the QEMU side does (in `/projects/qemu-powerpc-e200-eabi`)
 
 ### Layers
 
@@ -259,7 +259,7 @@ make fmt             # fmt --check
 ### QEMU (bridge)
 
 ```bash
-cd /projects/qemu
+cd /projects/qemu-powerpc-e200-eabi
 mkdir -p build-e200 && cd build-e200
 ../configure --target-list=ppc-softmmu
 make -j$(nproc)
