@@ -124,8 +124,8 @@ long runs.
 ## What QEMU must provide
 
 FlexCAN must put its frames on its pins, and the e200 fork does that
-when no `can-bus` is linked to the controller (fork branch
-`claude/flexcan-bits`, `hw/net/can/mpc5744p_flexcan.c`):
+when no `can-bus` is linked to the controller (branch
+`e200-vle-mpc5744p`, `hw/net/can/mpc5744p_flexcan.c`):
 
 1. **A level on the TX pad.** Each bit, FlexCAN drives CAN Tx from a
    bit-level CAN node (`hw/net/can/can_bit.c`): stuffing, CRC-15, ACK
