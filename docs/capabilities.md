@@ -50,7 +50,8 @@ Global options: `--socket` (default `/tmp/sil.sock`) and `--qmp`.
 
 `digital_state`, edge counts, PWM duty/frequency, `analog_range`, and
 related checks are implemented. Scenario v2 supports parameters, RNG,
-requires/skip. Bus transfer actions in YAML are still open ([gaps.md](gaps.md)).
+requires/skip, and `i2c` / `spi` stimuli that play a bus transaction as
+timed drives (target replies are checked through capture and assertions).
 
 ## Capture formats
 
