@@ -39,6 +39,7 @@
 //! (t0), in virtual nanoseconds. Version 1 files are migrated by
 //! [`crate::v1`].
 
+use crate::bus::{i2c_ops, spi_ops, I2cAction, SpiAction};
 use crate::check::{Check, CheckKind, EdgeKind};
 use crate::exec::Op;
 use crate::params::Parameters;
@@ -313,6 +314,12 @@ pub struct Action {
     /// Let go of every drive and fault the scenario applied.
     #[serde(default)]
     pub release_all: Option<bool>,
+    /// I2C transaction played on SDA/SCL (`stimuli` only).
+    #[serde(default)]
+    pub i2c: Option<I2cAction>,
+    /// SPI transfer played on SCK/MOSI/CS (`stimuli` only).
+    #[serde(default)]
+    pub spi: Option<SpiAction>,
 }
 
 /// An assertion window, from t0.
@@ -832,6 +839,8 @@ fn count_actions(s: &Action) -> usize {
         s.wait.is_some(),
         s.wait_until.is_some(),
         s.release_all.is_some(),
+        s.i2c.is_some(),
+        s.spi.is_some(),
     ]
     .iter()
     .filter(|x| **x)
@@ -851,7 +860,7 @@ fn timed_ops(
 ) -> Result<Vec<(i64, Op)>, ScenarioError> {
     if count_actions(s) != 1 {
         return Err(ScenarioError::invalid(format!(
-            "{field}: a stimulus has exactly one of digital, raw, analog, fault, pwm, release, reset"
+            "{field}: a stimulus has exactly one of digital, raw, analog, fault, pwm, i2c, spi, release, reset"
         )));
     }
     let release_after =
@@ -948,6 +957,23 @@ fn timed_ops(
                 wave: pwm_wave(field, p)?,
             },
         ));
+    } else if let Some(b) = &s.i2c {
+        implied.insert("drive".into());
+        let b = I2cAction {
+            sda: alias(a, &b.sda),
+            scl: alias(a, &b.scl),
+            ..b.clone()
+        };
+        out.extend(i2c_ops(field, &b).map_err(ScenarioError::invalid)?);
+    } else if let Some(b) = &s.spi {
+        implied.insert("drive".into());
+        let b = SpiAction {
+            sck: alias(a, &b.sck),
+            mosi: alias(a, &b.mosi),
+            cs: alias(a, &b.cs),
+            ..b.clone()
+        };
+        out.extend(spi_ops(field, &b).map_err(ScenarioError::invalid)?);
     } else if let Some(pin) = &s.release {
         implied.insert("drive".into());
         out.push((0, Op::Release { pin: alias(a, pin) }));
@@ -1020,6 +1046,11 @@ fn compile_steps(
         if count_actions(s) != 1 {
             return Err(ScenarioError::invalid(format!(
                 "{field}: a step has exactly one action"
+            )));
+        }
+        if s.i2c.is_some() || s.spi.is_some() {
+            return Err(ScenarioError::invalid(format!(
+                "{field}: i2c and spi take virtual time; put them in stimuli with at"
             )));
         }
         if let Some(c) = &s.capture {
@@ -1399,6 +1430,25 @@ mod tests {
 
     fn parse(text: &str) -> Result<LoadedScenario, ScenarioError> {
         parse_scenario(text, &BTreeMap::new())
+    }
+
+    // Verifies: SRS084
+    #[test]
+    fn bus_stimuli_compile_from_yaml() {
+        let y = "version: 2\nname: x\naliases: {sd: J1-1}\nstimuli:\n  - at: 1ms\n    i2c: {sda: sd, scl: J1-2, frequency: 100kHz, address: 0x50, write: [0x00, 0x12]}\n  - at: 2ms\n    spi: {sck: s, mosi: m, cs: c, frequency: 1MHz, mode: 3, data: [0xa5]}\n";
+        let plan = parse(y).unwrap().instantiate(0).unwrap().plan;
+        assert!(plan.timeline.iter().any(
+            |(t, op)| *t == 1_000_000 && matches!(op, Op::Digital { pin, .. } if pin == "J1-1")
+        ));
+        assert!(plan
+            .timeline
+            .iter()
+            .any(|(t, op)| *t > 2_000_000 && matches!(op, Op::Release { pin } if pin == "c")));
+        let e = parse("version: 2\nname: x\nsetup:\n  - i2c: {sda: a, scl: b, frequency: 100kHz, address: 1, read: 1}\n")
+            .and_then(|l| l.instantiate(0).map(|_| ()).map(|_| l))
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("put them in stimuli"), "{e}");
     }
 
     const FULL: &str = r#"

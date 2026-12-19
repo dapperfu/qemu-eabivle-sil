@@ -970,6 +970,22 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SSS022
 
+[REQUIREMENT]
+UID: SRS084
+STATUS: Draft
+TITLE: I2C and SPI transactions as scenario stimuli
+STATEMENT: >>>
+A version 2 scenario stimulus shall be able to play an I2C transaction (start, address, written bytes, read bytes with controller ACK/NACK, stop) on named SDA and SCL nets, or an SPI transfer (chip select, clock mode 0 to 3, word length, data) on named SCK, MOSI and chip-select nets, as timed drives in virtual time from its ``at`` time.
+<<<
+COMMENT: >>>
+Acceptance: unit tests show that an ``i2c`` and an ``spi`` stimulus compile to the drive sequence a bus decoder reads back as the same transaction, and that invalid bus parameters are refused when the scenario loads. The target's replies are checked with captures and assertions, not by the stimulus.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS004
+- TYPE: Parent
+  VALUE: SSS005
+
 [[/SECTION]]
 
 [[SECTION]]

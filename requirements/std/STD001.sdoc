@@ -883,6 +883,20 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SRS054
 
+[REQUIREMENT]
+UID: STD084
+STATUS: Draft
+TITLE: Scenario bus stimuli decode as written
+STATEMENT: >>>
+An ``i2c`` stimulus and an ``spi`` stimulus shall compile to timed drives that the capture I2C and SPI decoders read back as the written transaction, and malformed bus stimuli shall be refused at load.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-test bus``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS084
+
 [[/SECTION]]
 
 [[SECTION]]

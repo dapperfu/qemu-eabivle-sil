@@ -14,6 +14,7 @@
 //!   synchronisation points.
 //! - [`Lockstep`] is the virtual-time engine underneath.
 
+mod bus;
 mod check;
 mod exec;
 mod junit;
@@ -25,6 +26,7 @@ mod runner;
 mod schema;
 mod v1;
 
+pub use bus::{i2c_ops, spi_ops, I2cAction, SpiAction};
 pub use check::{evaluate_checks, AssertionResult, Check, CheckKind, EdgeKind, Outcome};
 pub use exec::{Channel, ExecError, Lockstep, Op};
 pub use junit::{junit_xml, write_junit};
