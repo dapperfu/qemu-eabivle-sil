@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Use cases · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="../index.html">qemu-eabivle-sil</a>
+<a href="../index.html">Home</a>
+<a href="../status.html">Status</a>
+<a href="../getting-started.html">Getting started</a>
+<a href="../usecases/duty-cycle.html">Duty cycle</a>
+<a href="../what-it-supports.html">Supports</a>
+<a href="../capabilities.html">Capabilities</a>
+<a href="../gaps.html">Gaps</a>
+<a href="../fidelity.html">Fidelity</a>
+<a href="../building.html">Building</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../protocol.html">Protocol</a>
+<a href="../harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Use cases</h1>
+<p>End-to-end checkout stories: the firmware under test, the stimuli, what is
+measured or asserted, and how to reproduce the run.</p>
+<table>
+<thead>
+<tr>
+<th>Use case</th>
+<th>Firmware</th>
+<th>Shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="duty-cycle.html">Measure a duty cycle</a></td>
+<td>NXP <code>SGEN_FlexPWM_MPC5744P</code>, unmodified</td>
+<td>Find a PWM pin, capture it in lockstep, <code>measure pin</code>, then assert duty and frequency in a scenario</td>
+</tr>
+<tr>
+<td><a href="../blink-realtime.html">Real-time blink lab</a></td>
+<td><code>Blink6.elf</code></td>
+<td>LED timing against virtual time</td>
+</tr>
+</tbody>
+</table>
+<p>More scenario files under <code>examples/</code> show the shape of other checks: GPIO
+loopback, analog control (potentiometer to software PWM), fault injection and
+replay. See <a href="../what-it-supports.html">What it supports</a> for the full list of
+laboratory actions.</p>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
