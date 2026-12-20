@@ -1,0 +1,134 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compatibility · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Compatibility</h1>
+<h2 id="protocol">Protocol</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Protocol</td>
+<td>e200 SIL JSON Lines, version 2 (<code>qsi_protocol::VERSION</code>)</td>
+</tr>
+<tr>
+<td>Maximum line</td>
+<td>65536 bytes including the newline</td>
+</tr>
+<tr>
+<td>Authority</td>
+<td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/docs/system/ppc/e200-sil.rst"><code>docs/system/ppc/e200-sil.rst</code> at <code>a68ac77cbb</code></a></td>
+</tr>
+</tbody>
+</table>
+<p>QEMU answers a <code>HELLO</code> with any other version with
+<code>ERROR version_mismatch</code>. There is no version negotiation.</p>
+<h2 id="qemu-fork-commits">QEMU fork commits</h2>
+<p>All commits are on branch <code>e200-vle-mpc5744p</code> of
+<a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi">dapperfu/qemu-powerpc-e200-eabi</a>
+(formerly <code>dapperfu/qemu</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Commit</th>
+<th>Relevance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>2c6f03aaa0</code></td>
+<td>First SIL bridge (<code>hw/misc: Add the e200 software-in-the-loop bridge</code>). Earlier protocol, not supported by this client</td>
+</tr>
+<tr>
+<td><code>cb7ae092b0</code></td>
+<td>Board nets and protocol version 2 (<code>hw/misc: Model the DEVKIT's nets and speak harness protocol 2</code>). Oldest commit that speaks version 2</td>
+</tr>
+<tr>
+<td><code>76697269af</code></td>
+<td><code>WAVE</code>, pad map in <code>READY</code>, <code>on_disconnect</code> hold. Needed for compact <code>WAVE</code> schedules and for <code>pads</code> in <code>READY</code></td>
+</tr>
+<tr>
+<td><code>d22d5028f6</code></td>
+<td><code>tools/qemu-sil</code> added in-tree. This repository was split out from that code</td>
+</tr>
+<tr>
+<td><code>9dea69cf2b</code></td>
+<td>Branch head on 2026-12-08, when this client was first checked</td>
+</tr>
+<tr>
+<td><code>d2c053f26d</code></td>
+<td>FlexCAN frames on the CAN pads; branch head before the peripheral merges</td>
+</tr>
+<tr>
+<td><code>a68ac77cbb</code></td>
+<td>Branch head on 2026-12-19: clocks and modes, eDMA, timers and ADC, safety and networks merged. The DEVKIT machines build into <code>qemu-system-e200</code> (<code>--target-list=e200-softmmu</code>). The protocol authority links pin to it</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-was-checked">What was checked</h2>
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>QEMU binary</th>
+<th>Machine</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-12-08</td>
+<td>QEMU 11.1.92, built from a working tree at <code>9dea69cf2b</code> with uncommitted local changes (<code>/projects/qemu/build-e200</code>)</td>
+<td><code>devkit-mpc5744p</code> (DEVKIT-MPC5744P Rev. E1, map hash <code>48d297295f277825</code>)</td>
+<td><code>make check-sil</code>: 7 of 7 cases pass</td>
+</tr>
+<tr>
+<td>2026-12-19</td>
+<td><code>qemu-system-e200</code> built from <code>a68ac77cbb</code></td>
+<td><code>devkit-mpc5744p</code> (Rev. E1, map hash <code>5ba9b98e6deaec93</code>)</td>
+<td><code>examples/flexpwm_duty.yaml</code> with the NXP <code>SGEN_FlexPWM_MPC5744P</code> ELF: PASS (duty 50.000 %, 2441.4062 Hz). <code>capture</code> + <code>measure pin</code>: PASS. <code>make check-determinism</code>: FAIL, strict mode refuses HELLO without <code>map_hash</code></td>
+</tr>
+</tbody>
+</table>
+<p>The 2026-12-08 binary included uncommitted changes, so that check does not
+certify any exact commit. Repeat <code>make check-sil QEMU_BIN=…</code> against the
+QEMU revision you use, and record the result here.</p>
+<p><code>devkit-mpc5748g</code> exists in the fork, but this client has not been checked
+against it. SIL support on that machine is handoff item 19, which is still
+open.</p>
+<h2 id="rust">Rust</h2>
+<p>The MSRV is 1.83 (the workspace <code>rust-version</code>). CI builds and tests on
+1.83 and on stable. For the lockfile caveat, see
+<a href="building.html#requirements">building.md</a>.</p>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
