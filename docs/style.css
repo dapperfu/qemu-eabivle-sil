@@ -104,3 +104,4 @@ blockquote p { margin: 0.3em 0; }
 .card h3 { margin-top: 0.2em; }
 .card p { margin: 0.3em 0; color: var(--muted); font-size: 0.94rem; }
 footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--rule); margin-top: 3em; padding-top: 1em; }
+.muted { color: var(--muted); font-size: 0.9rem; margin: 0; }
