@@ -78,7 +78,15 @@ Requirements: SSS / SRS / STD under <code>requirements/</code>. Summary view:
 </tr>
 <tr>
 <td><code>check-determinism</code> lockstep dual-run (script)</td>
-<td><code>tools/check-determinism.sh</code>; fails on a real QEMU until strict mode is supported, see below</td>
+<td><code>tools/check-determinism.sh</code>; passes on a real QEMU (2026-12-19, NXP SGEN_FlexPWM ELF, PA10/PA11 for 1250 ms: two strict runs of 12 195 records, identical)</td>
+</tr>
+<tr>
+<td>Strict mode from the client: global <code>--map-hash</code></td>
+<td><code>Client::set_map_hash</code>, CLI <code>--map-hash</code>; SRS027</td>
+</tr>
+<tr>
+<td><code>QEMU_BIN</code> defaults to <code>qemu-system-e200</code></td>
+<td><code>Makefile</code>, <code>Makefile.include</code></td>
 </tr>
 <tr>
 <td>StrictDoc SSS/SRS/STD</td>
@@ -134,18 +142,6 @@ Requirements: SSS / SRS / STD under <code>requirements/</code>. Summary view:
 <td>Merge <code>claude/mpc5744p-clocks-df8a47</code> (platform registers, MC_CGM-clocked PIT/STM/DSPI/LINFlexD, core NMI)</td>
 <td>QEMU</td>
 <td>12 commits, tests pass, not on <code>e200-vle-mpc5744p</code> yet</td>
-</tr>
-<tr>
-<td>P1</td>
-<td>Client support for <code>sil-strict=on</code></td>
-<td>client</td>
-<td>No command sends <code>map_hash</code>, so QEMU refuses every strict session with <code>map_mismatch</code>. <code>make check-determinism</code> therefore fails against a real QEMU (checked 2026-12-19)</td>
-</tr>
-<tr>
-<td>P1</td>
-<td><code>QEMU_BIN</code> default names <code>qemu-system-ppc</code></td>
-<td>client</td>
-<td>The DEVKIT machines are in <code>qemu-system-e200</code></td>
 </tr>
 <tr>
 <td>P1</td>
@@ -242,7 +238,6 @@ Requirements: SSS / SRS / STD under <code>requirements/</code>. Summary view:
 <h2 id="next-slice">Next slice</h2>
 <ol>
 <li>Merge the clocks branch follow-up into <code>e200-vle-mpc5744p</code> and push.</li>
-<li>Add a <code>--map-hash</code> option sent in every HELLO so <code>capture</code>, <code>test run</code> and <code>check-determinism</code> work under <code>sil-strict=on</code>; default <code>QEMU_BIN</code> to <code>qemu-system-e200</code>.</li>
 <li>Run <code>check-determinism</code> and <code>examples/flexpwm_duty.yaml</code> in CI against a built <code>qemu-system-e200</code>.</li>
 <li>Expand UID comments across the remaining STD cases.</li>
 </ol>
