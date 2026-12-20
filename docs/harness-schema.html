@@ -1,0 +1,231 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness YAML schema (version 1) · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Harness YAML schema (version 1)</h1>
+<p>Canonical <strong>machine</strong> netlist for <code>qemu-harness</code>. Connectivity only — not
+firmware behaviour.</p>
+<p>Human description prefers the signal vocabulary (<code>boards</code>, <code>signals</code> /
+<code>join</code>, <code>media</code>) in <a href="harness-signals.html">harness-signals.md</a>. Version 1 of
+the parser still uses the field names below (<code>controllers</code>, <code>nets</code>,
+<code>buses</code>). Schema v2 is not parsed yet; translate with the mapping table on
+that page.</p>
+<h2 id="top-level">Top level</h2>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Required</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>version</code></td>
+<td>int</td>
+<td>yes</td>
+<td>Must be <code>1</code></td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td>string</td>
+<td>yes</td>
+<td>Runtime dir under <code>/tmp/qemu-harness/&lt;name&gt;/</code></td>
+</tr>
+<tr>
+<td><code>simulation</code></td>
+<td>object</td>
+<td>no</td>
+<td>Defaults to free-running, 1000 ns quantum</td>
+</tr>
+<tr>
+<td><code>controllers</code></td>
+<td>map</td>
+<td>yes</td>
+<td>At least one</td>
+</tr>
+<tr>
+<td><code>nets</code></td>
+<td>map</td>
+<td>no</td>
+<td>Digital / analog nets</td>
+</tr>
+<tr>
+<td><code>buses</code></td>
+<td>map</td>
+<td>no</td>
+<td>SocketCAN only in M01–M04</td>
+</tr>
+<tr>
+<td><code>capture</code></td>
+<td>object</td>
+<td>no</td>
+<td>System-wide export hints</td>
+</tr>
+</tbody>
+</table>
+<h2 id="simulation"><code>simulation</code></h2>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Values</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mode</code></td>
+<td><code>free</code>, <code>lockstep</code> (alias fixed-step)</td>
+<td><code>event</code> is <strong>refused</strong></td>
+</tr>
+<tr>
+<td><code>quantum_ns</code></td>
+<td>positive int</td>
+<td>Lockstep barrier size</td>
+</tr>
+<tr>
+<td><code>duration</code></td>
+<td>string</td>
+<td>Optional wall / scenario hint</td>
+</tr>
+<tr>
+<td><code>on_contention</code></td>
+<td><code>error</code>, <code>warn</code>, <code>continue</code></td>
+<td>Digital X handling</td>
+</tr>
+<tr>
+<td><code>on_disconnect</code></td>
+<td><code>halt</code>, <code>release</code>, <code>ignore</code></td>
+<td>Passed through HELLO</td>
+</tr>
+</tbody>
+</table>
+<h2 id="controllers"><code>controllers.&lt;id&gt;</code></h2>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>machine</code></td>
+<td>QEMU <code>-M</code> name (for example <code>devkit-mpc5744p</code>)</td>
+</tr>
+<tr>
+<td><code>firmware</code></td>
+<td>ELF path for owned mode (<code>-kernel</code>)</td>
+</tr>
+<tr>
+<td><code>socket</code></td>
+<td>Optional: attach to existing SIL Unix socket</td>
+</tr>
+<tr>
+<td><code>qmp</code></td>
+<td>Optional QMP socket when attaching</td>
+</tr>
+</tbody>
+</table>
+<h2 id="nets"><code>nets.&lt;id&gt;</code></h2>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>type</code></td>
+<td><code>digital</code> or <code>analog</code></td>
+</tr>
+<tr>
+<td><code>endpoints</code></td>
+<td>List of <code>controller:net:NAME</code> (READY names)</td>
+</tr>
+</tbody>
+</table>
+<p>Fan-out: any number of endpoints. Digital resolution uses 0 / 1 / Z / X.</p>
+<h2 id="buses"><code>buses.&lt;id&gt;</code></h2>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>type</code></td>
+<td>Only <code>socketcan</code> is implemented; <code>lin</code> and others fail validate</td>
+</tr>
+<tr>
+<td><code>interface</code></td>
+<td>Host iface (for example <code>vcan0</code>); must already be up</td>
+</tr>
+<tr>
+<td><code>endpoints</code></td>
+<td><code>controller:canN</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="capture"><code>capture</code></h2>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>format</code></td>
+<td>Prefer <code>vcd</code></td>
+</tr>
+<tr>
+<td><code>output</code></td>
+<td>Path written on harness shutdown</td>
+</tr>
+<tr>
+<td><code>nets</code></td>
+<td><code>all</code> or a subset hint</td>
+</tr>
+</tbody>
+</table>
+<h2 id="endpoints">Endpoints</h2>
+<ul>
+<li><code>ecu_a:net:ENABLE_OUT</code> — board net / pad from that controller's READY</li>
+<li><code>ecu_a:can0</code> — SocketCAN attachment index for spawn argv</li>
+</ul>
+<p>Unknown READY names are rejected when inventories are available at resolve time.
+Structural validate checks controller ids and endpoint spelling without QEMU.</p>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
