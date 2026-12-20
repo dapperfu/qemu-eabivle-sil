@@ -1,0 +1,1228 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Requirements traceability · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Requirements traceability</h1>
+<p>How requirements, code and tests of the e200 SIL laboratory point at each
+other (development plan Phase 19).</p>
+<h2 id="documents">Documents</h2>
+<p>The requirements live in StrictDoc documents under <code>requirements/</code>, one
+directory per MIL-STD-498 data item. The rendered HTML is committed under
+<code>requirements_html/</code> and has the same layout.</p>
+<table>
+<thead>
+<tr>
+<th>Data item</th>
+<th>Source</th>
+<th>HTML</th>
+<th>UIDs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SSS, System/Subsystem Specification</td>
+<td><code>requirements/sss/SSS001.sdoc</code></td>
+<td><code>requirements_html/sss/SSS001.html</code></td>
+<td>SSS001–SSS042</td>
+</tr>
+<tr>
+<td>SRS, Software Requirements Specification</td>
+<td><code>requirements/srs/SRS001.sdoc</code></td>
+<td><code>requirements_html/srs/SRS001.html</code></td>
+<td>SRS001–SRS083</td>
+</tr>
+<tr>
+<td>STD, Software Test Description</td>
+<td><code>requirements/std/STD001.sdoc</code></td>
+<td><code>requirements_html/std/STD001.html</code></td>
+<td>STD001–STD083</td>
+</tr>
+</tbody>
+</table>
+<p>Links run from child to parent: each SRS requirement names the SSS
+requirement it allocates, and each STD case names the SRS requirement it
+verifies. STD<em>nnn</em> verifies SRS<em>nnn</em>. To see the whole chain, open
+<code>requirements_html/*/…-TRACE.html</code> or run <code>make strictdoc-serve</code>.</p>
+<p>The <code>.sdoc</code> files hold no other identifiers, no source paths and no
+status beyond <code>Draft</code>. The mapping to the plan's identifiers, the
+implementing component and the reference records are kept in this file.</p>
+<h2 id="make-targets">Make targets</h2>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>make strictdoc-validate</code></td>
+<td>StrictDoc parse and link check, then <code>tools/strictdoc/check_taxa.py</code> (data-item directories, UID form, section UIDs, parent rules, orphans)</td>
+</tr>
+<tr>
+<td><code>make strictdoc-generate</code></td>
+<td>validate, then write <code>requirements_html/</code></td>
+</tr>
+<tr>
+<td><code>make strictdoc-export</code></td>
+<td>HTML, PDF, JSON and ReqIF into <code>target/strictdoc/export</code></td>
+</tr>
+<tr>
+<td><code>make strictdoc-serve</code></td>
+<td>StrictDoc web UI</td>
+</tr>
+<tr>
+<td><code>make strictdoc-tree</code></td>
+<td>documents and their UIDs</td>
+</tr>
+<tr>
+<td><code>make strictdoc-init</code></td>
+<td>create the directories and install the pre-commit hook</td>
+</tr>
+<tr>
+<td><code>make strictdoc-help</code></td>
+<td>help</td>
+</tr>
+</tbody>
+</table>
+<p>The pre-commit hook (<code>tools/hooks/pre-commit</code>, installed by
+<code>make strictdoc-hook</code>) regenerates the HTML when a <code>.sdoc</code> file is staged
+or the HTML is stale, and rejects the commit if the generation fails or
+leaves <code>requirements_html/</code> different from what is staged.</p>
+<h2 id="plan-identifiers">Plan identifiers</h2>
+<p>The plan's Phase 19 table proposed <code>SIL-*</code> identifiers. The project uses
+StrictDoc UIDs (CLAUDE.md, &quot;Identifiers&quot;), so each proposed identifier
+became one SRS requirement. Cite the UID, never the old identifier.</p>
+<table>
+<thead>
+<tr>
+<th>Plan ID</th>
+<th>Plan requirement</th>
+<th>Plan verification</th>
+<th>UID</th>
+<th>Test case</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SIL-GPIO-001</td>
+<td>External drive reaches configured GPIO input</td>
+<td>End-to-end</td>
+<td>SRS004</td>
+<td>STD004</td>
+</tr>
+<tr>
+<td>SIL-GPIO-002</td>
+<td>Released open drain permits pull-up</td>
+<td>qtest</td>
+<td>SRS005</td>
+<td>STD005</td>
+</tr>
+<tr>
+<td>SIL-I2C-001</td>
+<td>START decoded correctly</td>
+<td>Protocol test</td>
+<td>SRS010</td>
+<td>STD010</td>
+</tr>
+<tr>
+<td>SIL-I2C-002</td>
+<td>Stuck SDA affects bus</td>
+<td>Fault test</td>
+<td>SRS012</td>
+<td>STD012</td>
+</tr>
+<tr>
+<td>SIL-SPI-001</td>
+<td>CPOL/CPHA honored</td>
+<td>Parameterized test</td>
+<td>SRS016</td>
+<td>STD016</td>
+</tr>
+<tr>
+<td>SIL-SPI-002</td>
+<td>Incorrect mux prevents communication</td>
+<td>End-to-end</td>
+<td>SRS019</td>
+<td>STD019</td>
+</tr>
+<tr>
+<td>SIL-TIME-001</td>
+<td>Pulses use simulation time</td>
+<td>Determinism</td>
+<td>SRS030</td>
+<td>STD030</td>
+</tr>
+<tr>
+<td>SIL-CAP-001</td>
+<td>EDGE_BATCH preserves timestamps</td>
+<td>Capture</td>
+<td>SRS029</td>
+<td>STD029</td>
+</tr>
+<tr>
+<td>SIL-HAL-001</td>
+<td>Unsupported operations return explicit errors</td>
+<td>Backend test</td>
+<td>SRS055</td>
+<td>STD055</td>
+</tr>
+</tbody>
+</table>
+<p>The plan lists no other proposed identifiers. The remaining requirements
+come from Phases 3–13 and the definition of done.</p>
+<h3 id="harness-plan-identifiers-hrn">Harness plan identifiers (HRN)</h3>
+<p>The <code>qemu-harness</code> design proposed <code>HRN-001</code>…<code>HRN-018</code>. Those labels are
+plan aliases only. StrictDoc UIDs are SSS025–SSS042, SRS066–SRS083 and
+STD066–STD083. Cite the UID in code and commits, never <code>HRN-*</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Plan ID</th>
+<th>Plan requirement</th>
+<th>UID</th>
+<th>Test case</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HRN-001</td>
+<td>Separate emulator process per controller</td>
+<td>SRS066</td>
+<td>STD066</td>
+</tr>
+<tr>
+<td>HRN-002</td>
+<td>No harness-specific firmware changes</td>
+<td>SRS067</td>
+<td>STD067</td>
+</tr>
+<tr>
+<td>HRN-003</td>
+<td>Pin I/O through modeled interfaces only</td>
+<td>SRS068</td>
+<td>STD068</td>
+</tr>
+<tr>
+<td>HRN-004</td>
+<td>Arbitrary endpoints per net</td>
+<td>SRS069</td>
+<td>STD069</td>
+</tr>
+<tr>
+<td>HRN-005</td>
+<td>Architecture-independent connections</td>
+<td>SRS070</td>
+<td>STD070</td>
+</tr>
+<tr>
+<td>HRN-006</td>
+<td>Pin identities from emulator discovery</td>
+<td>SRS071</td>
+<td>STD071</td>
+</tr>
+<tr>
+<td>HRN-007</td>
+<td>Conflicting digital drivers diagnosed</td>
+<td>SRS072</td>
+<td>STD072</td>
+</tr>
+<tr>
+<td>HRN-008</td>
+<td>CAN via host SocketCAN</td>
+<td>SRS073</td>
+<td>STD073</td>
+</tr>
+<tr>
+<td>HRN-009</td>
+<td>Coordinated events carry virtual timestamps</td>
+<td>SRS074</td>
+<td>STD074</td>
+</tr>
+<tr>
+<td>HRN-010</td>
+<td>Deterministic fixed-step ordering</td>
+<td>SRS075</td>
+<td>STD075</td>
+</tr>
+<tr>
+<td>HRN-011</td>
+<td>Controller failure isolation</td>
+<td>SRS076</td>
+<td>STD076</td>
+</tr>
+<tr>
+<td>HRN-012</td>
+<td>Individual and global controller reset</td>
+<td>SRS077</td>
+<td>STD077</td>
+</tr>
+<tr>
+<td>HRN-013</td>
+<td>Unified system capture</td>
+<td>SRS078</td>
+<td>STD078</td>
+</tr>
+<tr>
+<td>HRN-014</td>
+<td>Machine-validatable harness configuration</td>
+<td>SRS079</td>
+<td>STD079</td>
+</tr>
+<tr>
+<td>HRN-015</td>
+<td>Unattended CI harness smoke</td>
+<td>SRS080</td>
+<td>STD080</td>
+</tr>
+<tr>
+<td>HRN-016</td>
+<td>Harness requirements traceability</td>
+<td>SRS081</td>
+<td>STD081</td>
+</tr>
+<tr>
+<td>HRN-017</td>
+<td>Unsupported harness behaviour refused</td>
+<td>SRS082</td>
+<td>STD082</td>
+</tr>
+<tr>
+<td>HRN-018</td>
+<td>No electrical circuit simulation required</td>
+<td>SRS083</td>
+<td>STD083</td>
+</tr>
+</tbody>
+</table>
+<p>Parent SSS UIDs for the same rows are SSS025–SSS042 (HRN-00<em>n</em> → SSS024+<em>n</em>).</p>
+<h2 id="software-requirements">Software requirements</h2>
+<p><em>Component</em> is where the behaviour lives: <strong>client</strong> (this repository),
+<strong>bridge</strong> (QEMU fork, <code>/projects/qemu</code> branch <code>e200-vle-mpc5744p</code>), or
+both. The <em>Implements</em> comment for a bridge requirement belongs in the
+QEMU fork's C source. <em>Handoff</em> is what <code>HANDOFF.md</code> (2026-12-08) says
+about the capability. It has not been checked against the source and
+does not establish verification (plan Phase 0).</p>
+<table>
+<thead>
+<tr>
+<th>UID</th>
+<th>Title</th>
+<th>Parent</th>
+<th>Test</th>
+<th>Component</th>
+<th>Plan</th>
+<th>Handoff</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SRS001</td>
+<td>Lockstep quantum handshake</td>
+<td>SSS008</td>
+<td>STD001</td>
+<td>client</td>
+<td>7, 8</td>
+<td>lockstep implemented</td>
+</tr>
+<tr>
+<td>SRS002</td>
+<td>Names resolved against READY</td>
+<td>SSS002</td>
+<td>STD002</td>
+<td>client</td>
+<td>3</td>
+<td>READY resolve implemented</td>
+</tr>
+<tr>
+<td>SRS003</td>
+<td>Unknown names rejected before sending</td>
+<td>SSS002</td>
+<td>STD003</td>
+<td>client</td>
+<td>3</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS004</td>
+<td>External drive reaches a GPIO input</td>
+<td>SSS003</td>
+<td>STD004</td>
+<td>bridge, client</td>
+<td>3</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS005</td>
+<td>Released open drain permits the pull-up</td>
+<td>SSS003</td>
+<td>STD005</td>
+<td>bridge</td>
+<td>3</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS006</td>
+<td>Pin state reported as received</td>
+<td>SSS003</td>
+<td>STD006</td>
+<td>client</td>
+<td>3</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS007</td>
+<td>Edge observation in arrival order</td>
+<td>SSS003</td>
+<td>STD007</td>
+<td>client</td>
+<td>3</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS008</td>
+<td>QMP restricted to lifecycle</td>
+<td>SSS001</td>
+<td>STD008</td>
+<td>client</td>
+<td>2 (intent)</td>
+<td>QMP lifecycle only</td>
+</tr>
+<tr>
+<td>SRS009</td>
+<td>No serial or network payload on the SIL socket</td>
+<td>SSS019</td>
+<td>STD009</td>
+<td>client</td>
+<td>10</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS010</td>
+<td>START decoded</td>
+<td>SSS004</td>
+<td>STD010</td>
+<td>client</td>
+<td>4, 12</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS011</td>
+<td>Address, data and acknowledge decoded</td>
+<td>SSS004</td>
+<td>STD011</td>
+<td>client</td>
+<td>4, 12</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS012</td>
+<td>Stuck SDA affects the bus</td>
+<td>SSS006</td>
+<td>STD012</td>
+<td>bridge</td>
+<td>4, 6</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS013</td>
+<td>I2C transfers on the bus nets</td>
+<td>SSS004</td>
+<td>STD013</td>
+<td>bridge, client</td>
+<td>4</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS014</td>
+<td>Programmable I2C target</td>
+<td>SSS004</td>
+<td>STD014</td>
+<td>bridge, client</td>
+<td>4</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS015</td>
+<td>Clock stretching</td>
+<td>SSS004</td>
+<td>STD015</td>
+<td>bridge, client</td>
+<td>4</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS016</td>
+<td>CPOL and CPHA honoured</td>
+<td>SSS005</td>
+<td>STD016</td>
+<td>client</td>
+<td>5, 12</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS017</td>
+<td>Frame width not fixed at eight bits</td>
+<td>SSS005</td>
+<td>STD017</td>
+<td>client</td>
+<td>5</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS018</td>
+<td>Frames attributed to chip selects</td>
+<td>SSS005</td>
+<td>STD018</td>
+<td>client</td>
+<td>5</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS019</td>
+<td>Incorrect pad routing prevents communication</td>
+<td>SSS006</td>
+<td>STD019</td>
+<td>bridge</td>
+<td>5, 6</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS020</td>
+<td>MISO fault reaches the guest</td>
+<td>SSS006</td>
+<td>STD020</td>
+<td>bridge</td>
+<td>5, 6</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS021</td>
+<td>Programmable SPI device</td>
+<td>SSS005</td>
+<td>STD021</td>
+<td>bridge, client</td>
+<td>5</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS022</td>
+<td>Bus fidelity reported as advertised</td>
+<td>SSS006</td>
+<td>STD022</td>
+<td>client</td>
+<td>6</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS023</td>
+<td>Request framing</td>
+<td>SSS007</td>
+<td>STD023</td>
+<td>client</td>
+<td>7</td>
+<td>codec implemented</td>
+</tr>
+<tr>
+<td>SRS024</td>
+<td>Malformed input reported, not fatal</td>
+<td>SSS007</td>
+<td>STD024</td>
+<td>client</td>
+<td>7</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS025</td>
+<td>Sequence and reference numbers</td>
+<td>SSS007</td>
+<td>STD025</td>
+<td>client</td>
+<td>7</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS026</td>
+<td>ERROR replies fail their request</td>
+<td>SSS015</td>
+<td>STD026</td>
+<td>client</td>
+<td>7</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS027</td>
+<td>HELLO identity checks</td>
+<td>SSS007</td>
+<td>STD027</td>
+<td>client</td>
+<td>7</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS028</td>
+<td>WAVE for waveforms that overflow the queue</td>
+<td>SSS010</td>
+<td>STD028</td>
+<td>client</td>
+<td>7, 9</td>
+<td>handoff item 4: stale &quot;no WAVE&quot; path</td>
+</tr>
+<tr>
+<td>SRS029</td>
+<td>EDGE_BATCH preserves timestamps</td>
+<td>SSS013</td>
+<td>STD029</td>
+<td>client</td>
+<td>7, 12</td>
+<td>handoff item 5: classified as Other</td>
+</tr>
+<tr>
+<td>SRS030</td>
+<td>Pulses use simulation time</td>
+<td>SSS008</td>
+<td>STD030</td>
+<td>client</td>
+<td>8</td>
+<td>handoff item 6: host sleep</td>
+</tr>
+<tr>
+<td>SRS031</td>
+<td>Fault activation and release in virtual time</td>
+<td>SSS008</td>
+<td>STD031</td>
+<td>client</td>
+<td>8</td>
+<td>handoff item 7: host sleep</td>
+</tr>
+<tr>
+<td>SRS032</td>
+<td>No host sleeps for timed behaviour</td>
+<td>SSS008</td>
+<td>STD032</td>
+<td>client</td>
+<td>8</td>
+<td>handoff items 6, 7</td>
+</tr>
+<tr>
+<td>SRS033</td>
+<td>Repeated runs give identical traces</td>
+<td>SSS009</td>
+<td>STD033</td>
+<td>bridge, client</td>
+<td>8</td>
+<td>Python <code>check-sil</code> compares two runs</td>
+</tr>
+<tr>
+<td>SRS034</td>
+<td>Same-time requests keep scenario order</td>
+<td>SSS008</td>
+<td>STD034</td>
+<td>client</td>
+<td>8</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS035</td>
+<td>PWM generation parameters</td>
+<td>SSS010</td>
+<td>STD035</td>
+<td>client</td>
+<td>9</td>
+<td>expansion implemented</td>
+</tr>
+<tr>
+<td>SRS036</td>
+<td>Analog waveform values</td>
+<td>SSS010</td>
+<td>STD036</td>
+<td>client</td>
+<td>9</td>
+<td>expansion implemented</td>
+</tr>
+<tr>
+<td>SRS037</td>
+<td>Reproducible seeded noise</td>
+<td>SSS010</td>
+<td>STD037</td>
+<td>client</td>
+<td>9</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS038</td>
+<td>Analog drive range</td>
+<td>SSS010</td>
+<td>STD038</td>
+<td>client</td>
+<td>9</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS039</td>
+<td>Hardware PWM output at the pad</td>
+<td>SSS011</td>
+<td>STD039</td>
+<td>bridge</td>
+<td>10</td>
+<td>handoff item 13: not modelled</td>
+</tr>
+<tr>
+<td>SRS040</td>
+<td>Peripheral-owned pads shown as such</td>
+<td>SSS011</td>
+<td>STD040</td>
+<td>client</td>
+<td>10</td>
+<td>handoff item 12</td>
+</tr>
+<tr>
+<td>SRS041</td>
+<td>Board identity recorded</td>
+<td>SSS012</td>
+<td>STD041</td>
+<td>client</td>
+<td>11, 12</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS042</td>
+<td>Native capture round trip</td>
+<td>SSS013</td>
+<td>STD042</td>
+<td>client</td>
+<td>12</td>
+<td><code>.qsi</code> writer implemented</td>
+</tr>
+<tr>
+<td>SRS043</td>
+<td>Lossy conversions reported</td>
+<td>SSS013</td>
+<td>STD043</td>
+<td>client</td>
+<td>12</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS044</td>
+<td>Edge measurements in virtual time</td>
+<td>SSS013</td>
+<td>STD044</td>
+<td>client</td>
+<td>12</td>
+<td><code>measure</code> implemented</td>
+</tr>
+<tr>
+<td>SRS045</td>
+<td>Captures read by external tools</td>
+<td>SSS013</td>
+<td>STD045</td>
+<td>client</td>
+<td>12</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS046</td>
+<td>Version 1 scenarios still run</td>
+<td>SSS014</td>
+<td>STD046</td>
+<td>client</td>
+<td>13</td>
+<td>v1 implemented</td>
+</tr>
+<tr>
+<td>SRS047</td>
+<td>Missing capabilities skip, never pass</td>
+<td>SSS015</td>
+<td>STD047</td>
+<td>client</td>
+<td>13</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS048</td>
+<td>Assertions evaluated in their window</td>
+<td>SSS014</td>
+<td>STD048</td>
+<td>client</td>
+<td>13</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS049</td>
+<td>JUnit report matches results</td>
+<td>SSS014</td>
+<td>STD049</td>
+<td>client</td>
+<td>13</td>
+<td>JUnit implemented</td>
+</tr>
+<tr>
+<td>SRS050</td>
+<td>Scenario backend chosen at run time</td>
+<td>SSS020</td>
+<td>STD050</td>
+<td>client</td>
+<td>13, 15</td>
+<td>handoff item 17: not built</td>
+</tr>
+<tr>
+<td>SRS051</td>
+<td>Trace replay timing</td>
+<td>SSS021</td>
+<td>STD051</td>
+<td>client</td>
+<td>14</td>
+<td>handoff item 18: not built</td>
+</tr>
+<tr>
+<td>SRS052</td>
+<td>Closed-loop synchronisation API</td>
+<td>SSS021</td>
+<td>STD052</td>
+<td>client</td>
+<td>14</td>
+<td>absent from handoff</td>
+</tr>
+<tr>
+<td>SRS053</td>
+<td>Client state on harness reset</td>
+<td>SSS022</td>
+<td>STD053</td>
+<td>client</td>
+<td>16</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS054</td>
+<td>Migration with the bridge refused</td>
+<td>SSS022</td>
+<td>STD054</td>
+<td>bridge</td>
+<td>16</td>
+<td>handoff item 14: not migratable</td>
+</tr>
+<tr>
+<td>SRS055</td>
+<td>Unsupported operations return explicit errors</td>
+<td>SSS015</td>
+<td>STD055</td>
+<td>client</td>
+<td>DoD</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS056</td>
+<td>Regression outcomes distinguished</td>
+<td>SSS023</td>
+<td>STD056</td>
+<td>client</td>
+<td>18</td>
+<td>handoff item 9: no CI</td>
+</tr>
+<tr>
+<td>SRS057</td>
+<td>Client builds without QEMU</td>
+<td>SSS017</td>
+<td>STD057</td>
+<td>client</td>
+<td>1</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS058</td>
+<td>No firmware cooperation</td>
+<td>SSS016</td>
+<td>STD058</td>
+<td>bridge, client</td>
+<td>2 (intent)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS059</td>
+<td>Reference comments on hardware-dependent code</td>
+<td>SSS018</td>
+<td>STD059</td>
+<td>bridge</td>
+<td>2, 19</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS060</td>
+<td>CAN frame coding</td>
+<td>SSS024</td>
+<td>STD060</td>
+<td>client</td>
+<td>CAN</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS061</td>
+<td>CAN frames cross between SocketCAN and the pads</td>
+<td>SSS024</td>
+<td>STD061</td>
+<td>client</td>
+<td>CAN</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS062</td>
+<td>CAN arbitration and error signalling</td>
+<td>SSS024</td>
+<td>STD062</td>
+<td>client</td>
+<td>CAN</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS063</td>
+<td>CAN encoder timing limits</td>
+<td>SSS024</td>
+<td>STD063</td>
+<td>client</td>
+<td>CAN</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS064</td>
+<td>CAN frames decoded from a recorded pad</td>
+<td>SSS024, SSS013</td>
+<td>STD064</td>
+<td>client</td>
+<td>CAN</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS065</td>
+<td>Bridged CAN frames logged</td>
+<td>SSS024, SSS013</td>
+<td>STD065</td>
+<td>client</td>
+<td>CAN</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS066</td>
+<td>Separate emulator process per controller</td>
+<td>SSS025</td>
+<td>STD066</td>
+<td>harness</td>
+<td>HRN-001</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS067</td>
+<td>No harness-specific firmware changes</td>
+<td>SSS026</td>
+<td>STD067</td>
+<td>harness</td>
+<td>HRN-002</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS068</td>
+<td>Pin I/O through modeled interfaces only</td>
+<td>SSS027</td>
+<td>STD068</td>
+<td>harness</td>
+<td>HRN-003</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS069</td>
+<td>Arbitrary endpoints per net</td>
+<td>SSS028</td>
+<td>STD069</td>
+<td>harness</td>
+<td>HRN-004</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS070</td>
+<td>Architecture-independent connections</td>
+<td>SSS029</td>
+<td>STD070</td>
+<td>harness</td>
+<td>HRN-005</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS071</td>
+<td>Pin identities from emulator discovery</td>
+<td>SSS030</td>
+<td>STD071</td>
+<td>harness</td>
+<td>HRN-006</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS072</td>
+<td>Conflicting digital drivers diagnosed</td>
+<td>SSS031</td>
+<td>STD072</td>
+<td>harness</td>
+<td>HRN-007</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS073</td>
+<td>CAN via host SocketCAN</td>
+<td>SSS032</td>
+<td>STD073</td>
+<td>harness</td>
+<td>HRN-008</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS074</td>
+<td>Coordinated events carry virtual timestamps</td>
+<td>SSS033</td>
+<td>STD074</td>
+<td>harness</td>
+<td>HRN-009</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS075</td>
+<td>Deterministic fixed-step ordering</td>
+<td>SSS034</td>
+<td>STD075</td>
+<td>harness</td>
+<td>HRN-010</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS076</td>
+<td>Controller failure isolation</td>
+<td>SSS035</td>
+<td>STD076</td>
+<td>harness</td>
+<td>HRN-011</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS077</td>
+<td>Individual and global controller reset</td>
+<td>SSS036</td>
+<td>STD077</td>
+<td>harness</td>
+<td>HRN-012</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS078</td>
+<td>Unified system capture</td>
+<td>SSS037</td>
+<td>STD078</td>
+<td>harness</td>
+<td>HRN-013</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS079</td>
+<td>Machine-validatable harness configuration</td>
+<td>SSS038</td>
+<td>STD079</td>
+<td>harness</td>
+<td>HRN-014</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS080</td>
+<td>Unattended CI harness smoke</td>
+<td>SSS039</td>
+<td>STD080</td>
+<td>harness</td>
+<td>HRN-015</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS081</td>
+<td>Harness requirements traceability</td>
+<td>SSS040</td>
+<td>STD081</td>
+<td>harness</td>
+<td>HRN-016</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS082</td>
+<td>Unsupported harness behaviour refused</td>
+<td>SSS041</td>
+<td>STD082</td>
+<td>harness</td>
+<td>HRN-017</td>
+<td>—</td>
+</tr>
+<tr>
+<td>SRS083</td>
+<td>No electrical circuit simulation required</td>
+<td>SSS042</td>
+<td>STD083</td>
+<td>harness</td>
+<td>HRN-018</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<h2 id="hardware-dependent-requirements">Hardware-dependent requirements</h2>
+<p>Phase 19 asks each hardware-dependent requirement to record its
+reference document, revision, section and table, its source, its tests,
+its verification status and its fidelity limits. Citations below are
+taken from the QEMU fork's <code>Reference:</code> comments (SRS059); they are not
+fabricated here. Schematics remain as named in the DEVKIT plans until a
+revision-stamped PDF is listed under <code>reference/</code>.</p>
+<table>
+<thead>
+<tr>
+<th>UID</th>
+<th>Reference (document, revision, section, table)</th>
+<th>Source (function or block)</th>
+<th>Tests</th>
+<th>Verification</th>
+<th>Known fidelity limits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SRS004</td>
+<td>MPC5744PRM Rev. 6 ch. 16 (SIUL2); pin mux Table 4-7 (cited in <code>mpc57xx_siul2.c</code>)</td>
+<td><code>hw/misc/e200_board.c</code>; <code>hw/gpio/mpc57xx_siul2.c</code></td>
+<td>STD004; qtest SIUL2</td>
+<td>unit/qtest</td>
+<td>ideal drivers, no rise time; digital threshold about 35 % / 65 % of I/O supply</td>
+</tr>
+<tr>
+<td>SRS005</td>
+<td>DEVKIT-MPC5744P netlist / schematic pulls (board plans)</td>
+<td><code>hw/misc/e200_board.c</code> driver classes</td>
+<td>STD005</td>
+<td>partial</td>
+<td>ideal pulls, no impedance</td>
+</tr>
+<tr>
+<td>SRS010–SRS015</td>
+<td>Host bit-bang + optional <code>e200-lab-i2c</code> (no on-SoC I2C module on 5744P SIL path)</td>
+<td><code>qsi-backend-sil</code> <code>SilI2c</code>; <code>hw/misc/e200_lab_i2c.c</code></td>
+<td>STD010–STD015; backend i2c tests</td>
+<td>unit</td>
+<td>edge timing as modelled; host register devices at transaction fidelity</td>
+</tr>
+<tr>
+<td>SRS016–SRS021</td>
+<td>MPC5744PRM DSPI + SIUL2 MSCR/IMCR (cited with DSPI/SIUL2 models)</td>
+<td><code>hw/ssi/mpc57xx_dspi.c</code>; <code>SilSpi</code></td>
+<td>STD016–STD021; dspi/bus qtests</td>
+<td>unit/qtest</td>
+<td>bit-bang and DSPI pad routing as modelled</td>
+</tr>
+<tr>
+<td>SRS039</td>
+<td>MPC5744PRM FlexPWM (<code>reference/MPC5744PRM.pdf</code>, cited in <code>mpc5744p_flexpwm.c</code>)</td>
+<td><code>hw/timer/mpc5744p_flexpwm.c</code> pad outs</td>
+<td>STD039; <code>mpc5744p-flexpwm-test</code></td>
+<td>qtest</td>
+<td>harness <code>PWM_CONFIG</code> opcode still unsupported; firmware FlexPWM at pads</td>
+</tr>
+<tr>
+<td>SRS054</td>
+<td>QEMU migration (not silicon)</td>
+<td><code>hw/misc/e200_sil.c</code></td>
+<td>STD054; sil-test</td>
+<td>qtest</td>
+<td>bridge/board-net migration refused or handled per bridge merge</td>
+</tr>
+</tbody>
+</table>
+<h2 id="citing-uids-in-code">Citing UIDs in code</h2>
+<p>The requirement text stays in the <code>.sdoc</code> file; code carries only the
+UID. Cite the latest UID of a succession chain (the one no newer
+requirement in the series names as its Parent). Copy the UID exactly:
+<code>SRS004</code>, never <code>SRS-004</code> or <code>srs004</code>.</p>
+<p>Production code uses <code>Implements</code>; tests use <code>Verifies</code>. A test that is
+a specific STD case also cites the STD UID. Fixtures and helpers get
+neither.</p>
+<h3 id="rust">Rust</h3>
+<p>CLAUDE.md's rule for other languages: the comment line contains exactly
+<code>Implements: &lt;UID&gt;</code> or <code>Verifies: &lt;UID&gt;</code>. Use a plain <code>//</code> line comment,
+one UID per line, directly above the <code>fn</code> line: after the <code>///</code> doc
+comment and after any attributes. Function names below are
+illustrative.</p>
+<pre><code class="language-rust">/// Expand an EDGE_BATCH into its OBSERVE events.
+// Implements: SRS029
+pub fn expand_edge_batch(batch: &amp;EdgeBatch) -&gt; Vec&lt;Observe&gt; {
+</code></pre>
+<pre><code class="language-rust">#[test]
+// Verifies: SRS029
+// Verifies: STD029
+fn edge_batch_keeps_timestamps_and_order() {
+</code></pre>
+<p>A function that satisfies several requirements carries one line per UID.
+A requirement about a whole module gets one <code>// Implements: SRSnnn</code> line
+in the file's header comment, not one per function.</p>
+<h3 id="c-qemu-fork">C (QEMU fork)</h3>
+<pre><code class="language-c">/* Implements: SRS005 */
+static void board_net_example(void)
+</code></pre>
+<p>The comment goes after any Doxygen block, immediately before the
+definition.</p>
+<h3 id="finding-the-links">Finding the links</h3>
+<pre><code class="language-bash">git grep -n &quot;Implements: SRS029&quot;
+</code></pre>
+<pre><code class="language-bash">git grep -n &quot;Verifies: SRS029&quot;
+</code></pre>
+<pre><code class="language-bash">git grep -nE &quot;(Implements|Verifies): SRS[0-9]+&quot;
+</code></pre>
+<pre><code class="language-bash">git log --grep=SRS029
+</code></pre>
+<h2 id="commit-messages">Commit messages</h2>
+<p>Every commit names the requirements it completes in a <code>Requirements:</code>
+section before the <code>-----</code> separator, one line each:
+<code>- &lt;Specifies|Implements|Verifies&gt; &lt;UID&gt;: &lt;one-line statement&gt;</code>, or
+<code>- None</code>. Code that implements a requirement and its <code>Implements</code>
+comment land in the same commit.</p>
+<h2 id="changing-a-requirement">Changing a requirement</h2>
+<p>A numbered requirement is never edited, renumbered or deleted. A change
+is a new requirement with the next free number in its series and a
+Parent link to the one it replaces; a later change extends the chain
+from the latest UID. Code comments then move to the new UID in the same
+commit as the behaviour change. Run <code>make strictdoc-generate</code> and commit
+the <code>.sdoc</code> with <code>requirements_html/</code>.</p>
+<h2 id="not-captured-as-software-requirements">Not captured as software requirements</h2>
+<ul>
+<li>Definition of done &quot;License and repository documentation are
+consistent&quot;: a documentation and provenance task (handoff item 10), not
+behaviour of the software.</li>
+<li>Definition of done &quot;DEVKIT-MPC5748G functionality is verified&quot;: covered
+by SSS012 at system level; its software requirements wait for the
+MPC5748G board model (handoff item 19).</li>
+<li>Plan Phases 15 to 18 and 20 beyond what SRS050, SRS054 and SRS056
+cover: outside the Phase 3–13 scope of this version.</li>
+</ul>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
