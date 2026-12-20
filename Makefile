@@ -162,10 +162,12 @@ check-replay:
 DET_ELF ?= $(SIL_SRC)/examples/Blink6.elf
 DET_PINS ?= led-red,led-green,led-blue
 DET_DURATION ?= 200ms
+# Empty: read the netlist hash from one boot without strict mode.
+DET_MAP_HASH ?=
 check-determinism: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
 	@sh $(SIL_SRC)/tools/check-determinism.sh "$(QEMU_BIN)" "$(SIL_BIN)" \
 	  "$(DET_ELF)" "$(SIL_MACHINE)" "$(CARGO_TARGET_DIR)/check-determinism" \
-	  "$(DET_PINS)" "$(DET_DURATION)" "$(SIL_TIMEOUT)"
+	  "$(DET_PINS)" "$(DET_DURATION)" "$(SIL_TIMEOUT)" "$(DET_MAP_HASH)"
 
 check-hil:
 	@if [ -z "$(HIL_CONFIG)" ]; then \
