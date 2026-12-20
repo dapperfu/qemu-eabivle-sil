@@ -1,0 +1,185 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measure a signal&#x27;s duty cycle · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="../index.html">qemu-eabivle-sil</a>
+<a href="../index.html">Home</a>
+<a href="../status.html">Status</a>
+<a href="../getting-started.html">Getting started</a>
+<a href="../usecases/duty-cycle.html" aria-current="page">Duty cycle</a>
+<a href="../what-it-supports.html">Supports</a>
+<a href="../capabilities.html">Capabilities</a>
+<a href="../gaps.html">Gaps</a>
+<a href="../fidelity.html">Fidelity</a>
+<a href="../building.html">Building</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../protocol.html">Protocol</a>
+<a href="../harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Measure a signal's duty cycle</h1>
+<p>This walk-through boots an unmodified firmware ELF in the emulated
+DEVKIT-MPC5744P, finds the pin it drives, records it in virtual time and
+measures its duty cycle and frequency. It ends with a scenario that makes the
+same check repeatable in CI.</p>
+<p>Everything below was run on 2026-12-19 with <code>qemu-system-e200</code> built from
+<code>e200-vle-mpc5744p</code> at <code>a68ac77cbb</code> and this client's <code>main</code>. The outputs
+shown are copied from that run.</p>
+<h2 id="the-firmware">The firmware</h2>
+<p><code>SGEN_FlexPWM_MPC5744P</code> from the NXP DEVKIT-MPC5744P examples, built
+unchanged. Its <code>main.c</code> sets FlexPWM_0 submodule 0 to:</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Value</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PWM_PRESCALER</code> / <code>PWM_MODULO</code></td>
+<td>4 / 4096</td>
+<td>2.44140625 kHz period</td>
+</tr>
+<tr>
+<td>Output B0 on PA10 (J1-7)</td>
+<td>rises at <code>VAL4</code> = 2048, falls at <code>VAL5</code> = 4096</td>
+<td>fixed <strong>50 %</strong> duty</td>
+</tr>
+<tr>
+<td>Output A0 on PA11 (J1-5)</td>
+<td>rises at <code>VAL2</code> = 1, falls at <code>VAL3</code>, which <code>main</code> sweeps</td>
+<td>changing duty</td>
+</tr>
+</tbody>
+</table>
+<p>Any firmware works the same way. You need to know, or find out, which pad
+carries the signal.</p>
+<h2 id="1-start-qemu">1. Start QEMU</h2>
+<pre><code class="language-bash">qemu-system-e200 \
+  -M devkit-mpc5744p,sil=sil \
+  -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
+  -qmp unix:/tmp/qmp.sock,server=on,wait=off \
+  -icount shift=4,sleep=off \
+  -display none -kernel SGEN_FlexPWM_MPC5744P.elf
+</code></pre>
+<p><code>-icount shift=4,sleep=off</code> gives deterministic virtual time: 16 ns per
+instruction, independent of the host. The firmware spends about 1.1 s of
+virtual time in its clock setup before FlexPWM starts.</p>
+<p>Do not add <code>sil-strict=on</code> yet: the client does not send the netlist hash
+strict mode needs (<a href="../gaps.html">Gaps</a>).</p>
+<h2 id="2-find-the-pin">2. Find the pin</h2>
+<p>If you do not know the pin, capture everything for a few milliseconds and see
+what moves:</p>
+<pre><code class="language-bash">qemu-eabivle-sil --socket /tmp/sil.sock \
+    capture --all-pins --duration 5ms --lockstep --output all.jsonl
+</code></pre>
+<p>Each event names the pad and the peripheral function driving it:</p>
+<pre><code class="language-json">{&quot;cause&quot;:&quot;mcu&quot;,&quot;direction&quot;:&quot;out&quot;,&quot;function&quot;:&quot;B0 (FlexPWM_0)&quot;,&quot;id&quot;:&quot;net:PA10&quot;,&quot;net&quot;:&quot;PA10&quot;,&quot;pad&quot;:&quot;PA10&quot;,&quot;pin&quot;:&quot;PA10&quot;,&quot;simulation_time_ns&quot;:2331213680,&quot;uv&quot;:3300000,&quot;value&quot;:&quot;high&quot;}
+</code></pre>
+<p>Here PA10, PA11 and their level-translated header nets <code>LT_PA10</code> /
+<code>LT_PA11</code> toggle. <code>qemu-eabivle-sil pin list</code> maps pads to LQFP pins and
+connector pins:</p>
+<pre><code class="language-text">PA10     net PA10             lqfp 118 ball B11
+PA11     net PA11             lqfp 120 ball D10
+</code></pre>
+<h2 id="3-capture-the-signal">3. Capture the signal</h2>
+<pre><code class="language-bash">qemu-eabivle-sil --socket /tmp/sil.sock \
+    capture --pins PA10,PA11 --duration 20ms --lockstep --output pwm.jsonl
+</code></pre>
+<pre><code class="language-text">wrote 196 events from t=1119511888 ns to t=1139511888 ns to pwm.jsonl
+</code></pre>
+<p><code>--lockstep</code> steps the machine one quantum at a time while recording, so the
+edge times are exact virtual times and a second run gives the same file. The
+output format follows the extension: <code>.jsonl</code>, <code>.csv</code>, <code>.vcd</code>, <code>.qsi</code> or
+Sigrok <code>.sr</code>. Use <code>.vcd</code> to look at the waveform in a viewer such as GTKWave
+(the formats are not yet checked against those tools).</p>
+<h2 id="4-measure">4. Measure</h2>
+<pre><code class="language-bash">qemu-eabivle-sil measure pin --pin PA10 pwm.jsonl
+qemu-eabivle-sil measure pin --pin PA11 pwm.jsonl
+</code></pre>
+<p>A one-line summary goes to standard error, and a JSON record to standard
+output:</p>
+<pre><code class="language-text">PA10: rising=48 falling=49 freq=2441.406Hz duty=50.0%
+PA11: rising=49 falling=48 freq=2441.406Hz duty=24.6%
+</code></pre>
+<pre><code class="language-json">{&quot;duty&quot;:0.5,&quot;falling&quot;:49,&quot;frequency_hz&quot;:2441.40625,
+ &quot;high_ns&quot;:{&quot;count&quot;:48,&quot;max&quot;:204800.0,&quot;mean&quot;:204800.0,&quot;min&quot;:204800.0,&quot;stddev&quot;:0.0},
+ &quot;low_ns&quot;:{&quot;count&quot;:48,&quot;max&quot;:204800.0,&quot;mean&quot;:204800.0,&quot;min&quot;:204800.0,&quot;stddev&quot;:0.0},
+ &quot;period_jitter_ns&quot;:0.0,
+ &quot;period_ns&quot;:{&quot;count&quot;:47,&quot;max&quot;:409600.0,&quot;mean&quot;:409600.0,&quot;min&quot;:409600.0,&quot;stddev&quot;:0.0},
+ &quot;pin&quot;:&quot;PA10&quot;,&quot;rising&quot;:48}
+</code></pre>
+<p>PA10 is 50.0 % high at 2441.406 Hz — exactly the firmware's 2.44140625 kHz,
+a 409.6 µs period with 204.8 µs high, and zero jitter. PA11's duty is the
+mean over the window, which the firmware is sweeping; its per-period
+<code>high_ns</code> spread (<code>min</code> / <code>max</code>) shows the sweep.</p>
+<p><strong>Duty</strong> is the time high divided by the period, averaged over every complete
+period in the capture. For an active-low signal, the low share is
+<code>1 − duty</code>; scenarios take <code>active: low</code> to do that for you.</p>
+<p>Other measurements on the same capture: <code>measure phase</code> (B relative to A, in
+degrees), <code>measure delay</code> and <code>measure latency</code>.</p>
+<h2 id="5-make-it-a-repeatable-check">5. Make it a repeatable check</h2>
+<p><a href="https://github.com/dapperfu/qemu-eabivle-sil/blob/main/examples/flexpwm_duty.yaml"><code>examples/flexpwm_duty.yaml</code></a>
+asserts the same numbers in a scenario:</p>
+<pre><code class="language-yaml">version: 2
+name: flexpwm_duty
+timebase: simulation
+quantum: 1ms
+duration: 1250ms
+requires:
+  machine: devkit-mpc5744p
+  capabilities: [pwm.measure]
+  pins: [pad:PA10, pad:PA11]
+  on_missing: skip
+aliases:
+  PWM_B0: pad:PA10
+  PWM_A0: pad:PA11
+assertions:
+  - name: b0_duty_50
+    window: {start: 1200ms, end: 1250ms}
+    pwm:
+      pin: PWM_B0
+      active: high
+      duty_cycle: {min: 49%, max: 51%}
+      frequency: {min: 2430Hz, max: 2450Hz}
+  - name: a0_frequency
+    window: {start: 1200ms, end: 1250ms}
+    pwm: {pin: PWM_A0, active: high, frequency: {min: 2430Hz, max: 2450Hz}}
+</code></pre>
+<p>The window starts after the firmware's clock setup. Run it against a freshly
+started QEMU (step 1):</p>
+<pre><code class="language-bash">qemu-eabivle-sil --socket /tmp/sil.sock \
+    test run examples/flexpwm_duty.yaml --junit results.xml
+</code></pre>
+<pre><code class="language-text">PASS flexpwm_duty
+  PASS b0_duty_50 (pwm pad:PA10): duty 50.000%, 2441.4062 Hz, period 0.410 ms, 121 periods
+  PASS a0_frequency (pwm pad:PA11): duty 33.526%, 2441.4062 Hz, period 0.410 ms, 121 periods
+</code></pre>
+<p>The exit status is 0 on a pass, and <code>results.xml</code> is JUnit for CI. Stop the
+machine with <code>qemu-eabivle-sil --qmp /tmp/qmp.sock qmp quit</code>.</p>
+<h2 id="what-this-does-and-does-not-show">What this does and does not show</h2>
+<ul>
+<li>It shows that the firmware programs FlexPWM so that the pad carries the
+intended period and duty, in deterministic virtual time.</li>
+<li>Virtual time comes from <code>-icount</code>; the PWM period comes from the modelled
+clock tree (XOSC, PLLDIG, MC_CGM). Neither is correlated with a real board
+yet.</li>
+<li>Edges are ideal: no rise or fall time, so duty is exact to the nanosecond.
+Do not report electrical edge timing from SIL (<a href="../fidelity.html">Fidelity</a>).</li>
+<li>The same assertions are meant to run against the real DEVKIT later; a
+difference there is a finding about the model or the silicon.</li>
+</ul>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
