@@ -5,9 +5,7 @@ use crate::can_iface::require_socketcan_up;
 use crate::status::{ControllerState, ControllerStatus};
 use crate::OrchestratorError;
 use qsi_client::{Client, Qmp};
-use qsi_harness::{
-    BusType, HarnessConfig, SimulationMode,
-};
+use qsi_harness::{BusType, HarnessConfig, SimulationMode};
 use qsi_protocol::Hello;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -26,7 +24,13 @@ impl RuntimePaths {
     pub fn for_name(name: &str) -> Self {
         let safe: String = name
             .chars()
-            .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
             .collect();
         Self {
             root: PathBuf::from(format!("/tmp/qemu-harness/{safe}")),
@@ -178,9 +182,8 @@ impl Orchestrator {
     pub async fn up(&mut self) -> Result<(), OrchestratorError> {
         for (bus_id, bus) in &self.cfg.buses {
             if bus.bus_type == BusType::Socketcan {
-                require_socketcan_up(&bus.interface).map_err(|e| {
-                    OrchestratorError::Message(format!("bus `{bus_id}`: {e}"))
-                })?;
+                require_socketcan_up(&bus.interface)
+                    .map_err(|e| OrchestratorError::Message(format!("bus `{bus_id}`: {e}")))?;
             }
         }
 
@@ -219,17 +222,17 @@ impl Orchestrator {
     }
 
     async fn start_one(&mut self, id: &str) -> Result<(), OrchestratorError> {
-        let c = self.cfg.controllers.get(id).cloned().ok_or_else(|| {
-            OrchestratorError::Message(format!("unknown controller `{id}`"))
-        })?;
+        let c = self
+            .cfg
+            .controllers
+            .get(id)
+            .cloned()
+            .ok_or_else(|| OrchestratorError::Message(format!("unknown controller `{id}`")))?;
         let dir = self.paths.controller_dir(id);
         std::fs::create_dir_all(&dir)?;
 
         let (sil, qmp, owned, child) = if let Some(sock) = &c.socket {
-            let qmp_path = c
-                .qmp
-                .clone()
-                .unwrap_or_else(|| self.paths.qmp_socket(id));
+            let qmp_path = c.qmp.clone().unwrap_or_else(|| self.paths.qmp_socket(id));
             (sock.clone(), qmp_path, false, None)
         } else {
             let sil = self.paths.sil_socket(id);
@@ -332,9 +335,10 @@ impl Orchestrator {
     /// Reset one controller via QMP + SIL RESET when available.
     // Implements: SRS077
     pub async fn reset_one(&mut self, id: &str) -> Result<(), OrchestratorError> {
-        let h = self.controllers.get_mut(id).ok_or_else(|| {
-            OrchestratorError::Message(format!("unknown controller `{id}`"))
-        })?;
+        let h = self
+            .controllers
+            .get_mut(id)
+            .ok_or_else(|| OrchestratorError::Message(format!("unknown controller `{id}`")))?;
         if let Some(qmp) = h.qmp.as_mut() {
             qmp.system_reset().await?;
         }
@@ -505,9 +509,16 @@ controllers:
                 detail: None,
             },
         );
-        orch.controllers.get_mut("ecu_a").unwrap().mark_failed("boom");
+        orch.controllers
+            .get_mut("ecu_a")
+            .unwrap()
+            .mark_failed("boom");
         let ps = orch.ps();
-        assert!(ps.iter().any(|s| s.id == "ecu_a" && s.state == ControllerState::Failed));
-        assert!(ps.iter().any(|s| s.id == "ecu_b" && s.state == ControllerState::Running));
+        assert!(ps
+            .iter()
+            .any(|s| s.id == "ecu_a" && s.state == ControllerState::Failed));
+        assert!(ps
+            .iter()
+            .any(|s| s.id == "ecu_b" && s.state == ControllerState::Running));
     }
 }
