@@ -1,0 +1,263 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal-only breadboard vocabulary · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Signal-only breadboard vocabulary</h1>
+<p>How to describe harness connections the way an engineer talks about a
+breadboard with jumper wires: <strong>what shares the same conductor</strong>, not ohms,
+rise time, or drive strength. Firmware still owns direction, muxing and
+protocol. The harness only records ties.</p>
+<blockquote>
+<p>A <strong>signal</strong> is a named shared conductor. Anything <strong>joined</strong> to it sees
+the same logical state. There is no circuit—only connectivity.</p>
+</blockquote>
+<p>The machine schema today remains <a href="harness-schema.html">harness schema version 1</a>
+(<code>controllers</code>, <code>nets</code>, <code>buses</code>). This page is the human vocabulary and the
+documentation shape for a future schema v2. It is not parsed yet.</p>
+<h2 id="vocabulary">Vocabulary</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+<th>Breadboard analogue</th>
+<th>Not this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Board</strong></td>
+<td>One independently running controller / DEVKIT / QEMU instance</td>
+<td>A PCB on the bench</td>
+<td>MCU architecture, register map</td>
+</tr>
+<tr>
+<td><strong>Terminal</strong></td>
+<td>A named attach point from that board's <code>READY</code> inventory</td>
+<td>A header pin you clip onto</td>
+<td>Pad mux / MSCR</td>
+</tr>
+<tr>
+<td><strong>Signal</strong></td>
+<td>A named shared conductor with one logical state at a time</td>
+<td>A breadboard strip, or one jumper net</td>
+<td>A SPICE netlist, a wire gauge</td>
+</tr>
+<tr>
+<td><strong>Join</strong></td>
+<td>The set of terminals that share a signal</td>
+<td>Plugging several pins into the same strip</td>
+<td>Point-to-point message routes</td>
+</tr>
+<tr>
+<td><strong>Kind</strong></td>
+<td>How that state is represented: <code>logic</code> or <code>value</code></td>
+<td>Digital strip vs “ideal volts” strip</td>
+<td>Electrical domain (V / I / R / C)</td>
+</tr>
+<tr>
+<td><strong>Medium</strong></td>
+<td>A shared bus that is <em>not</em> a single jumper (for example CAN on <code>vcan0</code>)</td>
+<td>A ribbon / bus bar with its own rules</td>
+<td>A GPIO net</td>
+</tr>
+</tbody>
+</table>
+<h3 id="kind">Kind</h3>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>State space</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>logic</code></td>
+<td><code>0</code> / <code>1</code> / <code>Z</code> / <code>X</code></td>
+<td>Same resolution as the harness digital engine</td>
+</tr>
+<tr>
+<td><code>value</code></td>
+<td>One ideal scalar (µV today)</td>
+<td>Still not a circuit—no RLC</td>
+</tr>
+</tbody>
+</table>
+<h3 id="rules">Rules</h3>
+<ol>
+<li><strong>Direction is not part of the wire.</strong> Do not encode <code>out→in</code> in the
+netlist; only joins. Firmware configures GPIO direction at run time.</li>
+<li><strong>Fan-out is one signal.</strong> Many terminals on one <code>join</code> share one state
+(one strip), not a list of peer-to-peer forwards.</li>
+<li><strong>Contention is runtime.</strong> Multiple strong drivers on one <code>logic</code> signal
+resolve to <code>X</code> and a diagnostic; the netlist does not pick a winner.</li>
+<li><strong>Media are not signals.</strong> CAN (and later UART/SPI/I²C as media) use
+<code>media</code> / host backends; they are not jumper strips.</li>
+<li><strong>No electrical parameters.</strong> No resistance, capacitance, pull values or
+wire delay in this vocabulary.</li>
+</ol>
+<h2 id="idiomatic-yaml-shape-documentation-form">Idiomatic YAML shape (documentation form)</h2>
+<p>Terminal spelling here uses a <strong>dot</strong>: <code>board.READY_NAME</code>.<br />
+Version 1 of the parser still uses <code>board:net:NAME</code>.</p>
+<pre><code class="language-yaml">version: 2          # documentation target; not parsed yet
+name: gpio-fanout
+
+boards:
+  ecu_a:
+    machine: devkit-mpc5744p
+    firmware: firmware/driver.elf
+  ecu_b:
+    machine: devkit-mpc5744p
+    firmware: firmware/listener_b.elf
+
+# Named conductors — the breadboard strips / jumper nets
+signals:
+  broadcast:
+    kind: logic
+    join:
+      - ecu_a.GPIO_OUT
+      - ecu_b.GPIO_IN
+      - ecu_c.GPIO_IN
+
+  throttle:
+    kind: value
+    join:
+      - pot.wiper          # future device terminal
+      - ecu_a.ADC_IN
+
+# Shared media (not jumper strips)
+media:
+  powertrain:
+    kind: can
+    on: vcan0
+    join:
+      - ecu_a.can0
+      - ecu_b.can0
+</code></pre>
+<h3 id="optional-jumper-sugar">Optional jumper sugar</h3>
+<p>Pure 1:1 jumpers can be written as pairs. They still desugar to one signal
+(<code>kind: logic</code> by default). Overlapping jumpers that share a terminal become
+<strong>one</strong> signal (same strip)—the breadboard rule. Union-find desugaring is
+deferred to schema v2.</p>
+<pre><code class="language-yaml">jumpers:
+  - [ecu_a.ACK_OUT, ecu_b.ACK_IN]
+</code></pre>
+<h2 id="worked-examples">Worked examples</h2>
+<h3 id="loopback-one-jumper">Loopback (one jumper)</h3>
+<p>Two boards, one logic signal.</p>
+<pre><code class="language-yaml">signals:
+  wire0:
+    kind: logic
+    join:
+      - ecu_a.GPIO_OUT
+      - ecu_b.GPIO_IN
+</code></pre>
+<p>Equivalent v1: <code>nets.wire0</code> with <code>type: digital</code> and
+<code>ecu_a:net:GPIO_OUT</code> / <code>ecu_b:net:GPIO_IN</code>
+(<a href="https://github.com/dapperfu/qemu-eabivle-sil/blob/main/examples/harness/gpio-loopback/harness.yaml"><code>examples/harness/gpio-loopback</code></a>).</p>
+<h3 id="fan-out-one-strip-many-plugs">Fan-out (one strip, many plugs)</h3>
+<pre><code class="language-yaml">signals:
+  broadcast:
+    kind: logic
+    join:
+      - ecu_a.GPIO_OUT
+      - ecu_b.GPIO_IN
+      - ecu_c.GPIO_IN
+      - ecu_d.GPIO_IN
+      - ecu_e.GPIO_IN
+</code></pre>
+<p>Same state at every joined terminal after resolve—not four separate wires
+from A to each listener.</p>
+<h3 id="ideal-value-analog-strip">Ideal value (analog strip)</h3>
+<pre><code class="language-yaml">signals:
+  throttle:
+    kind: value
+    join:
+      - pot.wiper
+      - ecu_a.ADC_IN
+</code></pre>
+<p>One scalar on the signal; no potentiometer resistance model.</p>
+<h3 id="can-medium">CAN medium</h3>
+<pre><code class="language-yaml">media:
+  powertrain:
+    kind: can
+    on: vcan0
+    join:
+      - ecu_a.can0
+      - ecu_b.can0
+      - ecu_c.can0
+</code></pre>
+<p>Host SocketCAN interface must already exist and be up. This is a <strong>medium</strong>,
+not a <code>logic</code>/<code>value</code> signal.</p>
+<h2 id="mapping-to-schema-version-1">Mapping to schema version 1</h2>
+<table>
+<thead>
+<tr>
+<th>Today (<a href="harness-schema.html">harness-schema.md</a>)</th>
+<th>Vocabulary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>controllers</code></td>
+<td><code>boards</code></td>
+</tr>
+<tr>
+<td><code>nets.&lt;id&gt;</code> + <code>type: digital</code> + <code>endpoints</code></td>
+<td><code>signals.&lt;id&gt;</code> + <code>kind: logic</code> + <code>join</code></td>
+</tr>
+<tr>
+<td><code>nets.&lt;id&gt;</code> + <code>type: analog</code></td>
+<td><code>signals.&lt;id&gt;</code> + <code>kind: value</code></td>
+</tr>
+<tr>
+<td><code>ecu_a:net:GPIO_OUT</code></td>
+<td><code>ecu_a.GPIO_OUT</code></td>
+</tr>
+<tr>
+<td><code>buses</code> + <code>type: socketcan</code></td>
+<td><code>media</code> + <code>kind: can</code> + <code>on: vcan0</code></td>
+</tr>
+<tr>
+<td><code>ecu_a:can0</code></td>
+<td><code>ecu_a.can0</code></td>
+</tr>
+</tbody>
+</table>
+<p>Translate either way with that table. Until schema v2 exists, commit and run
+only the version 1 field names; keep the signal view in comments or docs.</p>
+<h2 id="related">Related</h2>
+<ul>
+<li><a href="harness.html">harness.md</a> — overview and crates</li>
+<li><a href="harness-schema.html">harness-schema.md</a> — machine-readable version 1</li>
+<li><a href="harness-timing.html">harness-timing.md</a> — free-running vs fixed-step</li>
+</ul>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
