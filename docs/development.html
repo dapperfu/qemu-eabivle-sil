@@ -1,0 +1,152 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Development · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Development</h1>
+<h2 id="rules">Rules</h2>
+<p>Read these before changing anything:</p>
+<ul>
+<li><a href="https://github.com/dapperfu/qemu-eabivle-sil/blob/main/CLAUDE.md"><code>CLAUDE.md</code></a>:
+commit and git rules. These include one commit per created or changed
+file (with listed exceptions), a fixed commit message format with a
+technical attribution section, and a push after each commit.</li>
+<li><a href="https://github.com/dapperfu/qemu-eabivle-sil/blob/main/HANDOFF.md"><code>HANDOFF.md</code></a>:
+open items 1-19.</li>
+<li><a href="https://github.com/dapperfu/qemu-eabivle-sil/blob/main/plans/qemu-sil-development-plan.html"><code>plans/qemu-sil-development-plan.html</code></a>:
+the development plan, Phases 0-20.</li>
+<li><a href="https://github.com/dapperfu/qemu-eabivle-sil/tree/main/.cursor/rules"><code>.cursor/rules/rust/</code></a>:
+Rust style, errors, logging and testing (submodule).</li>
+</ul>
+<p>Principles that bind every change:</p>
+<ul>
+<li>The host never touches guest memory or registers.</li>
+<li>QEMU's <code>READY</code> is the only pin inventory.</li>
+<li>QMP is lifecycle only.</li>
+<li>Nothing timed uses host sleeps. Use virtual time.</li>
+<li>An unsupported operation returns an explicit error, never a silent
+success.</li>
+<li>Do not fabricate references.</li>
+<li>Mocks are allowed only as test peers, never in place of an
+implementation.</li>
+</ul>
+<p>This is fork-only software. QEMU does not accept AI-generated
+contributions (<code>docs/devel/code-provenance.rst</code> in QEMU), so nothing here
+is prepared for upstream.</p>
+<h2 id="before-each-commit">Before each commit</h2>
+<pre><code class="language-bash">make fmt
+make clippy
+make check
+</code></pre>
+<p>When the change touches protocol behaviour, also run this against a
+QEMU build (see <a href="building.html">building.md</a>):</p>
+<pre><code class="language-bash">make check-sil QEMU_BIN=/path/to/qemu-system-e200
+</code></pre>
+<p>Keep MSRV 1.83: do not use newer std APIs. The CI MSRV job builds with
+1.83 against an MSRV-resolved lockfile.</p>
+<h2 id="ci">CI</h2>
+<p><code>.github/workflows/ci.yml</code> runs on every push and pull request.</p>
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Rust 1.83.0</code>, <code>Rust stable</code></td>
+<td><code>make fmt</code>, <code>make clippy</code>, <code>make check</code>, <code>make release</code>; each gate reports even if an earlier one failed. The stable job also produces JUnit with cargo-nextest (<code>.github/nextest.toml</code>). Artifacts: <code>logs/</code>, JUnit, the <code>Cargo.lock</code> used</td>
+</tr>
+<tr>
+<td><code>QEMU smoke (check-sil)</code></td>
+<td><code>make check-sil</code> with a provided QEMU binary. It runs only when the repository variable <code>QEMU_BIN</code> is set (with <code>QEMU_SMOKE_RUNNER</code> naming a runner that has that binary, usually self-hosted), or when a manual run gives the <code>qemu_bin</code> input. Artifacts: <code>target/check-sil/</code></td>
+</tr>
+<tr>
+<td><code>QEMU smoke (skipped, no QEMU binary)</code></td>
+<td>Runs instead when no binary is provided. It writes the skip to the run summary, so a skipped smoke test never reads as a pass</td>
+</tr>
+</tbody>
+</table>
+<h2 id="adding-check-targets">Adding check targets</h2>
+<p>Plan Phase 18 lists <code>check-protocol</code>, <code>check-gpio</code>, <code>check-i2c</code>,
+<code>check-spi</code>, <code>check-pwm</code>, <code>check-analog</code>, <code>check-faults</code>,
+<code>check-determinism</code>, <code>check-replay</code> and <code>check-hil</code>. Add each target only
+together with the real tests it runs. Keep its exit status meaningful:
+0 for a pass, 1 for a failure, and 77 for a missing dependency (tool,
+binary, fixture). Make skips explicit, and write JUnit when the test is
+not a plain <code>cargo test</code>.</p>
+<h2 id="requirements-traceability">Requirements traceability</h2>
+<p>StrictDoc SSS / SRS / STD documents live under <code>requirements/</code>, with
+<code>make strictdoc-*</code> targets and a pre-commit hook that regenerates
+<code>requirements_html/</code>. Every commit message carries a <code>Requirements:</code>
+section. See <a href="traceability.html">Traceability</a>.</p>
+<h2 id="license">License</h2>
+<p>The workspace is licensed GPL-2.0-or-later. That license is declared in
+<code>LICENSE</code> (the verbatim GNU GPL version 2 text), in the workspace
+<code>Cargo.toml</code> (<code>license = &quot;GPL-2.0-or-later&quot;</code>, which every crate inherits),
+and in an SPDX line at the top of each Rust source file and Makefile.</p>
+<h3 id="decision-and-evidence-handoff-item-10">Decision and evidence (handoff item 10)</h3>
+<p>The root <code>LICENSE</code> was MIT, while <code>Cargo.toml</code> said GPL-2.0-or-later.
+That conflict was resolved in favour of GPL-2.0-or-later, for these
+reasons:</p>
+<ol>
+<li>The code was written and first published in the GPL-2.0-or-later QEMU
+fork. In dapperfu/qemu, commit <code>d22d5028f6</code>
+(<code>tools: Add the qemu-sil Rust laboratory client</code>, 2026-12-08) added
+the entire workspace under <code>tools/qemu-sil</code>. It already declared
+<code>license = &quot;GPL-2.0-or-later&quot;</code> in <code>Cargo.toml</code> and
+<code>SPDX-License-Identifier: GPL-2.0-or-later</code> in <code>Makefile</code> and
+<code>Makefile.include</code>. The SIL bridge it talks to (<code>hw/misc/e200_sil.c</code>)
+is GPL-2.0-or-later too.</li>
+<li>That commit's only author is <code>jed &lt;jed@5700G.local&gt;</code>, AI-assisted
+(<code>Assisted-by: Claude (Anthropic)</code>; <code>Co-authored-by: Cursor</code>). Every
+commit on <code>tools/qemu-sil</code> and <code>hw/misc/e200_sil.c</code> in the fork has
+the same author.</li>
+<li>This repository's history is: <code>d3d4cf4</code> (dapperfu, &quot;Initial commit&quot;,
+only the MIT <code>LICENSE</code>, the GitHub repository-creation template);
+two minutes later <code>82bd0db</code> (&quot;Initial commit from work in tree on qemu
+fork. Broken out as a separate project&quot;), which imported the fork's
+files unchanged; then commits from the same local user
+(<code>jed | Cursor.sh | …</code>). The MIT file never covered code that was
+released under MIT.</li>
+<li>Both GitHub repositories belong to the <code>dapperfu</code> account, and commits
+from the local user <code>jed</code> are pushed to both. All authorship therefore
+traces to one owner, with AI assistance.</li>
+</ol>
+<p>Keeping GPL-2.0-or-later keeps the license under which the code was
+first released. It requires no relicensing from MIT. The copyright notice
+from the MIT file, &quot;Copyright (c) 2026 dapperfu (+++ATH0)&quot;, is preserved
+here: the code is Copyright (c) 2026 dapperfu (+++ATH0).</p>
+<p>What this record cannot prove: that the local identity <code>jed</code> and the
+GitHub account <code>dapperfu</code> are the same person. That is inferred from the
+shared machine, paths and push access. If they are different people, the
+owner of the <code>jed</code> commits has to confirm GPL-2.0-or-later. The copyright
+status of AI-generated portions is not settled law; the license is
+applied to the extent that copyright subsists.</p>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
