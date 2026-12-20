@@ -1,0 +1,7 @@
+# clang-format style for the C firmware in this directory.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 79
+BreakBeforeBraces: Linux
+AllowShortFunctionsOnASingleLine: None
+AlignConsecutiveMacros: Consecutive
