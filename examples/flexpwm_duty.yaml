@@ -1,0 +1,44 @@
+# e200 fork only. Example scenario for qemu-eabivle-sil test run.
+#
+# Firmware: DEVKIT-MPC5744P-Examples, SGEN_FlexPWM_MPC5744P (unmodified).
+# FlexPWM_0 submodule 0 runs at 2.44140625 kHz (PWM_MODULO 4096,
+# PWM_PRESCALER 4). Output B0 on pad PA10 (J1-7) rises at VAL4 = 2048 and
+# falls at VAL5 = 4096: a fixed 50 % duty. Output A0 on pad PA11 (J1-5)
+# sweeps its duty in the main loop, so only its frequency is checked.
+#
+# The firmware spends about 1.1 s of virtual time in its clock setup before
+# FlexPWM runs, so the windows start at 1.2 s.
+#
+# Run on 2026-12-19 against e200-vle-mpc5744p a68ac77cbb (qemu-system-e200):
+# PA10 measured 50.0 % at 2441.406 Hz with zero period jitter.
+version: 2
+name: flexpwm_duty
+description: FlexPWM_0 B0 on PA10 runs at 2.44 kHz and 50 % duty.
+timebase: simulation
+quantum: 1ms
+duration: 1250ms
+
+requires:
+  machine: devkit-mpc5744p
+  capabilities: [pwm.measure]
+  pins: [pad:PA10, pad:PA11]
+  on_missing: skip
+
+aliases:
+  PWM_B0: pad:PA10
+  PWM_A0: pad:PA11
+
+assertions:
+  - name: b0_duty_50
+    window: {start: 1200ms, end: 1250ms}
+    pwm:
+      pin: PWM_B0
+      active: high
+      duty_cycle: {min: 49%, max: 51%}
+      frequency: {min: 2430Hz, max: 2450Hz}
+  - name: a0_frequency
+    window: {start: 1200ms, end: 1250ms}
+    pwm:
+      pin: PWM_A0
+      active: high
+      frequency: {min: 2430Hz, max: 2450Hz}
