@@ -1,0 +1,253 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open gaps · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html" aria-current="page">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Open gaps</h1>
+<p>Living list for both repositories, SIL only. Updated 2026-12-19 against
+QEMU <code>e200-vle-mpc5744p</code> at <code>a68ac77cbb</code>.
+Plan:
+<a href="https://github.com/dapperfu/qemu-eabivle-sil/blob/main/plans/qemu-sil-development-plan.html">plans/qemu-sil-development-plan.html</a>.
+Requirements: SSS / SRS / STD under <code>requirements/</code>. Summary view:
+<a href="status.html">Status</a>.</p>
+<h2 id="landed">Landed</h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GPL-2.0, README, CI</td>
+<td>root <code>LICENSE</code>, <code>README.md</code>, <code>.github/workflows/ci.yml</code></td>
+</tr>
+<tr>
+<td>EDGE_BATCH expansion</td>
+<td><code>qsi-client</code> <code>classify</code> + <code>Verifies: SRS029</code></td>
+</tr>
+<tr>
+<td>Virtual-time pulse / fault / generate / noise</td>
+<td><code>generate.rs</code>, <code>fault.rs</code>, <code>plan_noise</code></td>
+</tr>
+<tr>
+<td>Scenario v2, replay, plant</td>
+<td><code>qsi-test</code>; CLI <code>test</code>, <code>replay</code>; <code>examples/plant_heater</code></td>
+</tr>
+<tr>
+<td>Capture decode / measure / trigger</td>
+<td><code>qsi-capture</code> + CLI</td>
+</tr>
+<tr>
+<td>Lab HAL + SIL backend</td>
+<td><code>qsi-hal</code>, <code>qsi-backend-sil</code></td>
+</tr>
+<tr>
+<td>I2C/SPI CLI + host device models</td>
+<td><code>i2c</code>/<code>spi</code> CLI; <code>attach_device</code> serves transfers</td>
+</tr>
+<tr>
+<td>Scenario I2C/SPI bus stimuli</td>
+<td><code>qsi-test</code> <code>bus.rs</code>; SRS084 / STD084</td>
+</tr>
+<tr>
+<td>Phase 18 <code>check-matrix</code></td>
+<td>Makefile <code>check-*</code></td>
+</tr>
+<tr>
+<td><code>check-determinism</code> lockstep dual-run (script)</td>
+<td><code>tools/check-determinism.sh</code>; fails on a real QEMU until strict mode is supported, see below</td>
+</tr>
+<tr>
+<td>StrictDoc SSS/SRS/STD</td>
+<td><code>requirements/</code> + <code>make strictdoc-*</code></td>
+</tr>
+<tr>
+<td>Multi-instance harness M01–M04</td>
+<td><code>qsi-harness</code>, <code>qsi-orchestrator</code>, <code>qsi-scheduler</code>, <code>qemu-harness</code></td>
+</tr>
+<tr>
+<td>FlexPWM duty on a real NXP ELF</td>
+<td><code>examples/flexpwm_duty.yaml</code>; <a href="usecases/duty-cycle.html">Measure a duty cycle</a></td>
+</tr>
+<tr>
+<td>QEMU: FlexPWM pads, LINFlexD/FlexCAN mux, MPC5748G, VLE <code>check-sil</code>, bridge migration</td>
+<td>Merged earlier on <code>e200-vle-mpc5744p</code></td>
+</tr>
+<tr>
+<td>QEMU: MC_ME, MC_RGM, PCU/PMC, PLLDIG/XOSC, CMU, WKPU</td>
+<td>Merged at <code>a68ac77cbb</code></td>
+</tr>
+<tr>
+<td>QEMU: eDMA, DMAMUX</td>
+<td>Merged at <code>a68ac77cbb</code></td>
+</tr>
+<tr>
+<td>QEMU: eTimer (PWM on pads), CTU, SGEN registers, ADC_0–3</td>
+<td>Merged at <code>a68ac77cbb</code></td>
+</tr>
+<tr>
+<td>QEMU: FCCU, MEMU, STCU2, EIM, CRC, SMPU, XBIC</td>
+<td>Merged at <code>a68ac77cbb</code></td>
+</tr>
+<tr>
+<td>QEMU: ENET, FlexRay, SENT, Zipwire</td>
+<td>Merged at <code>a68ac77cbb</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="still-open">Still open</h2>
+<table>
+<thead>
+<tr>
+<th>Priority</th>
+<th>Gap</th>
+<th>Where</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P1</td>
+<td>Merge <code>claude/mpc5744p-clocks-df8a47</code> (platform registers, MC_CGM-clocked PIT/STM/DSPI/LINFlexD, core NMI)</td>
+<td>QEMU</td>
+<td>12 commits, tests pass, not on <code>e200-vle-mpc5744p</code> yet</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>Client support for <code>sil-strict=on</code></td>
+<td>client</td>
+<td>No command sends <code>map_hash</code>, so QEMU refuses every strict session with <code>map_mismatch</code>. <code>make check-determinism</code> therefore fails against a real QEMU (checked 2026-12-19)</td>
+</tr>
+<tr>
+<td>P1</td>
+<td><code>QEMU_BIN</code> default names <code>qemu-system-ppc</code></td>
+<td>client</td>
+<td>The DEVKIT machines are in <code>qemu-system-e200</code></td>
+</tr>
+<tr>
+<td>P1</td>
+<td>Broader <code>Implements:</code> / <code>Verifies:</code> coverage</td>
+<td>client, plan 19</td>
+<td>Partial</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>Harness virtual peripherals / fault YAML / CI demos with real ELFs</td>
+<td>client, harness M05–M06</td>
+<td>Scaffold examples only</td>
+</tr>
+<tr>
+<td>P1</td>
+<td>Event-synchronised multi-instance timing</td>
+<td>client, harness M07</td>
+<td>Refused as <code>mode: event</code></td>
+</tr>
+<tr>
+<td>P2</td>
+<td>SWT timeout through FCCU NCF[14] and MC_RGM</td>
+<td>QEMU</td>
+<td>Resets the chip directly today</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>SMPU refusal → machine check</td>
+<td>QEMU</td>
+<td>Logged only</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>ADC_1 DMA, LINFlexD UART FIFO DMA, PIT → DMAMUX triggers</td>
+<td>QEMU</td>
+<td>Hooks not built</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>HALT0 / STOP0 and STOP0 wakeup</td>
+<td>QEMU</td>
+<td>Not modelled</td>
+</tr>
+<tr>
+<td>P2</td>
+<td><code>check-determinism</code> in CI on a real ELF</td>
+<td>client, plan 18</td>
+<td>Script landed; needs a CI runner with <code>qemu-system-e200</code></td>
+</tr>
+<tr>
+<td>P2</td>
+<td>Capture validation with PulseView / GTKWave</td>
+<td>client, plan 12</td>
+<td>Formats implemented, not externally checked</td>
+</tr>
+<tr>
+<td>P2</td>
+<td>Deterministic CAN against the virtual clock</td>
+<td>client, harness</td>
+<td>Native <code>vcan</code> is host-scheduled</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>SGEN output frequency</td>
+<td>QEMU</td>
+<td>Formula is an image in the manual</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>Confirm CRC-8 polynomial and XBIC fault inputs</td>
+<td>QEMU</td>
+<td>Assumed values recorded in the QEMU plan</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>Physical HIL / wall timebase</td>
+<td>client, plan 15</td>
+<td>Deferred; refused with clear errors</td>
+</tr>
+<tr>
+<td>P3</td>
+<td>Graphical breadboard editor</td>
+<td>client, harness M08</td>
+<td>Deferred</td>
+</tr>
+<tr>
+<td>—</td>
+<td>Blocked on documents or hardware: board Rev. B, SBC (MC33FS6522) behaviour, J43–J45 default, P111 pins 3–4, T3 probe values, OpenSDA details, LSP encodings, bus adapters</td>
+<td>both</td>
+<td>Cannot be closed from code</td>
+</tr>
+</tbody>
+</table>
+<h2 id="next-slice">Next slice</h2>
+<ol>
+<li>Merge the clocks branch follow-up into <code>e200-vle-mpc5744p</code> and push.</li>
+<li>Add a <code>--map-hash</code> option sent in every HELLO so <code>capture</code>, <code>test run</code> and <code>check-determinism</code> work under <code>sil-strict=on</code>; default <code>QEMU_BIN</code> to <code>qemu-system-e200</code>.</li>
+<li>Run <code>check-determinism</code> and <code>examples/flexpwm_duty.yaml</code> in CI against a built <code>qemu-system-e200</code>.</li>
+<li>Expand UID comments across the remaining STD cases.</li>
+</ol>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
