@@ -699,3 +699,35 @@ async fn malformed_traffic_is_reported() {
         other => panic!("{other:?}"),
     }
 }
+
+/// The expected netlist hash goes out in every HELLO that does not name
+/// its own, so a strict machine accepts the session.
+// Verifies: SRS027
+#[tokio::test]
+async fn expected_map_hash_goes_out_in_hello() {
+    let (path, log) = spawn_bridge(4096).await;
+    let mut client = connect(&path).await;
+    client.set_map_hash(Some("5ba9b98e6deaec93".into()));
+    assert_eq!(client.map_hash(), Some("5ba9b98e6deaec93"));
+    client.hello(Hello::default()).await.unwrap();
+    let hello = &requests(&log)[0];
+    assert_eq!(hello["type"], "HELLO");
+    assert_eq!(hello["map_hash"], "5ba9b98e6deaec93");
+
+    let (path, log) = spawn_bridge(4096).await;
+    let mut client = connect(&path).await;
+    client.set_map_hash(Some("5ba9b98e6deaec93".into()));
+    client
+        .hello(Hello {
+            map_hash: Some("0123456789abcdef".into()),
+            ..Hello::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(requests(&log)[0]["map_hash"], "0123456789abcdef");
+
+    let (path, log) = spawn_bridge(4096).await;
+    let mut client = connect(&path).await;
+    client.hello(Hello::default()).await.unwrap();
+    assert!(requests(&log)[0].get("map_hash").is_none());
+}

@@ -152,6 +152,7 @@ pub struct Client {
     timeout: Duration,
     inventory: Option<Inventory>,
     sync: Option<Event>,
+    map_hash: Option<String>,
 }
 
 impl Client {
@@ -193,6 +194,7 @@ impl Client {
             timeout,
             inventory: None,
             sync: None,
+            map_hash: None,
         })
     }
 
@@ -236,7 +238,24 @@ impl Client {
             .unwrap_or(DEFAULT_MAX_DEFERRED)
     }
 
-    pub async fn hello(&mut self, hello: Hello) -> Result<&Inventory, Error> {
+    /// Netlist hash this client expects. Every later HELLO that does not
+    /// name its own `map_hash` carries this one, so a machine started
+    /// with `sil-strict=on` accepts the session and any machine refuses
+    /// it with `map_mismatch` when the board's netlist differs.
+    pub fn set_map_hash(&mut self, map_hash: Option<String>) {
+        self.map_hash = map_hash;
+    }
+
+    /// The netlist hash set with [`Client::set_map_hash`].
+    pub fn map_hash(&self) -> Option<&str> {
+        self.map_hash.as_deref()
+    }
+
+    // Implements: SRS027
+    pub async fn hello(&mut self, mut hello: Hello) -> Result<&Inventory, Error> {
+        if hello.map_hash.is_none() {
+            hello.map_hash.clone_from(&self.map_hash);
+        }
         let seq = self.next_seq();
         let reply = self.request_raw(&hello_line(seq, &hello)?).await?;
         if reply.kind != "READY" {
