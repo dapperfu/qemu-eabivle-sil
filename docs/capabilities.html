@@ -1,0 +1,211 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capabilities · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html" aria-current="page">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Capabilities</h1>
+<p>State of the <strong>client</strong> on <code>main</code>, 2026-12-19. Status words:</p>
+<ul>
+<li><strong>Implemented</strong>: the code exists.</li>
+<li><strong>Verified</strong>: a passing automated test covers it (<code>unit</code> = <code>make check</code> /
+<code>check-*</code>; <code>check-sil</code> = QEMU smoke test).</li>
+<li><strong>Reference-validated</strong>: checked against governing documentation.</li>
+<li><strong>Hardware-correlated</strong>: compared with measurements on a real board.</li>
+</ul>
+<p>No capability is reference-validated or hardware-correlated yet.
+See <a href="gaps.html">gaps.md</a> for open work and QEMU-side blockers.</p>
+<h2 id="cli-commands">CLI commands</h2>
+<p>Global options: <code>--socket</code> (default <code>/tmp/sil.sock</code>) and <code>--qmp</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Implemented</th>
+<th>Verified</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>info</code></td>
+<td>yes</td>
+<td>check-sil</td>
+<td><code>HELLO</code> → <code>READY</code></td>
+</tr>
+<tr>
+<td><code>pin list/get/set/release/set-many/watch</code></td>
+<td>yes</td>
+<td>check-sil / unit</td>
+<td>Inventory from READY only</td>
+</tr>
+<tr>
+<td><code>analog set/get</code></td>
+<td>yes</td>
+<td>unit</td>
+<td>Outside <code>io_mv</code> refused by QEMU</td>
+</tr>
+<tr>
+<td><code>fault inject</code></td>
+<td>yes</td>
+<td>unit</td>
+<td>Virtual-time <code>--at</code> / <code>--duration</code></td>
+</tr>
+<tr>
+<td><code>capture</code></td>
+<td>yes</td>
+<td>unit</td>
+<td>Lockstep or free; format by extension</td>
+</tr>
+<tr>
+<td><code>generate pulse/pwm/sine/ramp/noise</code></td>
+<td>yes</td>
+<td>unit</td>
+<td>Timed DRIVE / WAVE / seeded noise; no host sleep</td>
+</tr>
+<tr>
+<td><code>convert</code></td>
+<td>yes</td>
+<td>unit</td>
+<td>JSONL/<code>.qsi</code> → CSV/VCD/Sigrok/…</td>
+</tr>
+<tr>
+<td><code>decode</code> / <code>measure</code> / <code>trigger</code></td>
+<td>yes</td>
+<td>unit + live run</td>
+<td>I2C/SPI/UART/PWM/CAN analyzers; <code>measure pin</code> checked on FlexPWM output of an NXP ELF (<a href="usecases/duty-cycle.html">duty cycle</a>)</td>
+</tr>
+<tr>
+<td><code>test run/validate</code></td>
+<td>yes</td>
+<td>unit / e2e / live run</td>
+<td>Scenario v2; wall/hil need HIL; not usable with <code>sil-strict=on</code> (no <code>map_hash</code>)</td>
+</tr>
+<tr>
+<td><code>replay</code></td>
+<td>yes</td>
+<td>unit / e2e</td>
+<td>CSV/JSONL/VCD/<code>.qsi</code> plant</td>
+</tr>
+<tr>
+<td><code>i2c transfer/fault</code></td>
+<td>yes</td>
+<td>unit + fake bridge</td>
+<td>HAL <code>SilI2c</code> lockstep bit-bang</td>
+</tr>
+<tr>
+<td><code>spi transfer/fault</code></td>
+<td>yes</td>
+<td>unit + fake bridge</td>
+<td>HAL <code>SilSpi</code> lockstep bit-bang</td>
+</tr>
+<tr>
+<td><code>can encode/bridge</code></td>
+<td>yes</td>
+<td>unit</td>
+<td>SocketCAN path; Linux only for bridge</td>
+</tr>
+<tr>
+<td><code>qmp status/reset/cont/quit</code></td>
+<td>yes</td>
+<td>check-sil</td>
+<td>Lifecycle only</td>
+</tr>
+</tbody>
+</table>
+<h2 id="crates">Crates</h2>
+<table>
+<thead>
+<tr>
+<th>Crate</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>qsi-protocol</code></td>
+<td>Wire codec</td>
+</tr>
+<tr>
+<td><code>qsi-client</code></td>
+<td>Async socket client; expands <code>EDGE_BATCH</code></td>
+</tr>
+<tr>
+<td><code>qsi-signal</code></td>
+<td>Waveform expansion / WAVE preference</td>
+</tr>
+<tr>
+<td><code>qsi-capture</code></td>
+<td>Record, export, decode, measure, trigger</td>
+</tr>
+<tr>
+<td><code>qsi-test</code></td>
+<td>Scenario v2, replay, plant, JUnit</td>
+</tr>
+<tr>
+<td><code>qsi-can</code></td>
+<td>Pin-level CAN encoder / SocketCAN bridge</td>
+</tr>
+<tr>
+<td><code>qsi-hal</code></td>
+<td>Backend-independent lab HAL</td>
+</tr>
+<tr>
+<td><code>qsi-backend-sil</code></td>
+<td>HAL on the QEMU SIL socket (<code>SilI2c</code>, <code>SilSpi</code>)</td>
+</tr>
+<tr>
+<td><code>qemu-sil</code></td>
+<td>CLI binary <code>qemu-eabivle-sil</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="scenario-assertions-qsi-test">Scenario assertions (<code>qsi-test</code>)</h2>
+<p><code>digital_state</code>, edge counts, PWM duty/frequency, <code>analog_range</code>, and
+related checks are implemented. Scenario v2 supports parameters, RNG,
+requires/skip, and <code>i2c</code> / <code>spi</code> stimuli that play a bus transaction as
+timed drives (target replies are checked through capture and assertions).</p>
+<h2 id="capture-formats">Capture formats</h2>
+<p>JSONL, CSV, VCD, native <code>.qsi</code>, Sigrok <code>.sr</code>, PCAP (CAN). Implemented;
+external-tool validation (PulseView/GTKWave) not claimed.</p>
+<h2 id="known-limits">Known limits</h2>
+<ul>
+<li>No command sends <code>map_hash</code> in its HELLO, so a machine started with
+<code>sil-strict=on</code> refuses every session (<code>map_mismatch</code>). Run without
+strict mode and use <code>--lockstep</code> for repeatable captures. Because of
+this, <code>make check-determinism</code> fails against a real QEMU today (checked
+2026-12-19); only its skip path had been exercised before.</li>
+<li><code>make</code> defaults <code>QEMU_BIN</code> to <code>qemu-system-ppc</code>; the DEVKIT machines
+are in <code>qemu-system-e200</code>, so pass <code>QEMU_BIN</code> explicitly.</li>
+<li>Host I2C/SPI devices attach and serve controller transfers;
+routed-transaction fidelity (pad mux to an on-SoC I2C module) is still
+missing on some paths.</li>
+<li>HIL / <code>timebase: wall|hil</code> parse but refuse to run (Phase 15 deferred).</li>
+<li>Results inherit the QEMU model limits in <a href="fidelity.html">Fidelity</a>. The
+QEMU-side state is on <a href="status.html">Status</a>; open items on <a href="gaps.html">Gaps</a>.</li>
+</ul>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
