@@ -74,8 +74,10 @@ carries the signal.</p>
 <p><code>-icount shift=4,sleep=off</code> gives deterministic virtual time: 16 ns per
 instruction, independent of the host. The firmware spends about 1.1 s of
 virtual time in its clock setup before FlexPWM starts.</p>
-<p>Do not add <code>sil-strict=on</code> yet: the client does not send the netlist hash
-strict mode needs (<a href="../gaps.html">Gaps</a>).</p>
+<p>To hold the firmware until the harness is attached, add <code>sil-strict=on</code> to
+<code>-M</code> and give every client command <code>--map-hash 5ba9b98e6deaec93</code> (the
+DEVKIT-MPC5744P netlist hash that <code>info</code> prints). The scenario in step 5
+was also run that way and passed.</p>
 <h2 id="2-find-the-pin">2. Find the pin</h2>
 <p>If you do not know the pin, capture everything for a few milliseconds and see
 what moves:</p>
