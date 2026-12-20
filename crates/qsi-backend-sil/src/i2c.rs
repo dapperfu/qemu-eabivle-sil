@@ -158,9 +158,7 @@ impl SilI2c {
                             }
                         }
                         if bytes.len() > width {
-                            dev.pointer = dev
-                                .pointer
-                                .saturating_add((bytes.len() - width) as u16);
+                            dev.pointer = dev.pointer.saturating_add((bytes.len() - width) as u16);
                         }
                     } else {
                         for (i, b) in bytes.iter().enumerate() {
@@ -384,7 +382,11 @@ impl I2cBus for SilI2c {
         device: RegisterDevice,
     ) -> Result<(), HalError> {
         // Implements: SRS014
-        if self.devices.iter().any(|d| d.spec.address == device.address) {
+        if self
+            .devices
+            .iter()
+            .any(|d| d.spec.address == device.address)
+        {
             return Err(HalError::InvalidArgument(format!(
                 "I2C address 0x{:02x} is already attached",
                 device.address
