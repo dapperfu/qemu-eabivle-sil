@@ -1,0 +1,277 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAN encoder (pin-level CAN) · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>CAN encoder (pin-level CAN)</h1>
+<p>e200 fork only. Not an upstream QEMU document.</p>
+<p>The CAN encoder is a second CAN path, beside QEMU's own. The two do not
+share code and are not meant to be used on the same controller at once.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>QEMU's CAN path</th>
+<th>CAN encoder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where</td>
+<td><code>-M …,canbusN=vcan0</code>, <code>can-bus</code>, <code>can-host-socketcan</code></td>
+<td><code>qemu-eabivle-sil can bridge</code></td>
+</tr>
+<tr>
+<td>Unit of exchange</td>
+<td>Whole frames handed to the controller model</td>
+<td>Levels on the controller's TX and RX pads</td>
+</tr>
+<tr>
+<td>What the firmware must get right</td>
+<td>Message buffers</td>
+<td>Message buffers, pad mux, bit timing</td>
+</tr>
+<tr>
+<td>Transport</td>
+<td>QEMU's CAN core</td>
+<td>The SIL harness socket, in lockstep</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-it-does">What it does</h2>
+<p>The encoder takes two pads, the controller's CAN TX and CAN RX, and binds
+one Linux SocketCAN interface (<code>can0</code>, <code>vcan0</code>). It stands where the
+transceiver and the rest of the bus would be:</p>
+<pre><code>SocketCAN interface          CAN encoder                       QEMU
+(can0 / vcan0)
+     frame  ───────────►  soft CAN node  ──┐
+                          (arbitrates,     ├─ virtual bus ──►  RX pad  (timed DRIVE)
+     frame  ◄───────────   acknowledges) ◄─┘   wired-AND
+                                 ▲
+                                 └──────────────────────────  TX pad  (OBSERVE)
+</code></pre>
+<ul>
+<li>A frame read from the interface is coded as a bit stream (start of
+frame, identifier, control, data, CRC-15, bit stuffing, CRC delimiter,
+ACK slot, ACK delimiter, end of frame) and driven on the RX pad.</li>
+<li>The TX pad is sampled once per bit. A frame decoded from it, with a good
+CRC, is acknowledged in its ACK slot and written to the interface.</li>
+<li>The virtual bus is dominant while the TX pad or the encoder's node is
+dominant. The RX pad follows the bus after the loop delay, so the
+controller reads its own bits back as it does through a transceiver.</li>
+<li>Both directions arbitrate bit by bit. The loser backs off and sends again.</li>
+<li>On a stuff, form, CRC or bit error the node sends an active error flag.</li>
+</ul>
+<p>Classic CAN 2.0A and 2.0B, data and remote frames. No CAN FD. The node
+keeps no error counters: it never goes error-passive or bus-off.</p>
+<h2 id="running-it">Running it</h2>
+<pre><code class="language-bash">ip link add dev vcan0 type vcan
+</code></pre>
+<pre><code class="language-bash">ip link set vcan0 up
+</code></pre>
+<pre><code class="language-bash">qemu-eabivle-sil --socket /tmp/sil.sock can bridge \
+    --tx PB0 --rx PB1 --interface vcan0 --bitrate 500k
+</code></pre>
+<p><code>--tx</code> and <code>--rx</code> take any name the READY inventory resolves (pad, net,
+connector pin). Leave <code>canbusN</code> off the QEMU command line for a controller
+the encoder serves.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--bitrate</code></td>
+<td><code>500k</code></td>
+<td>Nominal bit rate; must match the firmware's</td>
+</tr>
+<tr>
+<td><code>--sample-point</code></td>
+<td><code>75</code></td>
+<td>Sample point, percent of the bit</td>
+</tr>
+<tr>
+<td><code>--quantum</code></td>
+<td>bit / 8</td>
+<td>Lockstep quantum</td>
+</tr>
+<tr>
+<td><code>--loop-delay</code></td>
+<td>2 quanta</td>
+<td>Bus to RX pad; at least one quantum, before the sample point</td>
+</tr>
+<tr>
+<td><code>--no-echo</code></td>
+<td></td>
+<td>The controller does not read its own TX back</td>
+</tr>
+<tr>
+<td><code>--no-ack</code></td>
+<td></td>
+<td>Do not acknowledge the controller's frames</td>
+</tr>
+<tr>
+<td><code>--no-ack-required</code></td>
+<td></td>
+<td>A host frame counts as sent without the controller's ACK</td>
+</tr>
+<tr>
+<td><code>--no-error-flags</code></td>
+<td></td>
+<td>Detect errors without signalling them</td>
+</tr>
+<tr>
+<td><code>--listen-only</code></td>
+<td></td>
+<td>Decode the TX pad; never drive RX dominant</td>
+</tr>
+<tr>
+<td><code>--duration</code></td>
+<td>until the machine stops</td>
+<td>Virtual time to run</td>
+</tr>
+<tr>
+<td><code>--log FILE</code></td>
+<td></td>
+<td>Log every bridged frame in <code>candump -l</code> format</td>
+</tr>
+</tbody>
+</table>
+<p><code>qemu-eabivle-sil can encode 123#DEADBEEF</code> prints the levels of one frame without
+a machine.</p>
+<h3 id="frame-log">Frame log</h3>
+<p><code>--log</code> writes one <code>candump -l</code> line for each frame that crosses the
+bridge. The time stamp is virtual time, not host time, and a last field
+says which way the frame went, seen from the controller: <code>T</code> it sent the
+frame, <code>R</code> it received it.</p>
+<pre><code class="language-text">(0.000195) vcan0 123#DEADBEEF T
+(0.001402) vcan0 18FF0001#01 R
+</code></pre>
+<p><code>canplayer</code> and <code>decode can</code> read the file; they ignore the last field.</p>
+<h3 id="decoding-a-recorded-pad">Decoding a recorded pad</h3>
+<p><code>decode can --pin</code> reads the bits on one CAN pad of a capture (<code>.jsonl</code>,
+<code>.qsi</code>, <code>.vcd</code>) and prints each frame, and each bus error, as a JSON line
+with its virtual time. It runs the encoder's node as a listener, so a
+frame decodes only when another node acknowledged it on that pad.</p>
+<pre><code class="language-bash">qemu-eabivle-sil decode can run.jsonl --pin PB0 --bitrate 500k
+</code></pre>
+<p>Without <code>--pin</code>, <code>decode can</code> reads a <code>candump -l</code> log as before.</p>
+<h2 id="timing">Timing</h2>
+<p>The encoder owns the machine's clock: it runs QEMU in lockstep, one
+quantum at a time. After each quantum it knows every TX pad edge up to the
+boundary, simulates the bus up to the boundary, and schedules the RX pad
+edges one loop delay later as timed <code>DRIVE</code>s. A loop delay of at least one
+quantum keeps every edge in the machine's future; a loop delay short of
+the sample point keeps it inside the bit it belongs to. The command
+refuses settings that break either rule.</p>
+<p>Virtual time is exact; host time is not. One quantum is one round trip on
+the harness socket, so at 500 kbit/s a virtual second is 4 000 000 round
+trips. Frames from a real interface enter the virtual bus when the host
+reads them, not at a host time the guest can see. Use a lower bit rate for
+long runs.</p>
+<h2 id="what-qemu-must-provide">What QEMU must provide</h2>
+<p>FlexCAN must put its frames on its pins, and the e200 fork does that
+when no <code>can-bus</code> is linked to the controller (branch
+<code>e200-vle-mpc5744p</code>, <code>hw/net/can/mpc5744p_flexcan.c</code>):</p>
+<ol>
+<li><strong>A level on the TX pad.</strong> Each bit, FlexCAN drives CAN Tx from a
+bit-level CAN node (<code>hw/net/can/can_bit.c</code>): stuffing, CRC-15, ACK
+slot, arbitration, active error flag. Through the SIUL2 the level
+reaches the pad the firmware muxed (PB0 for CAN0), and the harness
+reports it as a module-driven pad.</li>
+<li><strong>A controller that reads the RX pad.</strong> The SIUL2 module input of
+CAN Rx (PB1 for CAN0) feeds FlexCAN, which samples it at the bit
+timing of <code>CTRL1</code> (PRESDIV, PROPSEG, PSEG1, PSEG2, RJW on the 40 MHz
+crystal, or CAN_PLL_CLK with CLKSRC), synchronises on falling edges,
+and fills its message buffers, <code>IFLAG</code> and <code>ESR1</code> from what it
+sampled.</li>
+</ol>
+<p>So for a controller the encoder serves, leave <code>canbusN</code> off:</p>
+<pre><code class="language-bash">qemu-system-e200 -M devkit-mpc5744p,sil=sil \
+    -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
+    -icount shift=4,sleep=off -display none -kernel firmware.elf
+</code></pre>
+<p>With <code>canbusN</code> set, FlexCAN goes back to whole frames on QEMU's CAN
+core and its TX pad stays recessive.</p>
+<p>Not modelled on the pins: error counters, error-passive and bus-off,
+triple sampling (<code>CTRL1[SMP]</code>), loop-back (<code>CTRL1[LPB]</code>).</p>
+<p>Checked with <code>Buttons_Pot_CAN_MPC5744P</code> from the DEVKIT examples, 30 ms
+of virtual time on <code>vcan0</code>: its <code>120#00000000</code> frames reach <code>candump</code>,
+and <code>cansend vcan0 7FF#0102</code> reaches the controller with its ACK. No bus
+errors.</p>
+<p>Any other node that drives and samples the two pads bit by bit works
+too: firmware bit-banging CAN on GPIO, or the test stand-in in
+<code>crates/qsi-can/tests/bridge.rs</code>.</p>
+<h2 id="crate">Crate</h2>
+<p><code>crates/qsi-can</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>frame</code></td>
+<td><code>CanFrame</code>, candump spelling</td>
+</tr>
+<tr>
+<td><code>bits</code></td>
+<td>Field layout, CRC-15, stuffing, destuffing, frame parser</td>
+</tr>
+<tr>
+<td><code>node</code></td>
+<td>Bit-level CAN node: receive, ACK, transmit, arbitration, error flag</td>
+</tr>
+<tr>
+<td><code>transceiver</code></td>
+<td>TX pad waveform + node on a wired-AND bus → RX pad edges</td>
+</tr>
+<tr>
+<td><code>socket</code></td>
+<td>SocketCAN port (<code>FramePort</code>)</td>
+</tr>
+<tr>
+<td><code>bridge</code></td>
+<td>Lockstep duplexer on a <code>qsi-client</code> session, with a frame log hook</td>
+</tr>
+<tr>
+<td><code>decode</code></td>
+<td>Frames from a recorded pad waveform</td>
+</tr>
+</tbody>
+</table>
+<h2 id="requirements">Requirements</h2>
+<p>SSS024 (replacing SSS019) admits CAN as pad levels on the SIL socket.
+SRS060 to SRS065 specify the encoder; STD060 to STD065 are their tests.</p>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
