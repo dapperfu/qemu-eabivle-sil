@@ -105,3 +105,8 @@ blockquote p { margin: 0.3em 0; }
 .card p { margin: 0.3em 0; color: var(--muted); font-size: 0.94rem; }
 footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--rule); margin-top: 3em; padding-top: 1em; }
 .muted { color: var(--muted); font-size: 0.9rem; margin: 0; }
+.badge { display: inline-block; padding: 0 .45em; border-radius: 3px; font-size: .85em; font-weight: 600; }
+.badge.ok { background: #dcfce7; color: #14532d; }
+.badge.warn { background: #fef3c7; color: #78350f; }
+.crumb { font-size: .9em; margin-bottom: 0; }
+.pager { display: flex; justify-content: space-between; margin-top: 2em; }
