@@ -36,7 +36,7 @@
 <p>No capability is reference-validated or hardware-correlated yet.
 See <a href="gaps.html">gaps.md</a> for open work and QEMU-side blockers.</p>
 <h2 id="cli-commands">CLI commands</h2>
-<p>Global options: <code>--socket</code> (default <code>/tmp/sil.sock</code>) and <code>--qmp</code>.</p>
+<p>Global options: <code>--socket</code> (default <code>/tmp/sil.sock</code>), <code>--qmp</code>, and <code>--map-hash</code> (the netlist hash every HELLO carries; required by <code>sil-strict=on</code>).</p>
 <table>
 <thead>
 <tr>
@@ -99,7 +99,7 @@ See <a href="gaps.html">gaps.md</a> for open work and QEMU-side blockers.</p>
 <td><code>test run/validate</code></td>
 <td>yes</td>
 <td>unit / e2e / live run</td>
-<td>Scenario v2; wall/hil need HIL; not usable with <code>sil-strict=on</code> (no <code>map_hash</code>)</td>
+<td>Scenario v2; wall/hil need HIL; with <code>sil-strict=on</code>, pass <code>--map-hash</code></td>
 </tr>
 <tr>
 <td><code>replay</code></td>
@@ -190,13 +190,10 @@ timed drives (target replies are checked through capture and assertions).</p>
 external-tool validation (PulseView/GTKWave) not claimed.</p>
 <h2 id="known-limits">Known limits</h2>
 <ul>
-<li>No command sends <code>map_hash</code> in its HELLO, so a machine started with
-<code>sil-strict=on</code> refuses every session (<code>map_mismatch</code>). Run without
-strict mode and use <code>--lockstep</code> for repeatable captures. Because of
-this, <code>make check-determinism</code> fails against a real QEMU today (checked
-2026-12-19); only its skip path had been exercised before.</li>
-<li><code>make</code> defaults <code>QEMU_BIN</code> to <code>qemu-system-ppc</code>; the DEVKIT machines
-are in <code>qemu-system-e200</code>, so pass <code>QEMU_BIN</code> explicitly.</li>
+<li>A machine started with <code>sil-strict=on</code> needs the global
+<code>--map-hash HASH</code> (16 hex digits; <code>info</code> prints it as
+&ldquo;map hash&rdquo;). Without it QEMU refuses the session with
+<code>map_mismatch</code>.</li>
 <li>Host I2C/SPI devices attach and serve controller transfers;
 routed-transaction fidelity (pad mux to an on-SoC I2C module) is still
 missing on some paths.</li>
