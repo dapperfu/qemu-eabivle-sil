@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlexPWM_0, FlexPWM_1 Motor control PWM — qemu-eabivle-sil</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="../index.html">qemu-eabivle-sil</a>
+<a href="../index.html">Home</a>
+<a href="../status.html">Status</a>
+<a href="../peripherals/index.html" aria-current="page">Peripherals</a>
+<a href="../getting-started.html">Getting started</a>
+<a href="../usecases/duty-cycle.html">Duty cycle</a>
+<a href="../what-it-supports.html">Supports</a>
+<a href="../capabilities.html">Capabilities</a>
+<a href="../gaps.html">Gaps</a>
+<a href="../fidelity.html">Fidelity</a>
+<a href="../building.html">Building</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../protocol.html">Protocol</a>
+<a href="../harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<p class="crumb"><a href="index.html">Peripherals</a> / Motor control and analog</p>
+<h1>FlexPWM_0, FlexPWM_1 — Motor control PWM</h1>
+<p><span class="badge ok">Modelled</span> As of <strong>2026-12-20</strong>, QEMU fork branch <code>e200-vle-mpc5744p</code>
+at <a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/a68ac77cbb204632378cef2e5157a70c08fe256a"><code>a68ac77cbb</code></a>.
+Checked by the fork's own tests, not against a board.</p>
+<table>
+<tbody>
+<tr><th>Base address</th><td><code>0xFBC00000, 0xFFC04000</code></td></tr>
+<tr><th>MPC5744PRM Rev. 6</th><td>chapter 40</td></tr>
+<tr><th>QOM path</th><td><code>/machine/soc/flexpwm_0, flexpwm_1</code></td></tr>
+<tr><th>Model source</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/hw/timer/mpc5744p_flexpwm.c"><code>hw/timer/mpc5744p_flexpwm.c</code></a></td></tr>
+<tr><th>qtest</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/tests/qtest/mpc5744p-flexpwm-test.c"><code>mpc5744p-flexpwm-test.c</code></a></td></tr>
+</tbody>
+</table>
+<h2 id="modelled">Modelled</h2>
+<ul>
+<li>Four submodules: signed counter <code>INIT</code> to <code>VAL1</code>, prescaler, master reload and sync</li>
+<li>Double-buffered <code>INIT</code>/<code>VALx</code>/<code>PRSC</code> with <code>LDOK</code>, full and half cycle reloads</li>
+<li>Independent and complementary pairs, deadtime, force-out logic, polarity, masks, fault state</li>
+<li>Fault protection (<code>DISMAP</code>, <code>FSAFE</code>, <code>FFULL</code>); outputs reach the pads through SIUL2; <code>OUT_TRIG0/1</code> and reload trigger the CTUs</li>
+<li>Measured from a real NXP example: PA10 50.000 % at 2441.406 Hz (<a href="../usecases/duty-cycle.html">Duty cycle</a>)</li>
+</ul>
+<h2 id="not-modelled">Not modelled or open</h2>
+<ul>
+<li>Input capture (<code>CAPTCTRLX</code>), DMA, <code>EXT_CLK</code>, <code>EXT_FORCE</code>, phase shift mode</li>
+<li>Fault filter latency (fault flags follow the pin at once), debug and stop mode</li>
+</ul>
+<p class="pager"><a href="etimer.html">&larr; eTimer_0 to eTimer_2</a>
+<a href="ctu.html">CTU_0, CTU_1 &rarr;</a></p>
+
+</main>
+</body>
+</html>
