@@ -123,7 +123,7 @@ on a failed recipe and prints the recipe's status as <code>Error 77</code> or
 </tr>
 <tr>
 <td><code>QEMU_BIN</code></td>
-<td><code>$(QEMU_BUILD)/qemu-system-ppc</code> — outdated: pass <code>QEMU_BIN=…/qemu-system-e200</code></td>
+<td><code>$(QEMU_BUILD)/qemu-system-e200</code></td>
 </tr>
 <tr>
 <td><code>SIL_MACHINE</code></td>
@@ -254,7 +254,7 @@ green placeholder).</p>
 </tr>
 <tr>
 <td><code>check-determinism</code></td>
-<td>Boots <code>DET_ELF</code> twice under <code>sil-strict=on</code> lockstep, captures <code>DET_PINS</code> for <code>DET_DURATION</code> and compares the two captures. <strong>Fails on a real QEMU today</strong>: the client sends no <code>map_hash</code>, which strict mode requires (see <a href="gaps.html">Gaps</a>). 77 without QEMU, ELF or machine</td>
+<td>Boots <code>DET_ELF</code> twice under <code>sil-strict=on</code> lockstep, captures <code>DET_PINS</code> for <code>DET_DURATION</code> and compares the two captures. The netlist hash comes from <code>DET_MAP_HASH</code>, or from one boot without strict mode when that is empty. Passes on a real QEMU (2026-12-19, NXP SGEN_FlexPWM ELF, PA10/PA11 for 1250 ms: two strict runs of 12 195 records, identical). 77 without QEMU, ELF or machine</td>
 </tr>
 <tr>
 <td><code>check-hil HIL_CONFIG=…</code></td>
@@ -300,7 +300,7 @@ an absolute path to a checkout of this repository:</p>
 </tr>
 <tr>
 <td><code>check-qemu-sil-smoke</code></td>
-<td><code>make check-sil QEMU_BIN=$(BUILD_DIR)/qemu-system-ppc</code> (outdated default: the DEVKIT machines need <code>qemu-system-e200</code>)</td>
+<td><code>make check-sil QEMU_BIN=$(BUILD_DIR)/qemu-system-e200</code></td>
 </tr>
 </tbody>
 </table>
