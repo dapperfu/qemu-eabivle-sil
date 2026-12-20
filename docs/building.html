@@ -1,0 +1,329 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building and testing · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html" aria-current="page">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Building and testing</h1>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Rust 1.83 or later (the workspace <code>rust-version</code>) with Cargo,
+<code>rustfmt</code> and <code>clippy</code>.</li>
+<li>GNU make.</li>
+<li>For <code>check-sil</code> and <code>check-determinism</code> only: GNU coreutils <code>timeout</code>,
+and a <code>qemu-system-e200</code> built from the e200 fork (below). The DEVKIT
+machines are in the <code>e200-softmmu</code> target, not in <code>qemu-system-ppc</code>.</li>
+</ul>
+<p>The committed <code>Cargo.lock</code> currently resolves some dependencies to
+versions that need a newer Rust than 1.83 (<code>indexmap 2.14.2</code>, for
+example). With Rust 1.83's Cargo, re-resolve first by running
+<code>CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback cargo generate-lockfile</code>
+with any Cargo 1.84 or later. CI does this in its MSRV job.</p>
+<h2 id="make-targets">Make targets</h2>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>Runs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>make</code> / <code>make qemu-sil</code></td>
+<td><code>cargo build --release -p qemu-sil</code> → <code>target/release/qemu-sil</code></td>
+</tr>
+<tr>
+<td><code>make release</code></td>
+<td><code>cargo build --workspace --release</code></td>
+</tr>
+<tr>
+<td><code>make check</code> (or <code>test</code>)</td>
+<td><code>cargo test --workspace --all-features</code></td>
+</tr>
+<tr>
+<td><code>make clippy</code></td>
+<td><code>cargo clippy --workspace --all-targets --all-features -- -D warnings</code></td>
+</tr>
+<tr>
+<td><code>make fmt</code></td>
+<td><code>cargo fmt --all -- --check</code>: checks formatting and fails on any difference; changes nothing</td>
+</tr>
+<tr>
+<td><code>make fmt-fix</code></td>
+<td><code>cargo fmt --all</code>: formats in place</td>
+</tr>
+<tr>
+<td><code>make check-sil</code></td>
+<td>Smoke test against a real QEMU (below)</td>
+</tr>
+<tr>
+<td><code>make clean</code></td>
+<td><code>cargo clean</code> and removes <code>target/</code></td>
+</tr>
+<tr>
+<td><code>make help</code></td>
+<td>Prints the targets and the resolved paths</td>
+</tr>
+</tbody>
+</table>
+<p>Cargo output always goes to <code>target/</code> in this checkout. The Makefile
+overrides any <code>CARGO_TARGET_DIR</code> from the environment. <code>PROFILE=debug</code>
+builds the CLI without <code>--release</code>.</p>
+<h3 id="exit-status">Exit status</h3>
+<p>A recipe exits with 0 on pass, 1 on a test failure, and 77 when a
+dependency is missing (no <code>cargo</code>, no <code>QEMU_BIN</code>, no <code>SIL_BIN</code>, no
+<code>timeout</code>). With 77, nothing was tested. <code>make</code> itself always exits with 2
+on a failed recipe and prints the recipe's status as <code>Error 77</code> or
+<code>Error 1</code>.</p>
+<h3 id="path-overrides">Path overrides</h3>
+<p>These follow plan Phase 1. Any of them can be set on the command line.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SIL_SRC</code></td>
+<td>the directory that contains the Makefile</td>
+</tr>
+<tr>
+<td><code>SIL_BIN</code></td>
+<td><code>$(SIL_SRC)/target/$(PROFILE)/qemu-sil</code></td>
+</tr>
+<tr>
+<td><code>QEMU_SRC</code></td>
+<td><code>/projects/qemu</code></td>
+</tr>
+<tr>
+<td><code>QEMU_BUILD</code></td>
+<td><code>$(QEMU_SRC)/build-e200</code></td>
+</tr>
+<tr>
+<td><code>QEMU_BIN</code></td>
+<td><code>$(QEMU_BUILD)/qemu-system-ppc</code> — outdated: pass <code>QEMU_BIN=…/qemu-system-e200</code></td>
+</tr>
+<tr>
+<td><code>SIL_MACHINE</code></td>
+<td><code>devkit-mpc5744p</code> (<code>check-sil</code>)</td>
+</tr>
+<tr>
+<td><code>SIL_TIMEOUT</code></td>
+<td><code>30</code> seconds (<code>check-sil</code>): a host watchdog for socket setup and each client call, not a simulated delay</td>
+</tr>
+<tr>
+<td><code>SIL_ARTIFACTS</code></td>
+<td><code>$(SIL_SRC)/target/check-sil</code></td>
+</tr>
+<tr>
+<td><code>CARGO</code></td>
+<td><code>cargo</code> (for example <code>CARGO=&quot;cargo +1.83.0&quot;</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="building-qemu">Building QEMU</h2>
+<pre><code class="language-bash">git clone -b e200-vle-mpc5744p https://github.com/dapperfu/qemu-powerpc-e200-eabi qemu-e200
+cd qemu-e200
+./configure --target-list=e200-softmmu
+make -j&quot;$(nproc)&quot;          # -&gt; build/qemu-system-e200
+</code></pre>
+<p>The fork's own suites run from that tree:
+<code>make check-qtest-e200</code>, and
+<code>make -C tests/e200 check check-devkit check-sil QEMU=$PWD/build/qemu-system-e200 LLVM_TOOLCHAIN_DIR=/path/to/llvm-build</code>.</p>
+<h2 id="make-check-sil"><code>make check-sil</code></h2>
+<pre><code class="language-bash">make check-sil QEMU_BIN=/path/to/qemu-system-e200
+</code></pre>
+<p>This boots <code>$(SIL_MACHINE)</code> without firmware. The core stays halted, but
+the bridge and the board nets still answer. Over the real sockets, it
+checks:</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Passes when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>qemu-start</code></td>
+<td>QEMU opens its SIL and QMP sockets</td>
+</tr>
+<tr>
+<td><code>hello-ready</code></td>
+<td><code>qemu-sil info</code> gets a <code>READY</code> summary</td>
+</tr>
+<tr>
+<td><code>pin-inventory</code></td>
+<td><code>qemu-sil pin list</code> lists the <code>READY</code> inventory</td>
+</tr>
+<tr>
+<td><code>unknown-name-rejected</code></td>
+<td>a name that <code>READY</code> does not list fails with an explicit error</td>
+</tr>
+<tr>
+<td><code>qmp-status</code></td>
+<td><code>qemu-sil qmp status</code> answers</td>
+</tr>
+<tr>
+<td><code>qmp-quit</code></td>
+<td><code>qemu-sil qmp quit</code> succeeds</td>
+</tr>
+<tr>
+<td><code>qemu-exit</code></td>
+<td>QEMU then exits with status 0</td>
+</tr>
+</tbody>
+</table>
+<p>The results are in <code>$(SIL_ARTIFACTS)/junit.xml</code>, with the QEMU log, the
+QEMU version and each command's output. The sockets are created in a
+short <code>mktemp -d /tmp/qsil.XXXXXX</code> directory, because Unix socket paths
+must be shorter than 108 bytes.</p>
+<p><code>check-sil</code> does not run firmware, so it does not exercise stimuli,
+capture or scenarios. Firmware end-to-end checks are still in the QEMU
+tree (<code>make -C tests/e200 check-sil</code>, which uses the Python reference
+client).</p>
+<h3 id="phase-18-check-targets">Phase 18 check targets</h3>
+<p>Each target runs real unit or integration tests. Exit status is 0 on
+pass, 1 on failure, and <strong>77</strong> when a dependency is missing (never a
+green placeholder).</p>
+<table>
+<thead>
+<tr>
+<th>Target</th>
+<th>What it runs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>check-protocol</code></td>
+<td><code>qsi-protocol</code> tests</td>
+</tr>
+<tr>
+<td><code>check-gpio</code></td>
+<td><code>qsi-backend-sil</code> digital HAL tests</td>
+</tr>
+<tr>
+<td><code>check-i2c</code></td>
+<td><code>SilI2c</code> fake-bridge tests + CLI parse tests</td>
+</tr>
+<tr>
+<td><code>check-spi</code></td>
+<td><code>SilSpi</code> fake-bridge tests + CLI parse tests</td>
+</tr>
+<tr>
+<td><code>check-pwm</code></td>
+<td><code>qsi-signal</code> + capture measure tests</td>
+</tr>
+<tr>
+<td><code>check-analog</code></td>
+<td>protocol voltage units + analog-related HAL tests</td>
+</tr>
+<tr>
+<td><code>check-faults</code></td>
+<td>CLI fault scheduling + stuck-line bus tests</td>
+</tr>
+<tr>
+<td><code>check-replay</code></td>
+<td><code>qsi-test</code> replay + e2e</td>
+</tr>
+<tr>
+<td><code>check-matrix</code></td>
+<td>all of the above (no QEMU required)</td>
+</tr>
+<tr>
+<td><code>check-determinism</code></td>
+<td>Boots <code>DET_ELF</code> twice under <code>sil-strict=on</code> lockstep, captures <code>DET_PINS</code> for <code>DET_DURATION</code> and compares the two captures. <strong>Fails on a real QEMU today</strong>: the client sends no <code>map_hash</code>, which strict mode requires (see <a href="gaps.html">Gaps</a>). 77 without QEMU, ELF or machine</td>
+</tr>
+<tr>
+<td><code>check-hil HIL_CONFIG=…</code></td>
+<td><strong>77</strong> — Phase 15 HIL backend not in this tree</td>
+</tr>
+</tbody>
+</table>
+<p><code>make check-sil</code> remains the smoke test against a live <code>qemu-system-e200</code>.</p>
+<h2 id="using-the-client-from-the-qemu-tree">Using the client from the QEMU tree</h2>
+<p><code>Makefile.include</code> lets a QEMU fork tree build and test this client
+without vendoring it. In the QEMU top-level Makefile, point <code>SIL_SRC</code> at
+an absolute path to a checkout of this repository:</p>
+<pre><code class="language-make">SIL_SRC ?= /projects/qemu-eabivle-sil
+-include $(SIL_SRC)/Makefile.include
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>QEMU-tree target</th>
+<th>Runs here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>qemu-sil</code></td>
+<td><code>make qemu-sil PROFILE=release</code></td>
+</tr>
+<tr>
+<td><code>check-qemu-sil</code></td>
+<td><code>make check</code></td>
+</tr>
+<tr>
+<td><code>qemu-sil-clippy</code></td>
+<td><code>make clippy</code></td>
+</tr>
+<tr>
+<td><code>qemu-sil-fmt</code></td>
+<td><code>make fmt</code></td>
+</tr>
+<tr>
+<td><code>qemu-sil-clean</code></td>
+<td><code>make clean</code></td>
+</tr>
+<tr>
+<td><code>check-qemu-sil-smoke</code></td>
+<td><code>make check-sil QEMU_BIN=$(BUILD_DIR)/qemu-system-ppc</code> (outdated default: the DEVKIT machines need <code>qemu-system-e200</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>A relative <code>SIL_SRC</code>, an <code>SIL_SRC</code> that is not a checkout of this
+repository, or a missing <code>cargo</code> (<code>SIL_CARGO</code>) stops the target with a
+message saying what to install or pass, and recipe status 77. Cargo
+output stays in <code>$(SIL_SRC)/target</code>.</p>
+<p>With <code>-include</code>, a missing checkout leaves these targets undefined
+(<code>No rule to make target 'qemu-sil'</code>). To report that case explicitly
+instead, the QEMU Makefile can add a fallback:</p>
+<pre><code class="language-make">ifeq ($(wildcard $(SIL_SRC)/Makefile.include),)
+qemu-sil check-qemu-sil qemu-sil-clippy qemu-sil-fmt qemu-sil-clean check-qemu-sil-smoke:
+	@echo &quot;$@: missing dependency: no qemu-eabivle-sil checkout at SIL_SRC=$(SIL_SRC)&quot; &gt;&amp;2
+	@echo &quot;$@: git clone https://github.com/dapperfu/qemu-eabivle-sil and pass SIL_SRC=/absolute/path&quot; &gt;&amp;2
+	@exit 77
+endif
+</code></pre>
+<p>The QEMU fork has made that change: at <code>a68ac77cbb</code> the in-tree copy in
+<code>tools/qemu-sil</code> is gone, and the top-level Makefile has
+<code>SIL_SRC ?= /projects/qemu-eabivle-sil</code> and
+<code>-include $(SIL_SRC)/Makefile.include</code>.</p>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
