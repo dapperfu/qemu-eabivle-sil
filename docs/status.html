@@ -53,7 +53,7 @@ reference-validated or hardware-correlated yet.</p>
 <tr>
 <td>2026-12-19</td>
 <td>client</td>
-<td><code>make check-determinism</code> script: boots one ELF twice under strict lockstep and compares the captures. A real run fails until the client sends <code>map_hash</code> (below).</td>
+<td>Global <code>--map-hash</code>: every HELLO can carry the board's netlist hash, so all commands work with <code>sil-strict=on</code>. <code>make check-determinism</code> now passes on a real QEMU (2026-12-19, NXP SGEN_FlexPWM ELF, PA10/PA11 for 1250 ms: two strict runs of 12 195 records, identical).</td>
 </tr>
 <tr>
 <td>2026-12-19</td>
@@ -159,8 +159,6 @@ merging and pushing.</p>
 </table>
 <h3 id="open-in-the-client">Open in the client</h3>
 <ul>
-<li>No command sends <code>map_hash</code>, so a <code>sil-strict=on</code> machine refuses every session. This also makes <code>make check-determinism</code> fail against a real QEMU.</li>
-<li><code>make</code> defaults <code>QEMU_BIN</code> to <code>qemu-system-ppc</code>; pass <code>QEMU_BIN=…/qemu-system-e200</code>.</li>
 <li><code>check-determinism</code> has not yet run in CI on a real ELF.</li>
 <li>Capture formats not checked in PulseView / GTKWave.</li>
 <li>Event-synchronised multi-instance timing, harness virtual peripherals, HIL backend.</li>
