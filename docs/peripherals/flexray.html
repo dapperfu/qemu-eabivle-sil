@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FLEXRAY_0 FlexRay — qemu-eabivle-sil</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="../index.html">qemu-eabivle-sil</a>
+<a href="../index.html">Home</a>
+<a href="../status.html">Status</a>
+<a href="../peripherals/index.html" aria-current="page">Peripherals</a>
+<a href="../getting-started.html">Getting started</a>
+<a href="../usecases/duty-cycle.html">Duty cycle</a>
+<a href="../what-it-supports.html">Supports</a>
+<a href="../capabilities.html">Capabilities</a>
+<a href="../gaps.html">Gaps</a>
+<a href="../fidelity.html">Fidelity</a>
+<a href="../building.html">Building</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../protocol.html">Protocol</a>
+<a href="../harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<p class="crumb"><a href="index.html">Peripherals</a> / Networks</p>
+<h1>FLEXRAY_0 — FlexRay</h1>
+<p><span class="badge warn">Partial</span> As of <strong>2026-12-20</strong>, QEMU fork branch <code>e200-vle-mpc5744p</code>
+at <a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/a68ac77cbb204632378cef2e5157a70c08fe256a"><code>a68ac77cbb</code></a>.
+Checked by the fork's own tests, not against a board.</p>
+<table>
+<tbody>
+<tr><th>Base address</th><td><code>0xFFE50000</code></td></tr>
+<tr><th>MPC5744PRM Rev. 6</th><td>chapter 50</td></tr>
+<tr><th>QOM path</th><td><code>/machine/soc/flexray_0</code></td></tr>
+<tr><th>Model source</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/hw/net/mpc5744p_flexray.c"><code>hw/net/mpc5744p_flexray.c</code></a></td></tr>
+<tr><th>qtest</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/tests/qtest/mpc5744p-flexray-test.c"><code>mpc5744p-flexray-test.c</code></a></td></tr>
+</tbody>
+</table>
+<h2 id="modelled">Modelled</h2>
+<ul>
+<li>POC states, coldstart with another node, static and dynamic segments</li>
+<li>Message buffers in system memory, receive FIFOs, interrupts; <code>flexray-bus</code> and host socket</li>
+</ul>
+<h2 id="not-modelled">Not modelled or open</h2>
+<ul>
+<li>Symbol windows, electrical wakeup</li>
+<li>A lone coldstarter fails unless <code>coldstart-alone</code> is set</li>
+</ul>
+<p class="pager"><a href="enet.html">&larr; ENET_0</a>
+<a href="sent.html">SRX_0, SRX_1 &rarr;</a></p>
+
+</main>
+</body>
+</html>
