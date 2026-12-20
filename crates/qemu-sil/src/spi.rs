@@ -143,9 +143,12 @@ async fn connect(socket: &Path, quantum: &str) -> Result<SilBackend> {
     if q < 1 {
         bail!("--quantum is at least 1 ns");
     }
-    SilBackend::connect(SilConfig::lockstep(socket, Nanos::from_ns(q)))
-        .await
-        .map_err(anyhow::Error::msg)
+    SilBackend::connect(crate::sil_config(SilConfig::lockstep(
+        socket,
+        Nanos::from_ns(q),
+    )))
+    .await
+    .map_err(anyhow::Error::msg)
 }
 
 fn resolve(lab: &SilBackend, name: &str) -> Result<Signal> {

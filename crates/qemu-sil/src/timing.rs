@@ -49,9 +49,7 @@ pub(crate) fn hello(timing: &TimingArgs, batch: bool) -> Result<Hello> {
 }
 
 pub(crate) async fn connect(socket: &Path, hello: Hello) -> Result<Client> {
-    let mut client = Client::connect(socket)
-        .await
-        .with_context(|| format!("connect {}", socket.display()))?;
+    let mut client = crate::connect_client(socket).await?;
     client.hello(hello).await?;
     Ok(client)
 }

@@ -8,7 +8,6 @@
 
 use anyhow::{bail, Context, Result};
 use clap::Subcommand;
-use qsi_client::Client;
 use qsi_test::{
     load_scenario_with, run_scenario, write_junit, LoadedScenario, Outcome, RunOptions,
     ScenarioReport, Step,
@@ -114,7 +113,7 @@ async fn run_file(
             .map(|rep| not_run(sc, rep, Outcome::Error, &msg))
             .collect();
     }
-    match Client::connect(socket).await {
+    match crate::connect_client(socket).await {
         Ok(mut client) => run_scenario(&mut client, sc, &opts).await,
         Err(e) => (0..sc.repeat)
             .map(|rep| {

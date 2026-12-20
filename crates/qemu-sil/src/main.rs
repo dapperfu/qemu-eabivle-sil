@@ -38,8 +38,35 @@ async fn main() {
     std::process::exit(code);
 }
 
+/// The `--map-hash` value, set once in `run` before any connection.
+static MAP_HASH: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
+/// Netlist hash every HELLO of this process carries, if the user gave one.
+pub(crate) fn map_hash() -> Option<String> {
+    MAP_HASH.get().cloned().flatten()
+}
+
+/// Connect to the harness socket with the expected netlist hash set.
+// Implements: SRS027
+pub(crate) async fn connect_client(socket: &Path) -> Result<Client> {
+    let mut client = Client::connect(socket)
+        .await
+        .with_context(|| format!("connect {}", socket.display()))?;
+    client.set_map_hash(map_hash());
+    Ok(client)
+}
+
+/// A backend configuration whose HELLO carries the expected netlist hash.
+pub(crate) fn sil_config(mut config: SilConfig) -> SilConfig {
+    if config.hello.map_hash.is_none() {
+        config.hello.map_hash = map_hash();
+    }
+    config
+}
+
 async fn run() -> Result<i32> {
     let cli = Cli::parse();
+    let _ = MAP_HASH.set(cli.map_hash.clone());
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::from_default_env())
         .with_writer(std::io::stderr)
@@ -70,9 +97,7 @@ async fn run() -> Result<i32> {
 }
 
 async fn connect_hello(socket: &Path, hello: Hello) -> Result<Client> {
-    let mut client = Client::connect(socket)
-        .await
-        .with_context(|| format!("connect {}", socket.display()))?;
+    let mut client = connect_client(socket).await?;
     client.hello(hello).await?;
     Ok(client)
 }
@@ -142,7 +167,7 @@ async fn pin_cmd(socket: &Path, cmd: cli::PinCmd) -> Result<()> {
             return Ok(());
         }
         other => {
-            let mut lab = SilBackend::connect(SilConfig::free(socket))
+            let mut lab = SilBackend::connect(sil_config(SilConfig::free(socket)))
                 .await
                 .map_err(anyhow::Error::msg)?;
             match other {
@@ -227,7 +252,7 @@ async fn pin_cmd(socket: &Path, cmd: cli::PinCmd) -> Result<()> {
 /// Analog set/get through the laboratory HAL.
 // Implements: SRS038
 async fn analog_cmd(socket: &Path, cmd: cli::AnalogCmd) -> Result<()> {
-    let mut lab = SilBackend::connect(SilConfig::free(socket))
+    let mut lab = SilBackend::connect(sil_config(SilConfig::free(socket)))
         .await
         .map_err(anyhow::Error::msg)?;
     match cmd {

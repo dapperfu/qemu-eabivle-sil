@@ -125,9 +125,12 @@ async fn open_bus(
     if q < 1 {
         bail!("--quantum is at least 1 ns");
     }
-    let mut lab = SilBackend::connect(SilConfig::lockstep(socket, Nanos::from_ns(q)))
-        .await
-        .map_err(anyhow::Error::msg)?;
+    let mut lab = SilBackend::connect(crate::sil_config(SilConfig::lockstep(
+        socket,
+        Nanos::from_ns(q),
+    )))
+    .await
+    .map_err(anyhow::Error::msg)?;
     let sda_sig = lab
         .resolve(&SignalName::parse(sda).map_err(anyhow::Error::msg)?)
         .map_err(anyhow::Error::msg)?;

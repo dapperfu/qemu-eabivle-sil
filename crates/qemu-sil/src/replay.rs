@@ -6,7 +6,6 @@
 use anyhow::{bail, Context, Result};
 use clap::Parser;
 use qsi_capture::CaptureEvent;
-use qsi_client::Client;
 use qsi_protocol::parse_duration_ns;
 use qsi_test::{
     build_schedule, load_trace, run_replay, Interpolation, Lockstep, Op, ReplayMapping, Timebase,
@@ -85,7 +84,7 @@ pub async fn replay_cmd(socket: &Path, cmd: ReplayCmd) -> Result<()> {
         .filter(|s| !s.is_empty())
         .map(str::to_string)
         .collect();
-    let mut client = Client::connect(socket).await?;
+    let mut client = crate::connect_client(socket).await?;
     let mut ls = Lockstep::start(&mut client, quantum).await?;
     if !pins.is_empty() {
         ls.capture(&pins, &[]).await?;

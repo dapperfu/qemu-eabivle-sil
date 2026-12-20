@@ -20,6 +20,13 @@ pub struct Cli {
     #[arg(long, global = true)]
     pub qmp: Option<PathBuf>,
 
+    /// Netlist hash the board must have: 16 hex digits, READY's map_hash
+    /// (`info` prints it). Sent in every HELLO. Needed for a machine
+    /// started with sil-strict=on; any machine with another netlist
+    /// refuses the session with map_mismatch.
+    #[arg(long, global = true, value_parser = parse_map_hash)]
+    pub map_hash: Option<String>,
+
     #[command(subcommand)]
     pub cmd: Command,
 }
@@ -324,4 +331,48 @@ pub enum QmpCmd {
     Reset,
     Cont,
     Quit,
+}
+
+/// A netlist hash as READY reports it: 16 hexadecimal digits, lower case.
+// Implements: SRS027
+pub fn parse_map_hash(s: &str) -> Result<String, String> {
+    let h = s.trim().to_ascii_lowercase();
+    if h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit()) {
+        Ok(h)
+    } else {
+        Err(format!(
+            "{s:?} is not a netlist hash: expected 16 hex digits, as `info` prints after \"map hash\""
+        ))
+    }
+}
+
+#[cfg(test)]
+mod map_hash_tests {
+    use super::*;
+    use clap::Parser;
+
+    // Verifies: SRS027
+    #[test]
+    fn map_hash_is_global_and_checked() {
+        let cli = Cli::try_parse_from([
+            "qemu-eabivle-sil",
+            "capture",
+            "--output",
+            "x.jsonl",
+            "--map-hash",
+            "5BA9B98E6DEAEC93",
+        ])
+        .unwrap();
+        assert_eq!(cli.map_hash.as_deref(), Some("5ba9b98e6deaec93"));
+        assert!(Cli::try_parse_from(["qemu-eabivle-sil", "--map-hash", "5ba9", "info"]).is_err());
+        assert!(Cli::try_parse_from([
+            "qemu-eabivle-sil",
+            "--map-hash",
+            "5ba9b98e6deaec9z",
+            "info"
+        ])
+        .is_err());
+        let cli = Cli::try_parse_from(["qemu-eabivle-sil", "info"]).unwrap();
+        assert!(cli.map_hash.is_none());
+    }
 }
