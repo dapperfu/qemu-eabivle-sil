@@ -1,4 +1,4 @@
-# Signal view (docs only; not parsed — see docs/harness-signals.md):
+# Signal view (docs only; not parsed — see docs/harness-signals.html):
 # boards: ecu_a, ecu_b
 # signals:
 #   wire0:
