@@ -105,7 +105,8 @@ observe.
 
 The status of each client command is in
 [docs/capabilities.html](docs/capabilities.html). Open QEMU gaps are in
-[docs/gaps.html](docs/gaps.html).
+[docs/gaps.html](docs/gaps.html). What the QEMU model does for each
+MPC5744P module is in [docs/peripherals/](docs/peripherals/index.html).
 
 #### GPIO inputs and outputs (SIUL2)
 
