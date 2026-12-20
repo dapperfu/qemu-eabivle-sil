@@ -1,0 +1,85 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness timing · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Harness timing</h1>
+<p>Synchronization is the hard part of multi-instance SIL. This document states
+what M01–M04 implement and what they do <strong>not</strong> claim.</p>
+<h2 id="modes">Modes</h2>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Behaviour</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Free-running</td>
+<td>Controllers run independently; observations forwarded when drained</td>
+<td>Interactive bring-up</td>
+</tr>
+<tr>
+<td>Fixed-step (<code>lockstep</code>)</td>
+<td>All live controllers CONTINUE to a shared quantum boundary; then nets resolve and inputs apply</td>
+<td>Automated functional tests</td>
+</tr>
+</tbody>
+</table>
+<p><code>mode: event</code> (event-synchronized / stop-on-edge across machines) is <strong>not</strong>
+implemented and is rejected at validate time.</p>
+<h2 id="fixed-step-loop">Fixed-step loop</h2>
+<pre><code>boundary = 0
+loop:
+  for each live controller:
+    Client::step(until = boundary + quantum_ns)
+    drain OBSERVE / EDGE_BATCH (tag with controller id)
+  resolve digital/analog nets
+  apply DRIVEs with t &gt;= boundary + quantum  # never inject into the past
+  boundary += quantum_ns
+  append namespaced samples to system capture
+</code></pre>
+<p>Delivery delay for a boundary-delivery implementation is up to one quantum.</p>
+<h2 id="capture">Capture</h2>
+<p>Channels are namespaced as <code>controller.net</code> (for example <code>ecu_a.ENABLE</code>).
+One VCD/JSONL file covers the system so cross-controller latency can be
+measured without manually aligning captures.</p>
+<h2 id="can-and-time">CAN and time</h2>
+<p>Native <code>vcan</code> delivery follows host scheduling, not the shared QEMU virtual
+clock. Functional CAN integration is supported; deterministic arbitration
+timing and accurate bus utilization are <strong>not</strong> claimed. A future deterministic
+CAN backend may coordinate frame delivery with simulation time while keeping
+<code>vcan</code> as the external-tool interface.</p>
+<h2 id="pause-step-resume">Pause / step / resume</h2>
+<p>The foreground <code>qemu-harness up</code> process owns the scheduler. <code>pause</code>,
+<code>step &lt;duration&gt;</code> and <code>resume</code> as separate CLI processes against a daemonized
+session are deferred; while <code>up</code> runs, the scheduler advances quanta until
+Ctrl-C.</p>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
