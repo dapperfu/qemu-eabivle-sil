@@ -2,7 +2,7 @@
 
 `qemu-sil` is a host-side laboratory client for the e200
 software-in-the-loop (SIL) bridge in the
-[e200 QEMU fork](https://github.com/dapperfu/qemu/tree/e200-vle-mpc5744p).
+[e200 QEMU fork](https://github.com/dapperfu/qemu-powerpc-e200-eabi/tree/e200-vle-mpc5744p).
 It treats an emulated NXP DEVKIT-MPC5744P like bench equipment. You can
 list the board's pins, drive and sample nets, inject faults, generate
 stimuli, capture signals and run YAML test scenarios. QEMU runs the
@@ -17,7 +17,7 @@ database in this repository. QMP is used for machine lifecycle only.
 `qemu-harness` extends the same stack to multiple QEMU instances: a YAML
 netlist wires controllers together (digital/analog nets, SocketCAN), with
 fixed-step or free-running coordination. See
-[docs/harness.md](docs/harness.md).
+[docs/harness.html](docs/harness.html).
 
 This is fork-adjacent laboratory software. It is not part of upstream QEMU
 and must not be submitted there.
@@ -48,13 +48,13 @@ takes a different route:
 SIL here is a checkout instrument, not a substitute for silicon. Results
 inherit the QEMU models' limits: ideal drivers, approximate logic
 thresholds, an ideal ADC and no rise or fall times. See
-[docs/fidelity.md](docs/fidelity.md) before using a SIL result as
+[docs/fidelity.html](docs/fidelity.html) before using a SIL result as
 evidence, and correlate timing-critical results on hardware.
 
 ## How-to: SIL testing the MPC5744P, peripheral by peripheral
 
 This walk-through uses the NXP DEVKIT-MPC5744P as modelled by the
-[e200 QEMU fork](https://github.com/dapperfu/qemu/tree/e200-vle-mpc5744p)
+[e200 QEMU fork](https://github.com/dapperfu/qemu-powerpc-e200-eabi/tree/e200-vle-mpc5744p)
 (`-M devkit-mpc5744p`). Pin names below come from that board's netlist
 (for example `net:PB_SW1`, `net:LED_RED`, `pad:PA4`, `J1-4`). Always
 check the names your build reports with `pin list`, because the inventory
@@ -63,7 +63,7 @@ in `READY` is the only authority.
 ### 1. Boot the firmware with the bridge
 
 ```bash
-qemu-system-ppc \
+qemu-system-e200 \
   -M devkit-mpc5744p,sil=sil,canbus0=vcan0 \
   -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
   -qmp unix:/tmp/qmp.sock,server=on,wait=off \
@@ -104,8 +104,8 @@ observe.
 | I2C | The MPC5744P has no I2C module | Bit-banged GPIO buses against an `e200-lab-i2c` target, or `i2c transfer` from the host |
 
 The status of each client command is in
-[docs/capabilities.md](docs/capabilities.md). Open QEMU gaps are in
-[docs/gaps.md](docs/gaps.md).
+[docs/capabilities.html](docs/capabilities.html). Open QEMU gaps are in
+[docs/gaps.html](docs/gaps.html).
 
 #### GPIO inputs and outputs (SIUL2)
 
@@ -209,7 +209,7 @@ There are two paths:
 2. **Pin level** (`can bridge`): the client codes frames as bit streams on
    the controller's TX and RX pads, in lockstep. Use it to test pad mux
    and bit timing as well as message buffers. Do not use both paths on the
-   same controller at once. See [docs/can-encoder.md](docs/can-encoder.md).
+   same controller at once. See [docs/can-encoder.html](docs/can-encoder.html).
 
    ```bash
    sil can bridge --tx PB0 --rx PB1 --interface vcan0 --bitrate 500k
@@ -277,16 +277,16 @@ model that does not yet cover a peripheral.
 ## Protocol authority
 
 The wire protocol is defined in the QEMU fork, in
-[`docs/system/ppc/e200-sil.rst` at commit 9dea69cf2b](https://github.com/dapperfu/qemu/blob/9dea69cf2b6a79e272747a6e078de7c7adc479b9/docs/system/ppc/e200-sil.rst).
-[docs/protocol.md](docs/protocol.md) summarises the parts the client uses.
-[docs/compatibility.md](docs/compatibility.md) lists the QEMU commits it
+[`docs/system/ppc/e200-sil.rst` at commit a68ac77cbb](https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/docs/system/ppc/e200-sil.rst).
+[docs/protocol.html](docs/protocol.html) summarises the parts the client uses.
+[docs/compatibility.html](docs/compatibility.html) lists the QEMU commits it
 has been checked against.
 
 ## Quick start
 
 Requirements: Rust 1.83 or later with Cargo, and GNU make. To run against
-QEMU, you also need a `qemu-system-ppc` built from the fork's
-`e200-vle-mpc5744p` branch (see [docs/building.md](docs/building.md)).
+QEMU, you also need a `qemu-system-e200` (`--target-list=e200-softmmu`) built from the fork's
+`e200-vle-mpc5744p` branch (see [docs/building.html](docs/building.html)).
 
 ```bash
 git clone https://github.com/dapperfu/qemu-eabivle-sil
@@ -298,7 +298,7 @@ make check      # unit tests
 Start QEMU with the SIL bridge on a Unix socket:
 
 ```bash
-qemu-system-ppc \
+qemu-system-e200 \
   -M devkit-mpc5744p,sil=sil \
   -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
   -qmp unix:/tmp/qmp.sock,server=on,wait=off \
@@ -322,15 +322,15 @@ target/release/qemu-eabivle-sil --qmp /tmp/qmp.sock qmp quit
 
 `examples/analog_control.yaml` shows the scenario format. Keep analog
 stimuli within the board I/O supply (3.3 V on DEVKIT-MPC5744P). See
-[docs/capabilities.md](docs/capabilities.md#known-issues).
+[docs/capabilities.html](docs/capabilities.html#known-limits).
 
 The default `on_disconnect` behaviour is `release`. Drives made by one
 `qemu-eabivle-sil` process are released when that process exits. To hold a
 stimulus while checking a response, use a single command (`pin set-many`,
 `generate`, `capture`, `test run`).
 
-`make check-sil QEMU_BIN=/path/to/qemu-system-ppc` runs an automated smoke
-test against a real QEMU binary (see [docs/building.md](docs/building.md)).
+`make check-sil QEMU_BIN=/path/to/qemu-system-e200` runs an automated smoke
+test against a real QEMU binary (see [docs/building.html](docs/building.html)).
 
 ## Documentation
 
@@ -339,17 +339,20 @@ Published site (GitHub Pages):
 
 | Document | Contents |
 | --- | --- |
-| [docs/index.md](docs/index.md) | What qemu-sil is and what it aims to do |
-| [docs/what-it-supports.md](docs/what-it-supports.md) | Boards, lab actions, formats, and stack |
-| [docs/getting-started.md](docs/getting-started.md) | Short path to a first SIL session |
-| [docs/usecases/](docs/usecases/index.md) | Use cases (added as they land) |
-| [docs/architecture.md](docs/architecture.md) | The two repositories, the crates, and the data path |
-| [docs/building.md](docs/building.md) | Building, make targets and path overrides, using the client from a QEMU tree |
-| [docs/compatibility.md](docs/compatibility.md) | QEMU commits and protocol version |
-| [docs/capabilities.md](docs/capabilities.md) | Status of each CLI command: implemented, verified, partial, planned |
-| [docs/fidelity.md](docs/fidelity.md) | Model limits that results inherit |
-| [docs/protocol.md](docs/protocol.md) | The protocol as the client uses it |
-| [docs/development.md](docs/development.md) | Commit rules, CI, licensing |
+| [docs/index.html](docs/index.html) | What qemu-sil is and what it aims to do |
+| [docs/what-it-supports.html](docs/what-it-supports.html) | Boards, lab actions, formats, and stack |
+| [docs/status.html](docs/status.html) | Where the client and the QEMU models stand today |
+| [docs/getting-started.html](docs/getting-started.html) | Short path to a first SIL session |
+| [docs/usecases/duty-cycle.html](docs/usecases/duty-cycle.html) | Measure a signal's duty cycle with a real firmware |
+| [docs/usecases/](docs/usecases/index.html) | Use cases |
+| [docs/gaps.html](docs/gaps.html) | Open gaps in both repositories |
+| [docs/architecture.html](docs/architecture.html) | The two repositories, the crates, and the data path |
+| [docs/building.html](docs/building.html) | Building, make targets and path overrides, using the client from a QEMU tree |
+| [docs/compatibility.html](docs/compatibility.html) | QEMU commits and protocol version |
+| [docs/capabilities.html](docs/capabilities.html) | Status of each CLI command: implemented, verified, partial, planned |
+| [docs/fidelity.html](docs/fidelity.html) | Model limits that results inherit |
+| [docs/protocol.html](docs/protocol.html) | The protocol as the client uses it |
+| [docs/development.html](docs/development.html) | Commit rules, CI, licensing |
 | [CHANGELOG.md](CHANGELOG.md) | Changes |
 | [HANDOFF.md](HANDOFF.md) | Handoff notes and the open-item list (items 1-19) |
 | [plans/qemu-sil-development-plan.html](plans/qemu-sil-development-plan.html) | Development plan, Phases 0-20 |
@@ -357,4 +360,4 @@ Published site (GitHub Pages):
 ## License
 
 GPL-2.0-or-later. See [LICENSE](LICENSE) and
-[docs/development.md](docs/development.md#license) for its provenance.
+[docs/development.html](docs/development.html#license) for its provenance.
