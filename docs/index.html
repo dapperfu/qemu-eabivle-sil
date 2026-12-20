@@ -44,8 +44,8 @@
   the safety modules and the networks (merged at <code>a68ac77cbb</code>),
   so unmodified NXP examples run past their clock setup. An NXP FlexPWM
   example measured <strong>50.000 % duty at 2441.406 Hz</strong> on PA10,
-  exactly as its source says. Strict mode is not usable from the client
-  yet. Details on <a href="status.html">Status</a>; open work on
+  exactly as its source says, and the same run repeats bit for bit under
+  strict lockstep. Details on <a href="status.html">Status</a>; open work on
   <a href="gaps.html">Gaps</a>.
 </div>
 
@@ -110,7 +110,7 @@ executed, and against what.</p>
   <tbody>
     <tr><td>2026-12-19</td><td><a href="usecases/duty-cycle.html">FlexPWM duty cycle</a>: NXP <code>SGEN_FlexPWM_MPC5744P</code>, <code>capture</code> + <code>measure pin</code> + <code>examples/flexpwm_duty.yaml</code></td><td><code>qemu-system-e200</code> at <code>a68ac77cbb</code></td><td class="ok">PA10 50.000 %, 2441.406 Hz, zero jitter</td></tr>
     <tr><td>2026-12-19</td><td>QEMU fork suites: <code>check-qtest-e200</code>, <code>tests/e200</code> <code>check</code>, <code>check-devkit</code>, <code>check-sil</code></td><td><code>a68ac77cbb</code></td><td class="ok">42 pass / 0 fail / 2 skip; all guest suites pass on three cores</td></tr>
-    <tr><td>2026-12-19</td><td><code>make check-determinism</code></td><td><code>a68ac77cbb</code></td><td class="bad">Fails: strict mode needs <code>map_hash</code>, which the client does not send</td></tr>
+    <tr><td>2026-12-19</td><td><code>make check-determinism</code></td><td><code>a68ac77cbb</code></td><td class="ok">Two strict runs, 12 195 records each, identical (after adding <code>--map-hash</code>)</td></tr>
     <tr><td>2026-12-19</td><td><code>make check</code> (all client unit and fake-bridge tests)</td><td>client <code>main</code></td><td class="ok">Pass</td></tr>
     <tr><td>2026-12-09</td><td><a href="blink-realtime.html">Blink6 on the host clock</a>, five LED pads, 8 s free capture</td><td><code>qemu-system-ppc</code> of that date</td><td class="ok">Each rate within 0.15 % of the firmware's</td></tr>
     <tr><td>2026-12-08</td><td><code>make check-sil</code> smoke test</td><td>QEMU 11.1.92 at <code>9dea69cf2b</code> (+ local changes)</td><td class="ok">7 of 7</td></tr>
