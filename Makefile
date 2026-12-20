@@ -20,7 +20,7 @@
 #   make clean
 #
 # Every path below can be overridden on the command line (plan Phase 1),
-# for example: make check-sil QEMU_BIN=/path/to/qemu-system-ppc
+# for example: make check-sil QEMU_BIN=/path/to/qemu-system-e200
 #
 # Exit status of a recipe: 0 pass, 1 test failure, 77 missing dependency
 # (a tool, binary or checkout is absent; nothing was tested). make itself
@@ -32,7 +32,7 @@ sil_makefile_dir := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST))
 SIL_SRC ?= $(sil_makefile_dir)
 QEMU_SRC ?= /projects/qemu
 QEMU_BUILD ?= $(QEMU_SRC)/build-e200
-QEMU_BIN ?= $(QEMU_BUILD)/qemu-system-ppc
+QEMU_BIN ?= $(QEMU_BUILD)/qemu-system-e200
 
 CARGO ?= cargo
 # Keep Cargo output in this checkout even when the environment exports
@@ -211,7 +211,7 @@ check-sil: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
 	  echo "check-sil: missing dependency: QEMU_BIN=$(QEMU_BIN) is not an executable file" >&2; \
 	  echo "check-sil: build qemu-system-ppc from github.com/dapperfu/qemu" \
 	       "(branch e200-vle-mpc5744p; docs/building.html), then run" \
-	       "make check-sil QEMU_BIN=/path/to/qemu-system-ppc" >&2; \
+	       "make check-sil QEMU_BIN=/path/to/qemu-system-e200" >&2; \
 	  exit $(SIL_EXIT_MISSING); \
 	fi; \
 	if [ ! -x "$(SIL_BIN)" ]; then \
