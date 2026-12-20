@@ -60,10 +60,16 @@ short directory such as <code>/tmp</code>.</p>
   -icount shift=4,sleep=off \
   -display none -kernel firmware.elf
 </code></pre>
-<p>Leave <code>sil-strict=on</code> off for now: the client does not yet send the
-netlist hash that strict mode requires, so QEMU refuses its HELLO
-(<code>map_mismatch</code>). Use <code>--lockstep</code> on <code>capture</code> for repeatable timing;
-<code>test run</code> always runs in lockstep. See <a href="gaps.html">Gaps</a>.</p>
+<p>For runs that must be repeatable from the very first instruction, add
+<code>sil-strict=on</code> to <code>-M</code>: the machine then waits for a harness and runs
+only in lockstep. Strict mode checks the board's netlist hash, so pass it
+with the global <code>--map-hash</code> option. Read it once from a machine started
+without strict mode:</p>
+<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket /tmp/sil.sock info
+# DEVKIT-MPC5744P Rev. E1 (...), ..., map hash 5ba9b98e6deaec93
+target/release/qemu-eabivle-sil --socket /tmp/sil.sock --map-hash 5ba9b98e6deaec93 \
+    capture --pins PA10 --duration 20ms --lockstep --output run.jsonl
+</code></pre>
 <h2 id="drive-it-from-the-host">Drive it from the host</h2>
 <pre><code class="language-bash">target/release/qemu-eabivle-sil --socket /tmp/sil.sock info
 target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin list
