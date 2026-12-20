@@ -108,4 +108,4 @@ strictdoc-help:
 	@echo '(numbered requirements are immutable; an edit is a new UID with a'
 	@echo 'Parent link to the old one), run strictdoc-validate and'
 	@echo 'strictdoc-generate, commit the .sdoc and $(SDOC_HTML)/ together.'
-	@echo 'Code cites the latest UID: see docs/traceability.md.'
+	@echo 'Code cites the latest UID: see docs/traceability.html.'
