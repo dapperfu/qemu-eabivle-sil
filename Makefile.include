@@ -32,8 +32,8 @@ qemu_sil_include_dir := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LI
 SIL_SRC ?= $(qemu_sil_include_dir)
 SIL_CARGO ?= cargo
 # QEMU's top-level Makefile defines BUILD_DIR; the smoke test uses the
-# qemu-system-ppc built there unless QEMU_BIN says otherwise.
-QEMU_BIN ?= $(if $(BUILD_DIR),$(BUILD_DIR)/qemu-system-ppc)
+# qemu-system-e200 built there unless QEMU_BIN says otherwise.
+QEMU_BIN ?= $(if $(BUILD_DIR),$(BUILD_DIR)/qemu-system-e200)
 
 define qemu_sil_require
 @case '$(SIL_SRC)' in /*) ;; *) \
