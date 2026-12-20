@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DMA_0, DMAMUX_0/1 eDMA and channel multiplexers — qemu-eabivle-sil</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="../index.html">qemu-eabivle-sil</a>
+<a href="../index.html">Home</a>
+<a href="../status.html">Status</a>
+<a href="../peripherals/index.html" aria-current="page">Peripherals</a>
+<a href="../getting-started.html">Getting started</a>
+<a href="../usecases/duty-cycle.html">Duty cycle</a>
+<a href="../what-it-supports.html">Supports</a>
+<a href="../capabilities.html">Capabilities</a>
+<a href="../gaps.html">Gaps</a>
+<a href="../fidelity.html">Fidelity</a>
+<a href="../building.html">Building</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../protocol.html">Protocol</a>
+<a href="../harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<p class="crumb"><a href="index.html">Peripherals</a> / Communication</p>
+<h1>DMA_0, DMAMUX_0/1 — eDMA and channel multiplexers</h1>
+<p><span class="badge ok">Modelled</span> As of <strong>2026-12-20</strong>, QEMU fork branch <code>e200-vle-mpc5744p</code>
+at <a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/a68ac77cbb204632378cef2e5157a70c08fe256a"><code>a68ac77cbb</code></a>.
+Checked by the fork's own tests, not against a board.</p>
+<table>
+<tbody>
+<tr><th>Base address</th><td><code>0xFC0A0000; 0xFFF6C000, 0xFBF6C000</code></td></tr>
+<tr><th>MPC5744PRM Rev. 6</th><td>chapter 22, 23</td></tr>
+<tr><th>QOM path</th><td><code>/machine/soc/dma_0, dmamux_0, dmamux_1</code></td></tr>
+<tr><th>Model source</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/hw/dma/mpc5744p_edma.c"><code>hw/dma/mpc5744p_edma.c</code></a></td></tr>
+<tr><th>qtest</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/tests/qtest/mpc5744p-edma-test.c"><code>mpc5744p-edma-test.c</code></a></td></tr>
+</tbody>
+</table>
+<h2 id="modelled">Modelled</h2>
+<ul>
+<li>32 channels: TCD minor/major loops, offsets, modulo, channel links, scatter/gather</li>
+<li>Fixed and round-robin arbitration, configuration and bus errors, interrupts</li>
+<li>DMAMUX routing from Tables 7-18/7-19, always-on slots, periodic trigger mode</li>
+<li>qtest runs DSPI to memory and memory to memory transfers</li>
+</ul>
+<h2 id="not-modelled">Not modelled or open</h2>
+<ul>
+<li>A minor loop runs whole in no time (no preemption, <code>ACTIVE</code> reads 0)</li>
+<li>Master ID replication, debug stall, TCD RAM ECC</li>
+<li>Not wired: LINFlexD DMA, ADC_1 DMA, PIT triggers</li>
+</ul>
+<p class="pager"><a href="dspi.html">&larr; DSPI_0 to DSPI_3</a>
+<a href="fccu.html">FCCU &rarr;</a></p>
+
+</main>
+</body>
+</html>
