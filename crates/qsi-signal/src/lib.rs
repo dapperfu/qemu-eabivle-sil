@@ -554,9 +554,7 @@ pub fn expand_noise(
     let mut out = Vec::with_capacity(samples as usize);
     for k in 0..samples {
         // LCG (Numerical Recipes); reproducible across hosts.
-        state = state
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1);
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
         let unit = (state >> 33) as i64; // 0..2^31
         let span = amplitude_uv.saturating_mul(2).max(1);
         let delta = (unit % (span + 1)) - amplitude_uv;
