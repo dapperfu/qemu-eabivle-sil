@@ -986,6 +986,20 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SSS005
 
+[REQUIREMENT]
+UID: SRS085
+STATUS: Draft
+TITLE: FCCU fault inputs as scenario fault targets
+STATEMENT: >>>
+The client shall resolve ``fccu:ncf:N``, for N from 0 to 74 written without leading zeros, as a fault-only signal with no net on a READY whose ``soc`` is MPC5744P, and shall refuse it on any other SoC or out-of-range N, so that a scenario ``fault`` stimulus can assert and release an FCCU non-critical fault input.
+<<<
+COMMENT: >>>
+Acceptance: unit tests show that ``fccu:ncf:3`` resolves to protocol id ``fccu:ncf:3`` with no net and not drivable, that ``fccu:ncf:75``, ``fccu:ncf:03`` and ``fccu:ncf:x`` are refused, and that an MPC5748G READY refuses ``fccu:ncf:3``. READY does not list the FCCU inputs; the bridge checks N against the FCCU's ``num-ncf`` again (``docs/system/ppc/e200-sil.rst``).
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS008
+
 [[/SECTION]]
 
 [[SECTION]]

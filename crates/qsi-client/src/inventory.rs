@@ -225,6 +225,8 @@ pub enum Endpoint {
     Pad,
     Part,
     Led,
+    /// An on-chip fault input (`fccu:ncf:N`): FAULT only, no net.
+    FaultInput,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -296,6 +298,9 @@ impl Inventory {
         }
         if let Some(rest) = name.strip_prefix("led:") {
             return self.by_led(name, rest);
+        }
+        if let Some(rest) = name.strip_prefix("fccu:ncf:") {
+            return self.by_fccu_ncf(name, rest);
         }
 
         let mut hits: Vec<Resolved> = Vec::new();
@@ -457,6 +462,35 @@ impl Inventory {
         {
             Some(p) => Ok(self.part_resolved(p)),
             None => Err(missing(original, &self.ready)),
+        }
+    }
+
+    /// An FCCU non-critical fault input. READY does not list them; the
+    /// bridge accepts `fccu:ncf:N` on an SoC with an FCCU (the MPC5744P,
+    /// 75 inputs) and checks N itself.
+    /* Implements: SRS085 */
+    fn by_fccu_ncf(&self, original: &str, num: &str) -> Result<Resolved, ResolveError> {
+        const MPC5744P_NUM_NCF: u32 = 75;
+        if !self.ready.soc.eq_ignore_ascii_case("MPC5744P") {
+            return Err(ResolveError {
+                name: original.into(),
+                reason: format!("SoC {} has no FCCU fault inputs", self.ready.soc),
+            });
+        }
+        match num.parse::<u32>() {
+            Ok(n) if n < MPC5744P_NUM_NCF && num == n.to_string() => Ok(Resolved {
+                id: format!("fccu:ncf:{n}"),
+                net: None,
+                pad: None,
+                lqfp: None,
+                ball: None,
+                kind: Endpoint::FaultInput,
+                drivable: false,
+            }),
+            _ => Err(ResolveError {
+                name: original.into(),
+                reason: format!("fccu:ncf:N needs N from 0 to {}", MPC5744P_NUM_NCF - 1),
+            }),
         }
     }
 
@@ -723,5 +757,25 @@ mod tests {
         assert!(!inv.pin("led:D7-red").unwrap().drivable);
         assert!(inv.pin("part:SW1").unwrap().drivable);
         assert!(inv.pin("nope").is_err());
+    }
+
+    /* Verifies: SRS085 */
+    #[test]
+    fn resolves_fccu_fault_inputs() {
+        let inv = sample();
+        let ncf = inv.pin("fccu:ncf:3").unwrap();
+        assert_eq!(ncf.id, "fccu:ncf:3");
+        assert_eq!(ncf.kind, Endpoint::FaultInput);
+        assert!(ncf.net.is_none() && !ncf.drivable);
+        assert!(inv.pin("fccu:ncf:0").is_ok());
+        assert!(inv.pin("fccu:ncf:74").is_ok());
+        assert!(inv.pin("fccu:ncf:75").is_err());
+        assert!(inv.pin("fccu:ncf:03").is_err());
+        assert!(inv.pin("fccu:ncf:x").is_err());
+
+        let mut v = ready_json();
+        v["soc"] = serde_json::json!("MPC5748G");
+        let other = Inventory::from_ready(Ready::from_value(&v).unwrap());
+        assert!(other.pin("fccu:ncf:3").is_err());
     }
 }

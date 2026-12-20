@@ -179,6 +179,8 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS084","_LINK":"SRS084" },
 
+  {"UID":"SRS085","_LINK":"SRS085" },
+
   {"_LINK":"3.2.14-Distributed-harness" },
 
   {"UID":"SRS066","_LINK":"SRS066" },
@@ -668,6 +670,8 @@ window.StrictDoc.project.map = {
   {"UID":"STD054","_LINK":"STD054" },
 
   {"UID":"STD084","_LINK":"STD084" },
+
+  {"UID":"STD085","_LINK":"STD085" },
 
   {"_LINK":"4.9-Errors-outcomes-and-constraints" },
 

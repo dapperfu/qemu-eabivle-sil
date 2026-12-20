@@ -897,6 +897,20 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SRS084
 
+[REQUIREMENT]
+UID: STD085
+STATUS: Draft
+TITLE: FCCU fault input names resolve
+STATEMENT: >>>
+``fccu:ncf:N`` shall resolve as a fault-only signal for N from 0 to 74 on an MPC5744P READY, and shall be refused for N out of range, with leading zeros, not a number, or on another SoC.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-client resolves_fccu_fault_inputs``. End to end: ``examples/periph_selftest.yaml`` with ``firmware/periph_selftest`` holds ``fccu:ncf:3`` high and sees NCF_S0[3] on J1-12.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS085
+
 [[/SECTION]]
 
 [[SECTION]]

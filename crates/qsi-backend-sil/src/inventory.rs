@@ -235,6 +235,10 @@ fn signal(ready: &Ready, name: SignalName, r: Resolved) -> Signal {
         Endpoint::Net => EndpointKind::Net,
         Endpoint::Pad => EndpointKind::Pad,
         Endpoint::Led => EndpointKind::Led,
+        // An FCCU fault input: FAULT only, no net (fccu:ncf:N).
+        Endpoint::FaultInput => EndpointKind::Part {
+            kind: "fault_input".into(),
+        },
         Endpoint::Connector => EndpointKind::Connector {
             role: ready
                 .conns
