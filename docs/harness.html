@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qemu-harness · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html" aria-current="page">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>qemu-harness</h1>
+<p>Virtual wiring harness and breadboard for multi-instance e200 SIL.</p>
+<p>Where <a href="architecture.html"><code>qemu-sil</code></a> is laboratory equipment for one controller,
+<code>qemu-harness</code> connects several QEMU instances through a YAML netlist. Each
+controller keeps its own firmware ELF, machine and SIL socket. Pin names come
+only from each instance's <code>READY</code> inventory.</p>
+<h2 id="crates">Crates</h2>
+<table>
+<thead>
+<tr>
+<th>Crate</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>qsi-harness</code></td>
+<td>YAML schema, endpoint parse, digital 0/1/Z/X resolve, READY resolve</td>
+</tr>
+<tr>
+<td><code>qsi-orchestrator</code></td>
+<td>Spawn or attach QEMU, SocketCAN iface checks, reset, failure isolation</td>
+</tr>
+<tr>
+<td><code>qsi-scheduler</code></td>
+<td>Free-running and fixed-step barriers, namespaced capture</td>
+</tr>
+<tr>
+<td><code>qemu-harness</code></td>
+<td>CLI (<code>validate</code>, <code>up</code>, <code>down</code>, <code>ps</code>, <code>net</code>, …)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="quick-start">Quick start</h2>
+<pre><code class="language-bash">cargo build -p qemu-harness
+qemu-harness validate examples/harness/gpio-loopback/harness.yaml
+# with QEMU_BIN and firmware ELFs:
+qemu-harness up examples/harness/gpio-loopback/harness.yaml
+</code></pre>
+<p>See <a href="harness-schema.html">harness-schema.md</a>, <a href="harness-signals.html">harness-signals.md</a>
+and <a href="harness-timing.html">harness-timing.md</a>.</p>
+<h2 id="signal-model">Signal model</h2>
+<p>Connections are <strong>signals</strong>: named shared conductors. Terminals <strong>join</strong> a
+signal and see the same logical state (<code>logic</code>: 0/1/Z/X, or <code>value</code>: an ideal
+scalar). Direction is not part of the wire. Shared buses such as CAN are
+<strong>media</strong>, not jumper strips. Full vocabulary and the mapping from today's
+<code>nets</code> / <code>buses</code> fields are in <a href="harness-signals.html">harness-signals.md</a>.</p>
+<h2 id="boundaries">Boundaries</h2>
+<ul>
+<li>No guest memory or register poke path for coupling.</li>
+<li>No second pin database.</li>
+<li>No <code>sudo</code>: SocketCAN interfaces must already exist and be up.</li>
+<li>Event-synchronized mode and LIN/UART/SPI/I²C harness buses are refused explicitly.</li>
+<li>Electrical circuit simulation is out of scope (<code>kind: logic</code> or <code>value</code> only).</li>
+</ul>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
