@@ -40,7 +40,7 @@ instrument that can later drive the same claims on the real DEVKIT.
 - The **CAN encoder** (`can bridge`, `crates/qsi-can`) is the one
   exception, and a separate path from `canbusN`: it carries CAN as levels
   on a controller's TX and RX pads over the SIL socket and binds its own
-  SocketCAN interface. See `docs/can-encoder.md`, including what QEMU
+  SocketCAN interface. See `docs/can-encoder.html`, including what QEMU
   must still provide before FlexCAN can use it.
 - This work is **fork-only**. QEMU does not accept AI-generated
   contributions (`docs/devel/code-provenance.rst`). Do not prepare
@@ -221,7 +221,7 @@ feature-complete SIL plan). Docs that still said otherwise were stale.
 
 ## Status: still needs doing
 
-Living list: [docs/gaps.md](docs/gaps.md).
+Living list: [docs/gaps.html](docs/gaps.html).
 
 ### Closed by feature-complete SIL merges
 
@@ -237,7 +237,7 @@ Living list: [docs/gaps.md](docs/gaps.md).
 
 ### Still open
 
-See [docs/gaps.md](docs/gaps.md). Notably: scenario YAML bus actions,
+See [docs/gaps.html](docs/gaps.html). Notably: scenario YAML bus actions,
 broader UID coverage, PulseView/GTKWave validation, physical HIL
 (deferred), and remaining SoC gaps (some `periph` pads; UART/CAN stay on
 QEMU transports per SSS019).
@@ -301,7 +301,7 @@ make -C tests/e200 check-sil
 | `Cargo.toml` | Workspace members + shared deps |
 | `Makefile` | Standalone Cargo targets |
 | `Makefile.include` | Meant for QEMU top-level include; hardcodes `tools/qemu-sil` |
-| `docs/protocol.md` | Short client note; link to `e200-sil.rst` is stale |
+| `docs/protocol.html` | Short client note; link to `e200-sil.rst` is stale |
 | `examples/analog_control.yaml` | Only declarative scenario |
 | `crates/qemu-sil/src/{cli,main}.rs` | CLI tree and command implementations |
 | `crates/qsi-protocol/src/{frame,request,units}.rs` | Codec |
