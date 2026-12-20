@@ -1,0 +1,82 @@
+# e200 fork only. Example scenario for qemu-eabivle-sil test run.
+#
+# Firmware: firmware/periph_selftest (this repository), built with
+# make -C firmware/periph_selftest. It exercises eTimer_0, STM_0, CRC_0,
+# DMA_0 and the FCCU and reports each on a header pin, because the harness
+# sees pins only:
+#
+#   J5-1  (PA0) eTimer_0 channel 0 PWM: 16 kHz, low 666 / high 334 counts
+#               of the 16 MHz MOTC_CLK, 33.4 % high.
+#   J1-6  (PA5) STM_0 channel 0 compare every 1 ms toggles the pin:
+#               500 Hz, 50 %.
+#   J1-8  (PA6) high: CRC_0 gave the CRC-32 and CRC-CCITT check values of
+#               "123456789".
+#   J1-10 (PA7) high: a 64-byte memory-to-memory copy on DMA_0 channel 0
+#               was exact.
+#   J1-12 (PA8) follows the FCCU status bit NCF_S0[3]. The harness holds
+#               fccu:ncf:3 stuck high from 20 ms to 40 ms.
+#
+# Start QEMU with the image and the SIL chardev, then run this file:
+#   qemu-system-e200 -M devkit-mpc5744p,sil=sil \
+#     -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
+#     -icount shift=4,sleep=off -display none \
+#     -kernel firmware/periph_selftest/build/periph_selftest.elf
+#   qemu-eabivle-sil test run examples/periph_selftest.yaml
+version: 2
+name: periph_selftest
+description: eTimer, STM, FCCU, CRC and DMA seen through header pins.
+timebase: simulation
+quantum: 1ms
+duration: 60ms
+
+requires:
+  machine: devkit-mpc5744p
+  capabilities: [digital.observe, pwm.measure, fault.schedule]
+  pins: [J5-1, J1-6, J1-8, J1-10, J1-12]
+  on_missing: skip
+
+aliases:
+  ETIMER_PWM: J5-1
+  STM_TICK: J1-6
+  CRC_OK: J1-8
+  DMA_OK: J1-10
+  FCCU_NCF3: J1-12
+
+capture:
+  channels: [ETIMER_PWM, STM_TICK, CRC_OK, DMA_OK, FCCU_NCF3]
+  output: periph_selftest.vcd
+
+stimuli:
+  - at: 20ms
+    fault: {pin: fccu:ncf:3, type: stuck_high, duration: 20ms}
+
+assertions:
+  - name: etimer_pwm
+    window: {start: 10ms, end: 19ms}
+    pwm:
+      pin: ETIMER_PWM
+      active: high
+      duty_cycle: {min: 32%, max: 35%}
+      frequency: {min: 15900Hz, max: 16100Hz}
+  - name: stm_compare_tick
+    window: {start: 10ms, end: 50ms}
+    pwm:
+      pin: STM_TICK
+      active: high
+      duty_cycle: {min: 49%, max: 51%}
+      frequency: {min: 495Hz, max: 505Hz}
+  - name: crc_check_values
+    window: {start: 5ms, end: 60ms}
+    digital: {pin: CRC_OK, equals: high}
+  - name: dma_copy_exact
+    window: {start: 5ms, end: 60ms}
+    digital: {pin: DMA_OK, equals: high}
+  - name: fccu_idle
+    window: {start: 5ms, end: 19ms}
+    digital: {pin: FCCU_NCF3, equals: low}
+  - name: fccu_ncf3_seen
+    window: {start: 21ms, end: 39ms}
+    digital: {pin: FCCU_NCF3, equals: high}
+
+teardown:
+  - release_all: true
