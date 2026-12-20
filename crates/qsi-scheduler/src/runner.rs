@@ -66,7 +66,10 @@ impl Scheduler {
     /// Advance one fixed-step quantum (or free-running drain+forward).
     // Implements: SRS074
     // Implements: SRS075
-    pub async fn step_quantum(&mut self, orch: &mut Orchestrator) -> Result<StepResult, SchedulerError> {
+    pub async fn step_quantum(
+        &mut self,
+        orch: &mut Orchestrator,
+    ) -> Result<StepResult, SchedulerError> {
         if self.paused {
             return Err(SchedulerError::Message("scheduler is paused".into()));
         }
