@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peripherals — qemu-eabivle-sil</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="../index.html">qemu-eabivle-sil</a>
+<a href="../index.html">Home</a>
+<a href="../status.html">Status</a>
+<a href="../peripherals/index.html" aria-current="page">Peripherals</a>
+<a href="../getting-started.html">Getting started</a>
+<a href="../usecases/duty-cycle.html">Duty cycle</a>
+<a href="../what-it-supports.html">Supports</a>
+<a href="../capabilities.html">Capabilities</a>
+<a href="../gaps.html">Gaps</a>
+<a href="../fidelity.html">Fidelity</a>
+<a href="../building.html">Building</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../protocol.html">Protocol</a>
+<a href="../harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Peripherals of the MPC5744P model</h1>
+<p>As of <strong>2026-12-20</strong>: what the <code>devkit-mpc5744p</code> machine models of each
+on-chip module, QEMU fork branch <code>e200-vle-mpc5744p</code> at
+<a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/a68ac77cbb204632378cef2e5157a70c08fe256a"><code>a68ac77cbb</code></a>.
+32 module pages; 21 are modelled for what firmware sees, the rest are partial or
+register files. Every page is from the model's source and qtests; none is checked against a board yet
+(<a href="../capabilities.html">Capabilities</a> explains the status words).</p>
+<p><span class="badge ok">Modelled</span> firmware sees the documented behaviour, within the limits listed.
+<span class="badge warn">Partial</span> part of the function. <span class="badge warn">Registers only</span>
+registers and flags without the function behind them.</p>
+<h2 id="core-and-system">Core and system</h2>
+<table>
+<thead><tr><th>Module</th><th>Status</th><th>Base</th><th>RM ch.</th><th>qtest</th></tr></thead>
+<tbody>
+<tr><td><a href="intc.html">INTC_0</a> — Interrupt controller</td><td><span class="badge ok">Modelled</span></td><td><code>0xFC040000</code></td><td>21</td><td>yes</td></tr>
+<tr><td><a href="siul2.html">SIUL2</a> — Pads, GPIO and external interrupts</td><td><span class="badge ok">Modelled</span></td><td><code>0xFFFC0000</code></td><td>16</td><td>yes</td></tr>
+<tr><td><a href="sscm.html">SSCM</a> — System status and boot</td><td><span class="badge ok">Modelled</span></td><td><code>0xFFFF8000</code></td><td>56</td><td>yes</td></tr>
+</tbody>
+</table>
+<h2 id="timers">Timers</h2>
+<table>
+<thead><tr><th>Module</th><th>Status</th><th>Base</th><th>RM ch.</th><th>qtest</th></tr></thead>
+<tbody>
+<tr><td><a href="pit.html">PIT_0</a> — Periodic interrupt timer</td><td><span class="badge ok">Modelled</span></td><td><code>0xFFF84000</code></td><td>44</td><td>yes</td></tr>
+<tr><td><a href="stm.html">STM_0</a> — System timer module</td><td><span class="badge ok">Modelled</span></td><td><code>0xFC068000</code></td><td>42</td><td>yes</td></tr>
+<tr><td><a href="swt.html">SWT_0</a> — Software watchdog</td><td><span class="badge ok">Modelled</span></td><td><code>0xFC050000</code></td><td>43</td><td>yes</td></tr>
+<tr><td><a href="etimer.html">eTimer_0 to eTimer_2</a> — Enhanced motor control timer</td><td><span class="badge ok">Modelled</span></td><td><code>0xFBC20000, 0xFFC24000, 0xFBC28000</code></td><td>39</td><td>yes</td></tr>
+</tbody>
+</table>
+<h2 id="motor-control-and-analog">Motor control and analog</h2>
+<table>
+<thead><tr><th>Module</th><th>Status</th><th>Base</th><th>RM ch.</th><th>qtest</th></tr></thead>
+<tbody>
+<tr><td><a href="flexpwm.html">FlexPWM_0, FlexPWM_1</a> — Motor control PWM</td><td><span class="badge ok">Modelled</span></td><td><code>0xFBC00000, 0xFFC04000</code></td><td>40</td><td>yes</td></tr>
+<tr><td><a href="ctu.html">CTU_0, CTU_1</a> — Cross triggering unit</td><td><span class="badge ok">Modelled</span></td><td><code>0xFBC10000, 0xFFC14000</code></td><td>41</td><td>yes</td></tr>
+<tr><td><a href="sgen.html">SGEN_0</a> — Sine wave generator</td><td><span class="badge warn">Registers only</span></td><td><code>0xFBC40000</code></td><td>38</td><td>—</td></tr>
+<tr><td><a href="adc.html">ADC_0 to ADC_3</a> — Analog-to-digital converters</td><td><span class="badge ok">Modelled</span></td><td><code>0xFBE00000, 0xFFE04000, 0xFBE08000, 0xFFE0C000</code></td><td>36</td><td>yes</td></tr>
+</tbody>
+</table>
+<h2 id="communication">Communication</h2>
+<table>
+<thead><tr><th>Module</th><th>Status</th><th>Base</th><th>RM ch.</th><th>qtest</th></tr></thead>
+<tbody>
+<tr><td><a href="linflexd.html">LINFlexD_0, LINFlexD_1</a> — UART and LIN</td><td><span class="badge warn">Partial</span></td><td><code>0xFBE84000, 0xFFE90000</code></td><td>52</td><td>yes</td></tr>
+<tr><td><a href="flexcan.html">FlexCAN_0 to FlexCAN_2</a> — CAN controllers</td><td><span class="badge warn">Partial</span></td><td><code>0xFFEC0000, 0xFFEC4000, 0xFFEC8000</code></td><td>45</td><td>yes</td></tr>
+<tr><td><a href="dspi.html">DSPI_0 to DSPI_3</a> — SPI</td><td><span class="badge ok">Modelled</span></td><td><code>0xFFE70000, 0xFFE74000, 0xFBE70000, 0xFBE74000</code></td><td>49</td><td>yes</td></tr>
+<tr><td><a href="edma.html">DMA_0, DMAMUX_0/1</a> — eDMA and channel multiplexers</td><td><span class="badge ok">Modelled</span></td><td><code>0xFC0A0000; 0xFFF6C000, 0xFBF6C000</code></td><td>22, 23</td><td>yes</td></tr>
+</tbody>
+</table>
+<h2 id="safety">Safety</h2>
+<table>
+<thead><tr><th>Module</th><th>Status</th><th>Base</th><th>RM ch.</th><th>qtest</th></tr></thead>
+<tbody>
+<tr><td><a href="fccu.html">FCCU</a> — Fault collection and control unit</td><td><span class="badge ok">Modelled</span></td><td><code>0xFBF58000</code></td><td>69</td><td>yes</td></tr>
+<tr><td><a href="memu.html">MEMU</a> — Memory error management unit</td><td><span class="badge ok">Modelled</span></td><td><code>0xFFF50000</code></td><td>68</td><td>yes</td></tr>
+<tr><td><a href="eim.html">EIM</a> — Error injection module</td><td><span class="badge warn">Partial</span></td><td><code>0xFC07C000</code></td><td>24</td><td>—</td></tr>
+<tr><td><a href="stcu2.html">STCU2</a> — Self-test control unit</td><td><span class="badge warn">Partial</span></td><td><code>0xFFF44000</code></td><td>70</td><td>yes</td></tr>
+<tr><td><a href="crc.html">CRC_0</a> — CRC unit</td><td><span class="badge ok">Modelled</span></td><td><code>0xFFF64000</code></td><td>67</td><td>yes</td></tr>
+<tr><td><a href="smpu.html">SMPU_0</a> — System memory protection unit</td><td><span class="badge warn">Partial</span></td><td><code>0xFC010000</code></td><td>20</td><td>yes</td></tr>
+<tr><td><a href="xbic.html">XBIC_0, XBIC_1</a> — Crossbar integrity checkers</td><td><span class="badge warn">Registers only</span></td><td><code>0xFC018000, 0xFC034000</code></td><td>18</td><td>yes</td></tr>
+</tbody>
+</table>
+<h2 id="clocks-modes-and-reset">Clocks, modes and reset</h2>
+<table>
+<thead><tr><th>Module</th><th>Status</th><th>Base</th><th>RM ch.</th><th>qtest</th></tr></thead>
+<tbody>
+<tr><td><a href="mc-me.html">MC_ME</a> — Mode entry</td><td><span class="badge ok">Modelled</span></td><td><code>0xFFFB8000</code></td><td>59</td><td>yes</td></tr>
+<tr><td><a href="mc-cgm.html">MC_CGM, XOSC, PLLDIG</a> — Clock generation</td><td><span class="badge ok">Modelled</span></td><td><code>0xFFFB0000</code></td><td>25, 27-29</td><td>yes</td></tr>
+<tr><td><a href="mc-rgm.html">MC_RGM</a> — Reset generation</td><td><span class="badge ok">Modelled</span></td><td><code>0xFFFA8000</code></td><td>54</td><td>yes</td></tr>
+<tr><td><a href="pcu.html">MC_PCU, PMC</a> — Power control and management</td><td><span class="badge warn">Registers only</span></td><td><code>0xFFFA0000, 0xFFFA0400</code></td><td>57, 58</td><td>yes</td></tr>
+<tr><td><a href="cmu.html">CMU_0 to CMU_4</a> — Clock monitor units</td><td><span class="badge ok">Modelled</span></td><td><code>see Table 13-6</code></td><td>26</td><td>yes</td></tr>
+<tr><td><a href="wkpu.html">WKPU</a> — Wakeup unit</td><td><span class="badge warn">Partial</span></td><td><code>0xFFF98000</code></td><td>72</td><td>yes</td></tr>
+</tbody>
+</table>
+<h2 id="networks">Networks</h2>
+<table>
+<thead><tr><th>Module</th><th>Status</th><th>Base</th><th>RM ch.</th><th>qtest</th></tr></thead>
+<tbody>
+<tr><td><a href="enet.html">ENET_0</a> — Ethernet</td><td><span class="badge ok">Modelled</span></td><td><code>0xFC0B0000</code></td><td>53</td><td>yes</td></tr>
+<tr><td><a href="flexray.html">FLEXRAY_0</a> — FlexRay</td><td><span class="badge warn">Partial</span></td><td><code>0xFFE50000</code></td><td>50</td><td>yes</td></tr>
+<tr><td><a href="sent.html">SRX_0, SRX_1</a> — SENT receivers</td><td><span class="badge ok">Modelled</span></td><td><code>0xFFE5C000, 0xFBE5C000</code></td><td>51</td><td>yes</td></tr>
+<tr><td><a href="zipwire.html">SIPI_0, LFAST_0</a> — Zipwire (SIPI over LFAST)</td><td><span class="badge warn">Partial</span></td><td><code>0xFFFD0000, 0xFFFD8000</code></td><td>47, 48</td><td>yes</td></tr>
+</tbody>
+</table>
+<h2 id="not-modelled">Not modelled</h2>
+<p>These are unimplemented-device slots: accesses are logged with <code>-d unimp</code> and read 0.</p>
+<ul>
+<li>PFLASH, PRAMC, PCM (register stubs)</li>
+<li>C55FMC flash controller: no program or erase</li>
+<li>PBRIDGE_0/1, XBAR_0</li>
+<li>BAM</li>
+<li>Nexus/JTAG, lockstep checker core</li>
+</ul>
+<p>Open items common to several modules (NMI on the core, SWT to FCCU, clocks from MC_CGM) are on
+<a href="../status.html">Status</a>; items blocked on documents or hardware on <a href="../gaps.html">Gaps</a>.</p>
+
+</main>
+</body>
+</html>
