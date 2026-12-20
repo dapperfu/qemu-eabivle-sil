@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSCM System status and boot — qemu-eabivle-sil</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="../index.html">qemu-eabivle-sil</a>
+<a href="../index.html">Home</a>
+<a href="../status.html">Status</a>
+<a href="../peripherals/index.html" aria-current="page">Peripherals</a>
+<a href="../getting-started.html">Getting started</a>
+<a href="../usecases/duty-cycle.html">Duty cycle</a>
+<a href="../what-it-supports.html">Supports</a>
+<a href="../capabilities.html">Capabilities</a>
+<a href="../gaps.html">Gaps</a>
+<a href="../fidelity.html">Fidelity</a>
+<a href="../building.html">Building</a>
+<a href="../architecture.html">Architecture</a>
+<a href="../protocol.html">Protocol</a>
+<a href="../harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<p class="crumb"><a href="index.html">Peripherals</a> / Core and system</p>
+<h1>SSCM — System status and boot</h1>
+<p><span class="badge ok">Modelled</span> As of <strong>2026-12-20</strong>, QEMU fork branch <code>e200-vle-mpc5744p</code>
+at <a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/a68ac77cbb204632378cef2e5157a70c08fe256a"><code>a68ac77cbb</code></a>.
+Checked by the fork's own tests, not against a board.</p>
+<table>
+<tbody>
+<tr><th>Base address</th><td><code>0xFFFF8000</code></td></tr>
+<tr><th>MPC5744PRM Rev. 6</th><td>chapter 56</td></tr>
+<tr><th>QOM path</th><td><code>/machine/soc/sscm</code></td></tr>
+<tr><th>Model source</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/hw/misc/mpc5744p_sscm.c"><code>hw/misc/mpc5744p_sscm.c</code></a></td></tr>
+<tr><th>qtest</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/tests/qtest/mpc5744p-boot-test.c"><code>mpc5744p-boot-test.c</code></a></td></tr>
+</tbody>
+</table>
+<h2 id="modelled">Modelled</h2>
+<ul>
+<li>Boot sector search over the eight locations of Table 5-4; <code>STATUS</code> and <code>PSA</code> report it</li>
+<li>Without a valid sector and without <code>-kernel</code>, the core halts as in static mode</li>
+</ul>
+<h2 id="not-modelled">Not modelled or open</h2>
+<ul>
+<li>BAM serial boot</li>
+<li>DCF records beyond defaults</li>
+</ul>
+<p class="pager"><a href="wkpu.html">&larr; WKPU</a>
+<a href="enet.html">ENET_0 &rarr;</a></p>
+
+</main>
+</body>
+</html>
