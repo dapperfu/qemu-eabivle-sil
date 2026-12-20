@@ -5,7 +5,7 @@
 # Standalone repository github.com/dapperfu/qemu-eabivle-sil. It pairs
 # with the e200 QEMU fork (github.com/dapperfu/qemu, branch
 # e200-vle-mpc5744p) but does not need its source: building needs only
-# Cargo, and only check-sil needs a built qemu-system-ppc.
+# Cargo, and only check-sil needs a built qemu-system-e200.
 #
 #   make                  release CLI -> target/release/qemu-eabivle-sil
 #   make release          cargo build --workspace --release
@@ -209,7 +209,7 @@ fmt-fix:
 check-sil: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
 	@if [ ! -x "$(QEMU_BIN)" ]; then \
 	  echo "check-sil: missing dependency: QEMU_BIN=$(QEMU_BIN) is not an executable file" >&2; \
-	  echo "check-sil: build qemu-system-ppc from github.com/dapperfu/qemu" \
+	  echo "check-sil: build qemu-system-e200 from github.com/dapperfu/qemu-powerpc-e200-eabi" \
 	       "(branch e200-vle-mpc5744p; docs/building.html), then run" \
 	       "make check-sil QEMU_BIN=/path/to/qemu-system-e200" >&2; \
 	  exit $(SIL_EXIT_MISSING); \
