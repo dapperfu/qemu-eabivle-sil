@@ -1,0 +1,153 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What it supports · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html" aria-current="page">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>What it supports</h1>
+<p>Plain-language view of what qemu-sil covers today. For per-command status
+(implemented, verified, partial, planned), see <a href="capabilities.html">Capabilities</a>.</p>
+<h2 id="target">Target</h2>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Support</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Board</td>
+<td>NXP DEVKIT-MPC5744P (emulated in the e200 QEMU fork)</td>
+</tr>
+<tr>
+<td>Firmware under test</td>
+<td>The same ELF you would flash to the part</td>
+</tr>
+<tr>
+<td>Next board</td>
+<td>DEVKIT-MPC5748G SIL — planned</td>
+</tr>
+<tr>
+<td>Physical HIL backend</td>
+<td>Reserved in the HAL; not in scope for the current SIL-only work</td>
+</tr>
+</tbody>
+</table>
+<h2 id="laboratory-actions">Laboratory actions</h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>What you can do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Discovery</td>
+<td>List pads, connectors, nets, and parts from the emulator inventory</td>
+</tr>
+<tr>
+<td>Digital I/O</td>
+<td>Get, set, release, set many pins; watch edges</td>
+</tr>
+<tr>
+<td>Analog I/O</td>
+<td>Set and get voltages within the board I/O supply (3.3 V on DEVKIT-MPC5744P)</td>
+</tr>
+<tr>
+<td>Faults</td>
+<td>Inject faults on a virtual-time schedule</td>
+</tr>
+<tr>
+<td>Stimuli</td>
+<td>PWM, sine, ramp, pulse (and related waveforms) in virtual time</td>
+</tr>
+<tr>
+<td>Capture</td>
+<td>Record selected nets; lockstep or free-running</td>
+</tr>
+<tr>
+<td>Scenarios</td>
+<td>YAML test scenarios with assertions; JUnit output for CI</td>
+</tr>
+<tr>
+<td>Offline analysis</td>
+<td>Decode (I2C / SPI / UART / PWM), measure, trigger on captured traces</td>
+</tr>
+<tr>
+<td>Replay</td>
+<td>Drive nets from recorded traces in lockstep</td>
+</tr>
+<tr>
+<td>CAN (pin-level)</td>
+<td>Encode Classic CAN and bridge at TX/RX pad levels (separate from QEMU <code>canbusN</code>)</td>
+</tr>
+<tr>
+<td>Lifecycle</td>
+<td>QMP status, reset, continue, quit</td>
+</tr>
+</tbody>
+</table>
+<p>I2C and SPI: CLI transfers and faults, host device models that answer the
+controller, and scenario <code>i2c</code> / <code>spi</code> stimuli that play a transaction as
+timed drives. Routing through an on-SoC I2C module is still partial.</p>
+<h2 id="capture-and-export-formats">Capture and export formats</h2>
+<p>JSONL, CSV, VCD, native <code>.qsi</code>, and Sigrok <code>.sr</code>.</p>
+<h2 id="scenario-assertions">Scenario assertions</h2>
+<p>Digital state, rising and falling edges, edge count, PWM duty, frequency, and
+analog range — suitable for automated SIL checks in CI. Worked example:
+<a href="usecases/duty-cycle.html">Measure a duty cycle</a>.</p>
+<h2 id="stack">Stack</h2>
+<table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>Where it lives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SIL bridge, board nets, protocol authority</td>
+<td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/tree/e200-vle-mpc5744p">e200 QEMU fork</a></td>
+</tr>
+<tr>
+<td>Rust laboratory client (<code>qemu-eabivle-sil</code> and crates)</td>
+<td><a href="https://github.com/dapperfu/qemu-eabivle-sil">this repository</a></td>
+</tr>
+</tbody>
+</table>
+<p>The only runtime link between them is the protocol on a Unix socket. See
+<a href="architecture.html">Architecture</a> and <a href="protocol.html">Protocol</a>.</p>
+<h2 id="honest-limits">Honest limits</h2>
+<p>SIL results inherit the electrical and peripheral models in QEMU: ideal drivers,
+approximate thresholds and an ideal ADC. Hardware PWM (FlexPWM and eTimer) now
+reaches the pads, and most of the SoC is modelled (<a href="status.html">Status</a>), but a
+few modules and interconnects are still stubs. Treat SIL as a checkout instrument
+with known model limits — documented in <a href="fidelity.html">Fidelity</a> — not as a
+substitute for every silicon measurement.</p>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
