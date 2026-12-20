@@ -1,0 +1,93 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting started · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html" aria-current="page">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Getting started</h1>
+<p>Short path from a clean tree to a first SIL session. Full build options,
+path overrides and the <code>check-*</code> targets are in <a href="building.html">Building</a>.
+For a complete worked example with a real firmware, see
+<a href="usecases/duty-cycle.html">Measure a duty cycle</a>.</p>
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li>Rust 1.83 or later with Cargo, and GNU make</li>
+<li>A <code>qemu-system-e200</code> built from the e200 fork's <code>e200-vle-mpc5744p</code>
+branch (below). The DEVKIT machines live in the <code>e200-softmmu</code> target;
+<code>qemu-system-ppc</code> from the same tree does <strong>not</strong> have them.</li>
+<li>A firmware ELF for the DEVKIT-MPC5744P (the image you would flash)</li>
+</ul>
+<h2 id="build-qemu">Build QEMU</h2>
+<pre><code class="language-bash">git clone -b e200-vle-mpc5744p https://github.com/dapperfu/qemu-powerpc-e200-eabi qemu-e200
+cd qemu-e200
+./configure --target-list=e200-softmmu
+make -j&quot;$(nproc)&quot;        # -&gt; build/qemu-system-e200
+build/qemu-system-e200 -M help | grep devkit
+</code></pre>
+<h2 id="build-the-client">Build the client</h2>
+<pre><code class="language-bash">git clone https://github.com/dapperfu/qemu-eabivle-sil
+cd qemu-eabivle-sil
+make            # release CLI -&gt; target/release/qemu-eabivle-sil
+make check      # unit tests
+</code></pre>
+<h2 id="start-qemu-with-the-sil-bridge">Start QEMU with the SIL bridge</h2>
+<p>Unix socket paths must be shorter than 108 bytes, so keep the sockets in a
+short directory such as <code>/tmp</code>.</p>
+<pre><code class="language-bash">qemu-system-e200 \
+  -M devkit-mpc5744p,sil=sil \
+  -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
+  -qmp unix:/tmp/qmp.sock,server=on,wait=off \
+  -icount shift=4,sleep=off \
+  -display none -kernel firmware.elf
+</code></pre>
+<p>Leave <code>sil-strict=on</code> off for now: the client does not yet send the
+netlist hash that strict mode requires, so QEMU refuses its HELLO
+(<code>map_mismatch</code>). Use <code>--lockstep</code> on <code>capture</code> for repeatable timing;
+<code>test run</code> always runs in lockstep. See <a href="gaps.html">Gaps</a>.</p>
+<h2 id="drive-it-from-the-host">Drive it from the host</h2>
+<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket /tmp/sil.sock info
+target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin list
+target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin get net:PB_SW1
+</code></pre>
+<p>Capture, measure, scenarios and QMP lifecycle:</p>
+<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
+    capture --pins PA10,PA11 --duration 20ms --lockstep --output run.jsonl
+target/release/qemu-eabivle-sil measure pin --pin PA10 run.jsonl
+target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
+    test run examples/flexpwm_duty.yaml --junit results.xml
+target/release/qemu-eabivle-sil --qmp /tmp/qmp.sock qmp quit
+</code></pre>
+<p>Example scenarios live under <code>examples/</code>. Keep analog stimuli within the board
+I/O supply (3.3 V on DEVKIT-MPC5744P).</p>
+<h2 id="next-steps">Next steps</h2>
+<ul>
+<li><a href="usecases/duty-cycle.html">Measure a duty cycle</a> — end to end with an NXP example ELF</li>
+<li><a href="status.html">Status</a> — where the client and the QEMU models stand today</li>
+<li><a href="what-it-supports.html">What it supports</a> — lab actions and formats</li>
+<li><a href="capabilities.html">Capabilities</a> — command-by-command status</li>
+</ul>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
