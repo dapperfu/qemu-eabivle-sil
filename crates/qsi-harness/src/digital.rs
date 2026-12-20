@@ -89,9 +89,7 @@ pub fn resolve_digital(drivers: &[DriverContrib]) -> ResolveOutcome {
             return ResolveOutcome {
                 level: DigitalLevel::X,
                 contention: true,
-                diagnostic: Some(
-                    "conflicting strong digital drivers on net (resolved X)".into(),
-                ),
+                diagnostic: Some("conflicting strong digital drivers on net (resolved X)".into()),
             };
         }
         if od_low && first == 1 {
