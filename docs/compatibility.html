@@ -113,7 +113,7 @@
 <td>2026-12-19</td>
 <td><code>qemu-system-e200</code> built from <code>a68ac77cbb</code></td>
 <td><code>devkit-mpc5744p</code> (Rev. E1, map hash <code>5ba9b98e6deaec93</code>)</td>
-<td><code>examples/flexpwm_duty.yaml</code> with the NXP <code>SGEN_FlexPWM_MPC5744P</code> ELF: PASS (duty 50.000 %, 2441.4062 Hz). <code>capture</code> + <code>measure pin</code>: PASS. <code>make check-determinism</code>: FAIL, strict mode refuses HELLO without <code>map_hash</code></td>
+<td><code>examples/flexpwm_duty.yaml</code> with the NXP <code>SGEN_FlexPWM_MPC5744P</code> ELF: PASS (duty 50.000 %, 2441.4062 Hz). <code>capture</code> + <code>measure pin</code>: PASS. <code>make check-determinism</code>: FAIL at first (strict mode refused HELLO without <code>map_hash</code>); PASS after <code>--map-hash</code> was added, two identical runs of 12 195 records. <code>make check-sil</code> on <code>qemu-system-e200</code>: 7 of 7</td>
 </tr>
 </tbody>
 </table>
