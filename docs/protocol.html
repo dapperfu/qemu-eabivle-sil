@@ -84,8 +84,8 @@ list is an error. There is no pin database in Rust.</p>
 <li><code>sil-strict=on</code> (a machine property): the machine waits for a <code>HELLO</code>
 with a matching <code>map_hash</code> and for the first <code>CONTINUE</code>, and stops if
 the harness disconnects. <code>map_hash</code> is the first 16 hex digits of the
-SHA-256 of the board's netlist TSV. <strong>This client does not send
-<code>map_hash</code> yet</strong>, so strict machines refuse it (see <a href="gaps.html">Gaps</a>).</li>
+SHA-256 of the board's netlist TSV. The client sends it when given the
+global <code>--map-hash</code> option (<code>Client::set_map_hash</code> in <code>qsi-client</code>).</li>
 </ul>
 <h2 id="build">Build</h2>
 <p>See <a href="building.html">building.md</a>. The binary is <code>target/release/qemu-eabivle-sil</code>.</p>
