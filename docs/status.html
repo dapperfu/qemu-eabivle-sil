@@ -1,0 +1,177 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status — where everything stands · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html" aria-current="page">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Status — where everything stands</h1>
+<p>As of <strong>2026-12-19</strong>. Client <code>main</code> in this repository; QEMU fork branch
+<code>e200-vle-mpc5744p</code> at
+<a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/a68ac77cbb204632378cef2e5157a70c08fe256a"><code>a68ac77cbb</code></a>.
+Status words follow <a href="capabilities.html">Capabilities</a>: nothing here is
+reference-validated or hardware-correlated yet.</p>
+<h2 id="latest-development">Latest development</h2>
+<table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Where</th>
+<th>What landed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2026-12-19</td>
+<td>QEMU <code>a68ac77cbb</code></td>
+<td>Five peripheral branches merged and pushed: clocks and modes, eDMA, timers and ADC, safety, networks (table below). The NXP clock setup now completes, so unmodified NXP examples get past <code>SysClk_Init</code>.</td>
+</tr>
+<tr>
+<td>2026-12-19</td>
+<td>client</td>
+<td>Scenario <code>i2c</code> / <code>spi</code> stimuli play a bus transaction as timed drives (SRS084 / STD084).</td>
+</tr>
+<tr>
+<td>2026-12-19</td>
+<td>client</td>
+<td><code>make check-determinism</code> script: boots one ELF twice under strict lockstep and compares the captures. A real run fails until the client sends <code>map_hash</code> (below).</td>
+</tr>
+<tr>
+<td>2026-12-19</td>
+<td>client</td>
+<td><a href="https://github.com/dapperfu/qemu-eabivle-sil/blob/main/examples/flexpwm_duty.yaml"><code>examples/flexpwm_duty.yaml</code></a> passes against the unmodified NXP <code>SGEN_FlexPWM_MPC5744P</code> ELF: PA10 at 50.000 % duty, 2441.406 Hz. See <a href="usecases/duty-cycle.html">Measure a duty cycle</a>.</td>
+</tr>
+<tr>
+<td>2026-12-19</td>
+<td>docs</td>
+<td><code>docs/</code> is now plain HTML served directly (<code>.nojekyll</code>).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="qemu-model-of-the-mpc5744p">QEMU model of the MPC5744P</h2>
+<p>Merged on <code>e200-vle-mpc5744p</code> at <code>a68ac77cbb</code>. On that tree the
+<code>check-qtest-e200</code> suite gave 42 passed, 0 failed, 2 skipped, and
+<code>tests/e200</code> <code>check</code>, <code>check-devkit</code> and <code>check-sil</code> passed on all three
+cores, VLE included.</p>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Modules modelled</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Clocks and modes</td>
+<td>MC_CGM with XOSC and PLLDIG, MC_ME, MC_RGM, PCU / PMC, CMU_0–4, WKPU</td>
+</tr>
+<tr>
+<td>DMA</td>
+<td>eDMA_0 (TCDs, priority, scatter-gather), DMAMUX_0/1</td>
+</tr>
+<tr>
+<td>Timers and analog</td>
+<td>eTimer_0–2 with PWM on the pads, CTU_0/1, SGEN_0 registers, ADC_0–3, FlexPWM_0/1 on the pads, PIT, STM, SWT</td>
+</tr>
+<tr>
+<td>Safety</td>
+<td>FCCU, MEMU, STCU2, EIM, CRC, SMPU, XBIC; harness fault input <code>fccu:ncf:N</code></td>
+</tr>
+<tr>
+<td>Communication</td>
+<td>LINFlexD, DSPI, FlexCAN (frames on the CAN pads), ENET, FlexRay, SENT (SRX), Zipwire (SIPI / LFAST)</td>
+</tr>
+<tr>
+<td>Board</td>
+<td>DEVKIT-MPC5744P Rev. E1 nets, SIUL2 pad mux, LEDs, buttons, potentiometer, transceivers (routing only)</td>
+</tr>
+</tbody>
+</table>
+<p>Still unimplemented slots in the SoC (register reads return 0, writes are
+logged): <code>pbridge_0/1</code>, <code>xbar_0</code>, <code>pram</code>, <code>pcm</code>, <code>pflash</code>, <code>dcl_ips0</code>,
+<code>gcr</code>, <code>c55fmc</code>, <code>bam</code>.</p>
+<h3 id="done-on-a-branch-not-merged-yet">Done on a branch, not merged yet</h3>
+<p><code>claude/mpc5744p-clocks-df8a47</code> carries 12 commits on top of <code>a68ac77cbb</code>:
+platform configuration registers (PFLASH, PRAMC, PCM, PBRIDGE, XBAR); PIT,
+STM, DSPI and LINFlexD clocked from MC_CGM instead of a fixed 16 MHz; the
+e200 <code>p_nmi_b</code> / <code>p_mcp_b</code> inputs, with WKPU and FCCU NMI routed to the
+core; and a shared-code fix to <code>spr_write_clear</code>. Its tests pass; it needs
+merging and pushing.</p>
+<h3 id="open-in-the-qemu-model">Open in the QEMU model</h3>
+<ul>
+<li>SWT timeout resets the chip directly instead of going through FCCU NCF[14] and MC_RGM.</li>
+<li>An SMPU-refused access does not raise a machine check.</li>
+<li>ADC_1 DMA request, LINFlexD UART FIFO DMA and PIT triggers into DMAMUX are not wired.</li>
+<li>HALT0 / STOP0 low-power modes and STOP0 wakeup are not modelled.</li>
+<li>SGEN produces no output frequency: the formula in the reference manual is an image.</li>
+<li>Assumed, not confirmed: the CRC-8 polynomial (0x1D) and the XBIC fault-input numbers.</li>
+<li>Electrical limits remain: see <a href="fidelity.html">Fidelity</a>.</li>
+</ul>
+<h2 id="client-this-repository">Client (this repository)</h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CLI: info, pin, analog, fault, capture, generate, convert, decode, measure, trigger, test, replay, i2c, spi, can, qmp</td>
+<td>Implemented and unit-tested; see <a href="capabilities.html">Capabilities</a></td>
+</tr>
+<tr>
+<td>Scenarios v2 with assertions, parameters, RNG, bus stimuli</td>
+<td>Implemented; JUnit output</td>
+</tr>
+<tr>
+<td>Multi-instance harness M01–M04</td>
+<td>Implemented (<code>qemu-harness</code>); M05–M08 open</td>
+</tr>
+<tr>
+<td>StrictDoc SSS / SRS / STD</td>
+<td>210 requirements; <code>make strictdoc-validate</code> passes</td>
+</tr>
+<tr>
+<td><code>make check</code></td>
+<td>Passes</td>
+</tr>
+</tbody>
+</table>
+<h3 id="open-in-the-client">Open in the client</h3>
+<ul>
+<li>No command sends <code>map_hash</code>, so a <code>sil-strict=on</code> machine refuses every session. This also makes <code>make check-determinism</code> fail against a real QEMU.</li>
+<li><code>make</code> defaults <code>QEMU_BIN</code> to <code>qemu-system-ppc</code>; pass <code>QEMU_BIN=…/qemu-system-e200</code>.</li>
+<li><code>check-determinism</code> has not yet run in CI on a real ELF.</li>
+<li>Capture formats not checked in PulseView / GTKWave.</li>
+<li>Event-synchronised multi-instance timing, harness virtual peripherals, HIL backend.</li>
+</ul>
+<p>Full list: <a href="gaps.html">Gaps</a>.</p>
+<h2 id="blocked-on-documents-or-hardware">Blocked on documents or hardware</h2>
+<p>These cannot be closed from code: board Rev. B schematic, SBC (MC33FS6522)
+behaviour, the J43–J45 default, P111 pins 3–4, T3 probe values, OpenSDA
+details, LSP encodings and bus adapters.</p>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
