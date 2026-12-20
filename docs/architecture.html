@@ -1,0 +1,176 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html" aria-current="page">Architecture</a>
+<a href="protocol.html">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>Architecture</h1>
+<h2 id="two-repositories">Two repositories</h2>
+<table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>Repository</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SIL bridge, board nets, MPC5744P peripheral models, protocol authority, Python reference client</td>
+<td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/tree/e200-vle-mpc5744p">dapperfu/qemu-powerpc-e200-eabi</a>, branch <code>e200-vle-mpc5744p</code>; binary <code>qemu-system-e200</code></td>
+</tr>
+<tr>
+<td>Rust laboratory client (<code>qemu-eabivle-sil</code> and its crates)</td>
+<td>this repository, <a href="https://github.com/dapperfu/qemu-eabivle-sil">dapperfu/qemu-eabivle-sil</a></td>
+</tr>
+</tbody>
+</table>
+<p>Each repository builds on its own. A QEMU build does not need Rust, and
+this client does not need QEMU source. The only link between them is the
+protocol on a Unix socket. Integration tests take an explicit QEMU
+executable (<code>QEMU_BIN</code>), so no submodule is needed. See
+<a href="building.html">building.md</a>.</p>
+<h2 id="data-path">Data path</h2>
+<pre><code>Firmware ELF (the image you would flash)
+    │
+    ▼
+QEMU e200 fork
+  MCU pads (SIUL2: MSCR / IMCR, GPDO / GPDI)
+      ↕
+  Board nets (hw/misc/e200_board.c, netlist plans/devkit-*-nets.tsv)
+      ↕
+  e200-sil-bridge (hw/misc/e200_sil.c), JSON Lines v2
+      ↕  Unix socket chardev  (-M …,sil=&lt;id&gt;)
+    │
+    ▼
+qemu-eabivle-sil (this repository)
+  qsi-protocol → qsi-client → qemu-sil CLI
+                 ↘ qsi-signal   (waveforms)
+                 ↘ qsi-capture  (JSONL / CSV / VCD / .qsi / Sigrok .sr)
+                 ↘ qsi-test     (YAML scenarios, JUnit)
+</code></pre>
+<p>QMP runs on its own socket and is used only for lifecycle (<code>status</code>,
+<code>reset</code>, <code>cont</code>, <code>quit</code>).</p>
+<h2 id="boundaries">Boundaries</h2>
+<ul>
+<li>The client never reads or writes guest memory or chip registers.
+Stimuli go through the board nets and then the SIUL2 pad mux, the same
+path a fixture uses.</li>
+<li>QEMU's <code>READY</code> inventory (<code>conns</code>, <code>nets</code>, <code>parts</code>, <code>pads</code>) is the only
+source of pin names. There is no second pin database in Rust.</li>
+<li>UART, CAN and network traffic stay on their QEMU backends.</li>
+<li>Timed stimuli use QEMU virtual time, not host sleeps. Host timers are
+allowed only for connection timeouts, watchdogs and UI (for example
+<code>pin watch --seconds</code>). See <a href="capabilities.html">capabilities.md</a>.</li>
+</ul>
+<h2 id="crates">Crates</h2>
+<p>All crates use edition 2021 and <code>rust-version = &quot;1.83&quot;</code>, and forbid
+<code>unsafe</code> code.</p>
+<table>
+<thead>
+<tr>
+<th>Crate</th>
+<th>Role</th>
+<th>Depends on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>qsi-protocol</code></td>
+<td>Wire codec: frame parsing, request builders, integer units (ns, µV). No I/O.</td>
+<td><code>serde_json</code>, <code>thiserror</code></td>
+</tr>
+<tr>
+<td><code>qsi-client</code></td>
+<td>Async Unix-socket client (tokio), <code>READY</code> inventory and name resolution, a small QMP client</td>
+<td><code>qsi-protocol</code>, <code>tokio</code></td>
+</tr>
+<tr>
+<td><code>qsi-signal</code></td>
+<td>Expands square / PWM, pulse, sine, triangle, sawtooth and ramp into timed <code>DRIVE</code>s; chooses compact <code>WAVE</code> when expansion would exceed the bridge's deferred queue (4096)</td>
+<td><code>qsi-protocol</code></td>
+</tr>
+<tr>
+<td><code>qsi-capture</code></td>
+<td>Writes captures as JSONL, CSV (event or fixed-interval), VCD, native <code>.qsi</code>, Sigrok <code>.sr</code>; edge measurements (period, duty, frequency, jitter)</td>
+<td><code>qsi-protocol</code>, <code>csv</code>, <code>vcd</code>, <code>zip</code></td>
+</tr>
+<tr>
+<td><code>qsi-test</code></td>
+<td>Loads YAML scenarios (v1 migrate + v2, <code>timebase: simulation</code>), lockstep runner, JUnit, replay, plant API</td>
+<td><code>qsi-client</code>, <code>qsi-capture</code>, <code>serde_yaml</code></td>
+</tr>
+<tr>
+<td><code>qsi-hal</code></td>
+<td>Backend-independent laboratory HAL traits (digital, analog, PWM, I2C, SPI)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>qsi-backend-sil</code></td>
+<td>SIL socket backend for <code>qsi-hal</code> (bit-bang I2C/SPI on nets)</td>
+<td><code>qsi-hal</code>, <code>qsi-client</code></td>
+</tr>
+<tr>
+<td><code>qsi-can</code></td>
+<td>Pin-level Classic CAN encoder / SocketCAN bridge</td>
+<td><code>qsi-client</code></td>
+</tr>
+<tr>
+<td><code>qemu-sil</code></td>
+<td>CLI (<code>qemu-eabivle-sil</code>) that wires the crates together</td>
+<td>the crates above</td>
+</tr>
+<tr>
+<td><code>qsi-harness</code></td>
+<td>Multi-instance netlist, digital 0/1/Z/X resolve, READY resolve</td>
+<td><code>qsi-client</code>, <code>serde_yaml</code></td>
+</tr>
+<tr>
+<td><code>qsi-orchestrator</code></td>
+<td>Spawn/attach QEMU, SocketCAN checks, reset, failure isolation</td>
+<td><code>qsi-client</code>, <code>qsi-harness</code></td>
+</tr>
+<tr>
+<td><code>qsi-scheduler</code></td>
+<td>Free-running and fixed-step barriers, namespaced system capture</td>
+<td><code>qsi-orchestrator</code>, <code>qsi-capture</code></td>
+</tr>
+<tr>
+<td><code>qemu-harness</code></td>
+<td>CLI for the virtual wiring harness</td>
+<td>the harness crates above</td>
+</tr>
+</tbody>
+</table>
+<p>Multi-instance wiring is documented in <a href="harness.html">harness.md</a>,
+<a href="harness-schema.html">harness-schema.md</a> and <a href="harness-timing.html">harness-timing.md</a>.</p>
+<p>A physical HIL backend is deferred; <code>timebase: wall</code> / <code>hil</code> are refused.</p>
+<h2 id="python-reference-client">Python reference client</h2>
+<p><code>scripts/e200_sil.py</code> in the QEMU tree is an independent reference client.
+<code>tests/e200/sil_harness.py</code> uses it for the fork's own end-to-end
+<code>check-sil</code>. It is kept as a reference implementation, not as a competing
+architecture.</p>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>
