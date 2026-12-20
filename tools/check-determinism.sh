@@ -25,7 +25,7 @@ missing() {
 	exit 77
 }
 
-[ -x "$qemu" ] || missing "QEMU_BIN=$qemu is not an executable file (docs/building.md)"
+[ -x "$qemu" ] || missing "QEMU_BIN=$qemu is not an executable file (docs/building.html)"
 [ -x "$sil" ] || missing "SIL_BIN=$sil is not an executable file; run make qemu-sil"
 [ -f "$elf" ] || missing "DET_ELF=$elf is not a file; pass a firmware ELF that toggles $pins"
 command -v timeout >/dev/null 2>&1 || missing "timeout (GNU coreutils)"
