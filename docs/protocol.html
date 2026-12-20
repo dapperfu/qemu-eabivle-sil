@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- qemu-eabivle-sil documentation. Static HTML; not an upstream QEMU document. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>e200 SIL protocol (qemu-sil) · qemu-eabivle-sil</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="site"><div class="wrap">
+<a class="brand" href="index.html">qemu-eabivle-sil</a>
+<a href="index.html">Home</a>
+<a href="status.html">Status</a>
+<a href="getting-started.html">Getting started</a>
+<a href="usecases/duty-cycle.html">Duty cycle</a>
+<a href="what-it-supports.html">Supports</a>
+<a href="capabilities.html">Capabilities</a>
+<a href="gaps.html">Gaps</a>
+<a href="fidelity.html">Fidelity</a>
+<a href="building.html">Building</a>
+<a href="architecture.html">Architecture</a>
+<a href="protocol.html" aria-current="page">Protocol</a>
+<a href="harness.html">Harness</a>
+</div></nav>
+<main class="wrap">
+<h1>e200 SIL protocol (qemu-sil)</h1>
+<p>Not an upstream QEMU document.</p>
+<p>The authoritative protocol reference is
+<a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/docs/system/ppc/e200-sil.rst"><code>docs/system/ppc/e200-sil.rst</code></a>
+in the e200 QEMU fork, pinned here to commit <code>a68ac77cbb</code>. If this note and
+that file disagree, that file is correct. This note describes the Rust
+client's view of the same JSON Lines version 2 codec.
+<a href="compatibility.html">compatibility.md</a> lists the QEMU commits it was checked
+against.</p>
+<h2 id="transport">Transport</h2>
+<ul>
+<li>Hardware: a Unix domain socket chardev named by <code>-M …,sil=&lt;chardev&gt;</code>.
+All pin traffic uses it.</li>
+<li>Management: QMP on a separate socket (optional). It is used for
+lifecycle only: <code>status</code>, <code>reset</code>, <code>cont</code>, <code>quit</code>.</li>
+<li>UART, CAN and network: the existing QEMU backends (<code>-serial</code>,
+<code>canbusN</code>, SocketCAN, candump). They are not on the SIL socket.</li>
+</ul>
+<h2 id="framing">Framing</h2>
+<p>Each message is one UTF-8 JSON object on one line, at most 65536 bytes
+including the newline (<code>qsi_protocol::MAX_LINE</code>). Every message has <code>v</code>
+(2), <code>type</code> and <code>seq</code>. QEMU stamps <code>t</code> in virtual nanoseconds. Replies
+carry <code>ref</code>, the <code>seq</code> of the request.</p>
+<h2 id="messages">Messages</h2>
+<table>
+<thead>
+<tr>
+<th>Direction</th>
+<th>Types</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Harness → QEMU</td>
+<td><code>HELLO</code>, <code>RESET</code>, <code>DRIVE</code>, <code>SAMPLE</code>, <code>FAULT</code>, <code>CONTINUE</code>, <code>WAVE</code></td>
+</tr>
+<tr>
+<td>QEMU → harness</td>
+<td><code>READY</code>, <code>RESET_DONE</code>, <code>OBSERVE</code>, <code>EDGE_BATCH</code>, <code>SYNC</code>, <code>SAMPLE_RESULT</code>, <code>DIAG</code>, <code>ACK</code>, <code>ERROR</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>PWM_CONFIG</code> is known to the protocol, and QEMU refuses it as
+<code>unsupported</code>.</p>
+<p>The client decodes <code>EDGE_BATCH</code> frames, checks their sequence numbers and
+expands them into individual edges (<code>qsi-client</code>, SRS029).</p>
+<h2 id="discovery">Discovery</h2>
+<p><code>HELLO</code> → <code>READY</code>. <code>READY</code> lists <code>conns</code>, <code>nets</code>, <code>parts</code> and <code>pads</code>
+(with <code>lqfp</code> and <code>ball</code> when the pad is bonded), plus <code>features</code>,
+<code>unsupported</code>, <code>map_hash</code>, <code>max_deferred</code> and <code>on_disconnect</code>. The client
+resolves names only against this inventory: a name that <code>READY</code> does not
+list is an error. There is no pin database in Rust.</p>
+<h2 id="modes">Modes</h2>
+<ul>
+<li><code>free</code>: the machine runs, and the harness observes asynchronously.</li>
+<li><code>lockstep</code>: virtual time advances only on <code>CONTINUE</code>, by <code>quantum_ns</code>.
+<code>observe=batch</code> optionally batches edges.</li>
+<li><code>sil-strict=on</code> (a machine property): the machine waits for a <code>HELLO</code>
+with a matching <code>map_hash</code> and for the first <code>CONTINUE</code>, and stops if
+the harness disconnects. <code>map_hash</code> is the first 16 hex digits of the
+SHA-256 of the board's netlist TSV. <strong>This client does not send
+<code>map_hash</code> yet</strong>, so strict machines refuse it (see <a href="gaps.html">Gaps</a>).</li>
+</ul>
+<h2 id="build">Build</h2>
+<p>See <a href="building.html">building.md</a>. The binary is <code>target/release/qemu-eabivle-sil</code>.</p>
+<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
+</main>
+</body>
+</html>

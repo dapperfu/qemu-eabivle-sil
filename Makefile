@@ -208,7 +208,7 @@ check-sil: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
 	@if [ ! -x "$(QEMU_BIN)" ]; then \
 	  echo "check-sil: missing dependency: QEMU_BIN=$(QEMU_BIN) is not an executable file" >&2; \
 	  echo "check-sil: build qemu-system-ppc from github.com/dapperfu/qemu" \
-	       "(branch e200-vle-mpc5744p; docs/building.md), then run" \
+	       "(branch e200-vle-mpc5744p; docs/building.html), then run" \
 	       "make check-sil QEMU_BIN=/path/to/qemu-system-ppc" >&2; \
 	  exit $(SIL_EXIT_MISSING); \
 	fi; \
@@ -277,7 +277,7 @@ install: build
 	$(INSTALL) -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(DOCDIR)/examples
 	$(INSTALL) -m 0755 $(BIN) $(DESTDIR)$(BINDIR)/$(BIN_NAME)
 	$(INSTALL) -m 0644 $(SIL_SRC)/LICENSE $(DESTDIR)$(DOCDIR)/copyright
-	$(INSTALL) -m 0644 $(SIL_SRC)/docs/protocol.md $(DESTDIR)$(DOCDIR)/
+	$(INSTALL) -m 0644 $(SIL_SRC)/docs/protocol.html $(DESTDIR)$(DOCDIR)/
 	$(INSTALL) -m 0644 $(SIL_SRC)/examples/*.yaml \
 		$(DESTDIR)$(DOCDIR)/examples/
 
