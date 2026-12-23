@@ -28,7 +28,8 @@ Environment:
                   ``third-party/DEVKIT-MPC5744P-Examples`` of this repo
     SIL_DATA_DIR  where JSON records go; default ``docs/examples/data``
     SIL_MAP_HASH  netlist hash for strict mode; default the Rev. E1 netlist
-    CAN_IF        SocketCAN interface for CAN examples; default ``vcan0``
+    CAN_IF        SocketCAN interface for CAN examples; default: the first
+                  of vcan0..vcan9 that no other running test holds
 """
 
 from __future__ import annotations
@@ -531,9 +532,34 @@ def connect_unix(path: Path) -> socket.socket:
             time.sleep(0.05)
 
 
+_CAN_CLAIM: list[Any] = []
+
+
+# Purpose: Let CAN tests run in parallel without hearing each other.
+# Rationale: Each process locks one of vcan0-vcan9 for its lifetime, so
+#   concurrent tests get separate buses with no shared configuration.
+# Assumptions: The host has vcan0..vcan9 up; CAN_IF overrides the choice.
 def can_interface() -> str:
-    """The SocketCAN interface for CAN examples."""
-    return os.environ.get("CAN_IF", "vcan0")
+    """The SocketCAN interface for this process: $CAN_IF, else the first
+    of vcan0..vcan9 no other test holds (a lock file per interface)."""
+    import fcntl
+    if os.environ.get("CAN_IF"):
+        return os.environ["CAN_IF"]
+    if _CAN_CLAIM:
+        return _CAN_CLAIM[0]
+    for n in range(10):
+        name = f"vcan{n}"
+        if not Path(f"/sys/class/net/{name}").exists():
+            continue
+        fd = open(Path(tempfile.gettempdir()) / f"silrun-{name}.lock", "w")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            fd.close()
+            continue
+        _CAN_CLAIM[:] = [name, fd]
+        return name
+    return "vcan0"
 
 
 def open_can() -> socket.socket:
