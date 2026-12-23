@@ -262,6 +262,15 @@ class Result:
         return [e[0] for e in self.edges.get(sig, [])
                 if value is None or e[1] == value]
 
+    def value_at(self, sig: str, t_ms: float, default: Any = None) -> Any:
+        """The value a signal last changed to at or before t_ms."""
+        val = default
+        for t, v in self.edges.get(sig, []):
+            if t > t_ms:
+                break
+            val = v
+        return val
+
     def count(self, sig: str) -> int:
         """How many changes a signal had, including those not kept."""
         return self.edge_counts.get(sig, 0)
@@ -567,6 +576,15 @@ def check_period(r: Result, sig: str, value: Any, expect_ms: float,
                  near(got, expect_ms, tol),
                  f"median {got:.3f} ms over {len(r.changes(sig, value))} changes",
                  gap)
+
+
+def check_values(r: Result, t_ms: float, want: dict[str, Any], label: str,
+                 gap: str = "") -> Check:
+    """At t_ms each signal of want has its value."""
+    got = {k: r.value_at(k, t_ms) for k in want}
+    return Check(f"{label}: at {t_ms:g} ms " +
+                 ", ".join(f"{k}={v}" for k, v in want.items()),
+                 got == want, ", ".join(f"{k}={v}" for k, v in got.items()), gap)
 
 
 def check_changes(r: Result, sig: str, at_least: int, label: str,
