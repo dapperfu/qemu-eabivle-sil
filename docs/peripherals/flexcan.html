@@ -26,29 +26,35 @@
 <main class="wrap">
 <p class="crumb"><a href="index.html">Peripherals</a> / Communication</p>
 <h1>FlexCAN_0 to FlexCAN_2 — CAN controllers</h1>
-<p><span class="badge warn">Partial</span> As of <strong>2026-12-20</strong>, QEMU fork branch <code>e200-vle-mpc5744p</code>
-at <a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/a68ac77cbb204632378cef2e5157a70c08fe256a"><code>a68ac77cbb</code></a>.
+<p><span class="badge ok">Modelled</span> As of <strong>2026-12-23</strong>, QEMU fork branch <code>e200-vle-v3</code>
+at <a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/7c5ef6732129f9aaa82b38f1ed639e93d3fade29"><code>7c5ef67321</code></a>.
 Checked by the fork's own tests, not against a board.</p>
 <table>
 <tbody>
 <tr><th>Base address</th><td><code>0xFFEC0000, 0xFFEC4000, 0xFFEC8000</code></td></tr>
 <tr><th>MPC5744PRM Rev. 6</th><td>chapter 45</td></tr>
 <tr><th>QOM path</th><td><code>/machine/soc/can_0 ... can_2</code></td></tr>
-<tr><th>Model source</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/hw/net/can/mpc5744p_flexcan.c"><code>hw/net/can/mpc5744p_flexcan.c</code></a></td></tr>
-<tr><th>qtest</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/tests/qtest/mpc5744p-flexcan-test.c"><code>mpc5744p-flexcan-test.c</code></a></td></tr>
+<tr><th>Model source</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/7c5ef6732129f9aaa82b38f1ed639e93d3fade29/hw/net/can/mpc5744p_flexcan.c"><code>hw/net/can/mpc5744p_flexcan.c</code></a></td></tr>
+<tr><th>qtest</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/7c5ef6732129f9aaa82b38f1ed639e93d3fade29/tests/qtest/mpc5744p-flexcan-test.c"><code>mpc5744p-flexcan-test.c</code></a></td></tr>
 </tbody>
 </table>
 <h2 id="modelled">Modelled</h2>
 <ul>
-<li>64 message buffers, transmit and receive with the individual and global masks, self reception</li>
+<li>64 message buffers, transmit and receive with the individual and global masks, self reception, buffer locking with the free-running timer unlock</li>
+<li>Rx FIFO (<code>MCR[RFEN]</code>): six frames, ID filter table formats A to D, <code>RXFGMASK</code>/<code>RXIMR</code>, <code>RXFIR[IDHIT]</code>, the available, warning and overflow flags, and <code>CTRL2[MRP]</code> priority against the mailboxes</li>
+<li>Remote frames: automatic answers from <code>CODE</code> 0b1010 with <code>CTRL2[RRS]</code> = 0, storage with <code>RRS</code> = 1, <code>EACEN</code></li>
+<li>Abort with <code>MCR[AEN]</code> and the inactivation of pending transmits; local priority (<code>LPRIOEN</code>, <code>PRIO</code>) in the arbitration between mailboxes</li>
+<li>Bit timing on the pins: arbitration, ACK, stuffing, triple sampling (<code>SMP</code>); <code>TEC</code>/<code>REC</code> fault confinement, error passive, bus off and recovery after 128 × 11 recessive bits, the warning and bus-off interrupts</li>
+<li>Loop-back (<code>LPB</code>), listen-only (<code>LOM</code>), timer sync (<code>TSYN</code>), <code>ESR2</code> lowest inactive mailbox, <code>CRCR</code></li>
+<li>Memory error injection and reporting: <code>MECR</code> write protocol, <code>ERRIAR</code>/<code>ERRIDPR</code>/<code>ERRIPPR</code>, <code>RERRAR</code>/<code>RERRDR</code>/<code>RERRSYNR</code>, <code>ERRSR</code>, correctable and non-correctable errors on host and FlexCAN access</li>
+<li>Write rules: <code>ECR</code>, <code>CTRL2</code>, <code>RXFGMASK</code> and <code>RXIMRn</code> only in Freeze mode</li>
 <li>Frames leave only when SIUL2 routes CAN Tx/Rx to pads; <code>canbus0</code> is FlexCAN_0 on the SBC transceiver</li>
 <li>From the client: <code>qemu-sil can</code> and the <a href="../can-encoder.html">CAN encoder</a></li>
 </ul>
-<h2 id="not-modelled">Not modelled or open</h2>
+<h2 id="not-modelled">Limits</h2>
 <ul>
-<li>Rx FIFO, remote replies, buffer locking, abort</li>
-<li>Arbitration, bit timing, error and bus-off states</li>
-<li>Host <code>vcan</code> is scheduled by the host, so not deterministic against virtual time</li>
+<li>The memory error interrupt joins the error output, as MPC5744PRM Table 7-22 gives FlexCAN no separate ECC vector</li>
+<li>Host <code>vcan</code> is scheduled by the host, so not deterministic against virtual time; the SIL tests give each CAN test its own <code>vcan0</code> to <code>vcan9</code></li>
 </ul>
 <p class="pager"><a href="linflexd.html">&larr; LINFlexD_0, LINFlexD_1</a>
 <a href="dspi.html">DSPI_0 to DSPI_3 &rarr;</a></p>
