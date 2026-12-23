@@ -2,7 +2,7 @@
 
 `qemu-sil` is a host-side laboratory client for the e200
 software-in-the-loop (SIL) bridge in the
-[e200 QEMU fork](https://github.com/dapperfu/qemu-powerpc-e200-eabi/tree/e200-vle-mpc5744p).
+[e200 QEMU fork](https://github.com/dapperfu/qemu-powerpc-e200-eabi/tree/e200-vle-v3).
 It treats an emulated NXP DEVKIT-MPC5744P like bench equipment. You can
 list the board's pins, drive and sample nets, inject faults, generate
 stimuli, capture signals and run YAML test scenarios. QEMU runs the
@@ -63,7 +63,7 @@ evidence, and correlate timing-critical results on hardware.
 ## How-to: SIL testing the MPC5744P, peripheral by peripheral
 
 This walk-through uses the NXP DEVKIT-MPC5744P as modelled by the
-[e200 QEMU fork](https://github.com/dapperfu/qemu-powerpc-e200-eabi/tree/e200-vle-mpc5744p)
+[e200 QEMU fork](https://github.com/dapperfu/qemu-powerpc-e200-eabi/tree/e200-vle-v3)
 (`-M devkit-mpc5744p`). Pin names below come from that board's netlist
 (for example `net:PB_SW1`, `net:LED_RED`, `pad:PA4`, `J1-4`). Always
 check the names your build reports with `pin list`, because the inventory
