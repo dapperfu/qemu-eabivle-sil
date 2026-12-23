@@ -1,0 +1,500 @@
+#!/usr/bin/env python3
+"""Run one DEVKIT-MPC5744P example image in QEMU and record what it does.
+
+The shared runner behind every ``test/<category>/<Example>/`` test. It
+boots the image on ``-M devkit-mpc5744p`` and records, in virtual time:
+
+- the net, pad and LED changes the SIL bridge reports (``sil=``), in
+  strict lockstep with a fixed quantum;
+- the bytes written to ``serial0`` (LINFlexD_0) and ``serial1``
+  (LINFlexD_1, the UART of the examples);
+- the CAN frames on a SocketCAN interface, when one is given;
+- the QEMU log of unmodelled accesses and guest errors.
+
+A test module builds a :class:`Run`, calls :meth:`Run.execute`, checks
+the :class:`Result`, and hands both to :func:`finish`, which prints the
+verdict, writes the JSON record and returns the exit status.
+
+The runner talks the bridge's JSON Lines protocol itself, so it needs only
+Python 3 and a QEMU with the ``devkit-mpc5744p`` machine. It never reads
+or writes guest memory: stimuli go through board parts and nets.
+
+Exit status: 0 pass, 1 fail, 77 skipped (a dependency is missing).
+
+Environment:
+    QEMU          QEMU binary; default: the first of ``qemu-system-ppc`` and
+                  ``qemu-system-e200`` on PATH that has the machine
+    EXAMPLES_DIR  the examples checkout; default
+                  ``third-party/DEVKIT-MPC5744P-Examples`` of this repo
+    SIL_DATA_DIR  where JSON records go; default ``docs/examples/data``
+    SIL_MAP_HASH  netlist hash for strict mode; default the Rev. E1 netlist
+    CAN_IF        SocketCAN interface for CAN examples; default ``vcan0``
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import select
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+MS = 1_000_000
+PROTOCOL_VERSION = 2
+EXIT_PASS, EXIT_FAIL, EXIT_SKIP = 0, 1, 77
+
+REPO = Path(__file__).resolve().parents[2]
+MACHINE = "devkit-mpc5744p"
+# Purpose: Strict mode refuses a session whose netlist hash differs, so a
+#   change of the board's nets fails a test instead of renaming pins silently.
+# Assumptions: The hash of the Rev. E1 netlist in the e200 fork (e200-vle-v3).
+MAP_HASH = os.environ.get("SIL_MAP_HASH", "5ba9b98e6deaec93")
+
+
+class Skip(Exception):
+    """A dependency of the test is missing; nothing was tested."""
+
+
+def machine_listed(qemu: str) -> bool:
+    """Tell whether a QEMU binary has the devkit-mpc5744p machine."""
+    try:
+        out = subprocess.run([qemu, "-M", "help"], capture_output=True,
+                             text=True, timeout=30, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return any(line.split()[:1] == [MACHINE] for line in out.splitlines())
+
+
+def find_qemu() -> str:
+    """Choose the QEMU binary: $QEMU, else the system one with the machine."""
+    env = os.environ.get("QEMU")
+    if env:
+        if not machine_listed(env):
+            raise Skip(f"QEMU={env} has no {MACHINE} machine")
+        return env
+    for name in ("qemu-system-ppc", "qemu-system-e200"):
+        path = shutil.which(name)
+        if path and machine_listed(path):
+            return path
+    raise Skip(f"no qemu-system-ppc or qemu-system-e200 with {MACHINE} on PATH")
+
+
+def examples_dir() -> Path:
+    """The DEVKIT-MPC5744P-Examples checkout."""
+    return Path(os.environ.get(
+        "EXAMPLES_DIR", REPO / "third-party" / "DEVKIT-MPC5744P-Examples"))
+
+
+def example_elf(rel: str) -> Path:
+    """The image of an example, by its path under ``examples/``."""
+    elf = examples_dir() / "examples" / rel / (Path(rel).name + ".elf")
+    if not elf.exists():
+        raise Skip(f"{elf} is not built (make -C {elf.parent})")
+    return elf
+
+
+def qemu_version(qemu: str) -> str:
+    """The first line of ``qemu --version``."""
+    out = subprocess.run([qemu, "--version"], capture_output=True, text=True,
+                         check=False).stdout
+    return out.splitlines()[0] if out else "unknown"
+
+
+def sha256(path: Path) -> str:
+    """The SHA-256 of a file, hex."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+class Bridge:
+    """A client of the SIL bridge (JSON Lines, protocol version 2)."""
+
+    def __init__(self, path: Path, timeout: float = 120.0) -> None:
+        self.sock = socket.socket(socket.AF_UNIX)
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                self.sock.connect(str(path))
+                break
+            except OSError:
+                if time.monotonic() > deadline:
+                    raise
+                time.sleep(0.05)
+        self.sock.settimeout(timeout)
+        self.file = self.sock.makefile("rw")
+        self.seq = 0
+        self.sync: dict[str, Any] = {}
+        self.ready: dict[str, Any] = {}
+        self.events: list[dict[str, Any]] = []
+
+    def close(self) -> None:
+        """Close the connection."""
+        self.file.close()
+        self.sock.close()
+
+    def read(self) -> dict[str, Any]:
+        """Read one message."""
+        line = self.file.readline()
+        if not line:
+            raise EOFError("QEMU closed the bridge connection")
+        msg = json.loads(line)
+        if msg["type"] == "SYNC":
+            self.sync = msg
+        return msg
+
+    def send(self, type_: str, **fields: Any) -> int:
+        """Send one message; return its sequence number."""
+        seq = self.seq
+        self.seq += 1
+        fields.update(v=PROTOCOL_VERSION, seq=seq, type=type_)
+        self.file.write(json.dumps(fields) + "\n")
+        self.file.flush()
+        return seq
+
+    def request(self, type_: str, **fields: Any) -> dict[str, Any]:
+        """Send a request and read up to its answer."""
+        seq = self.send(type_, **fields)
+        while True:
+            msg = self.read()
+            if msg.get("ref") == seq:
+                if msg["type"] == "ERROR":
+                    raise RuntimeError(f"{type_} refused: {msg.get('code')} "
+                                       f"{msg.get('message')}")
+                return msg
+            self.events.append(msg)
+
+    def wait_sync(self) -> dict[str, Any]:
+        """Read up to the next SYNC."""
+        while True:
+            msg = self.read()
+            if msg["type"] == "SYNC":
+                return msg
+            if msg["type"] == "ERROR":
+                raise RuntimeError(f"bridge error: {msg}")
+            self.events.append(msg)
+
+    def hello_lockstep(self, quantum_ns: int) -> None:
+        """Open a lockstep session."""
+        self.ready = self.request("HELLO", version=PROTOCOL_VERSION,
+                                  mode="lockstep", quantum_ns=quantum_ns,
+                                  map_hash=MAP_HASH)
+        self.wait_sync()
+
+    def step(self) -> None:
+        """Run to the next quantum boundary."""
+        self.send("CONTINUE", ref=self.sync["seq"])
+        self.wait_sync()
+
+    def drive(self, step: dict[str, Any]) -> None:
+        """Apply one drive step: digital value or analog millivolts."""
+        if step.get("mode") == "analog":
+            self.request("DRIVE", id=step["drive"], mode="analog", mv=step["mv"])
+        else:
+            self.request("DRIVE", id=step["drive"], value=step["value"])
+
+
+@dataclass
+class Result:
+    """What one run recorded."""
+
+    command: list[str]
+    qemu: str
+    qemu_version: str
+    elf: str
+    elf_sha256: str
+    ms: int
+    stimulus: list[dict[str, Any]]
+    wall_s: float = 0.0
+    error: str = ""
+    serial0: bytes = b""
+    serial1: bytes = b""
+    edges: dict[str, list[list[Any]]] = field(default_factory=dict)
+    edge_counts: dict[str, int] = field(default_factory=dict)
+    can: list[dict[str, Any]] = field(default_factory=list)
+    log: list[str] = field(default_factory=list)
+    inventory: int = 0
+
+    @property
+    def uart(self) -> str:
+        """LINFlexD_1 text (the examples' UART), decoded as Latin-1."""
+        return self.serial1.decode("latin-1")
+
+    @property
+    def uart0(self) -> str:
+        """LINFlexD_0 text, decoded as Latin-1."""
+        return self.serial0.decode("latin-1")
+
+    def changes(self, sig: str, value: Any = None) -> list[float]:
+        """Times (ms) at which a signal changed, optionally to one value."""
+        return [e[0] for e in self.edges.get(sig, [])
+                if value is None or e[1] == value]
+
+    def count(self, sig: str) -> int:
+        """How many changes a signal had, including those not kept."""
+        return self.edge_counts.get(sig, 0)
+
+    def period_ms(self, sig: str, value: Any) -> float:
+        """Median time between changes of a signal to one value."""
+        times = self.changes(sig, value)
+        gaps = sorted(b - a for a, b in zip(times, times[1:]))
+        return gaps[len(gaps) // 2] if gaps else 0.0
+
+    def log_lines(self, needle: str) -> list[str]:
+        """QEMU log lines that contain a string."""
+        return [line for line in self.log if needle in line]
+
+    def to_json(self) -> dict[str, Any]:
+        """The record, for the report."""
+        return {
+            "command": " ".join(self.command), "qemu": self.qemu,
+            "qemu_version": self.qemu_version, "elf": self.elf,
+            "elf_sha256": self.elf_sha256, "ms": self.ms,
+            "stimulus": self.stimulus, "wall_s": self.wall_s,
+            "error": self.error,
+            "serial0": self.uart0, "serial1": self.uart,
+            "edge_counts": self.edge_counts,
+            "edges": {k: v[:40] for k, v in self.edges.items()},
+            "can": self.can[:40], "can_count": len(self.can),
+            "log": summarize_log(self.log),
+        }
+
+
+def summarize_log(lines: list[str]) -> list[str]:
+    """Collapse repeated QEMU log lines into 'Nx text', most frequent first."""
+    counts: dict[str, int] = {}
+    for line in lines:
+        counts[line] = counts.get(line, 0) + 1
+    return [f"{n}x {text}" for text, n in
+            sorted(counts.items(), key=lambda kv: -kv[1])[:30]]
+
+
+# Purpose: Keep every edge for the checks but bound the memory of a run.
+# Rationale: 20Square and SGEN toggle pads at up to MHz rates; the checks need
+#   counts and a period estimate, not every edge.
+# Constraints: EDGE_KEEP edges per signal are kept; counts stay exact.
+EDGE_KEEP = 20000
+
+
+@dataclass
+class Run:
+    """One QEMU run of an example image.
+
+    Attributes:
+        example: path under ``examples/``, e.g. ``basics/Hello_World``.
+        ms: virtual time to run, in milliseconds.
+        steps: stimulus, a list of ``{"t_ms": T, "drive": ID, "value": V}``,
+            ``{"t_ms": T, "drive": ID, "mode": "analog", "mv": MV}`` or
+            ``{"t_ms": T, "can": [ID, "hexdata"]}``.
+        can: bridge FlexCAN_0 to SocketCAN ($CAN_IF, default vcan0).
+        serial0: chardev spec for LINFlexD_0 instead of a capture file.
+        machine_opts: extra ``-M`` options, e.g. ``jumpers=...``.
+        extra: extra QEMU arguments, e.g. ``-global ...``.
+        quantum_ms: lockstep quantum.
+        wall_limit_s: give up after this much wall time.
+    """
+
+    example: str
+    ms: int = 3000
+    steps: list[dict[str, Any]] = field(default_factory=list)
+    can: bool = False
+    serial0: str = ""
+    machine_opts: str = ""
+    extra: list[str] = field(default_factory=list)
+    quantum_ms: int = 1
+    wall_limit_s: float = 900.0
+    on_step: Callable[["Run", Bridge, float], None] | None = None
+
+    def command(self, qemu: str, elf: Path, d: Path) -> list[str]:
+        """The QEMU command line for this run."""
+        machine = f"{MACHINE},sil=sil,sil-strict=on"
+        if self.machine_opts:
+            machine += "," + self.machine_opts
+        can_args: list[str] = []
+        if self.can:
+            machine += ",canbus0=canbus0"
+            can_args = ["-object", "can-bus,id=canbus0",
+                        "-object", "can-host-socketcan,id=canhost0,"
+                        f"if={can_interface()},canbus=canbus0"]
+        return [qemu, "-M", machine, *can_args,
+                "-chardev", f"socket,id=sil,path={d / 'sil'},server=on,wait=off",
+                "-icount", "shift=4,sleep=off",
+                "-display", "none", "-monitor", "none",
+                "-serial", self.serial0 or f"file:{d / 'serial0.bin'}",
+                "-serial", f"file:{d / 'serial1.bin'}",
+                "-d", "unimp,guest_errors", "-D", str(d / "qemu.log"),
+                *self.extra,
+                "-kernel", str(elf)]
+
+    def execute(self) -> Result:
+        """Boot the image, apply the stimulus for ``ms``, collect the record."""
+        qemu = find_qemu()
+        elf = example_elf(self.example)
+        can = open_can() if self.can else None
+        steps = sorted(self.steps, key=lambda s: s["t_ms"])
+        with tempfile.TemporaryDirectory(prefix="silrun-") as tmp:
+            d = Path(tmp)
+            cmd = self.command(qemu, elf, d)
+            res = Result(command=cmd, qemu=qemu, qemu_version=qemu_version(qemu),
+                         elf=str(elf.relative_to(examples_dir())),
+                         elf_sha256=sha256(elf), ms=self.ms, stimulus=steps)
+            with open(d / "stderr.txt", "wb") as err:
+                proc = subprocess.Popen(cmd, stderr=err)
+                try:
+                    self._drive(d, res, steps, can)
+                except Exception as exc:  # pylint: disable=broad-except
+                    res.error = f"{type(exc).__name__}: {exc}"
+                finally:
+                    proc.kill()
+                    proc.wait()
+                    if can:
+                        can.close()
+            for name in ("serial0", "serial1"):
+                path = d / f"{name}.bin"
+                setattr(res, name, path.read_bytes() if path.exists() else b"")
+            log = d / "qemu.log"
+            res.log = log.read_text(errors="replace").splitlines() if log.exists() else []
+            stderr = (d / "stderr.txt").read_text(errors="replace").strip()
+            if stderr and not res.error:
+                res.log += [f"stderr: {x}" for x in stderr.splitlines()]
+        return res
+
+    def _drive(self, d: Path, res: Result, steps: list[dict[str, Any]],
+               can: socket.socket | None) -> None:
+        bridge = Bridge(d / "sil")
+        try:
+            bridge.hello_lockstep(self.quantum_ms * MS)
+            res.inventory = len(bridge.ready.get("signals", []) or [])
+            t0 = bridge.sync["t"]
+            end = t0 + self.ms * MS
+            wall0 = time.monotonic()
+            while bridge.sync["t"] < end:
+                now_ms = (bridge.sync["t"] - t0) / MS
+                while steps and steps[0]["t_ms"] <= now_ms:
+                    s = steps.pop(0)
+                    if "drive" in s:
+                        bridge.drive(s)
+                    elif "can" in s and can is not None:
+                        cid, data = s["can"]
+                        raw = bytes.fromhex(data)
+                        can.send(struct.pack("=IB3x8s", cid, len(raw),
+                                             raw.ljust(8, b"\0")))
+                        res.can.append({"t_ms": round(now_ms, 3), "dir": "tx",
+                                        "id": f"0x{cid:x}", "data": data})
+                if self.on_step:
+                    self.on_step(self, bridge, now_ms)
+                bridge.step()
+                t_ms = (bridge.sync["t"] - t0) / MS
+                if can is not None:
+                    while select.select([can], [], [], 0)[0]:
+                        raw = can.recv(16)
+                        cid, dlc = struct.unpack("=IB", raw[:5])
+                        res.can.append({"t_ms": round(t_ms, 3), "dir": "rx",
+                                        "id": f"0x{cid & 0x1FFFFFFF:x}",
+                                        "data": raw[8:8 + dlc].hex()})
+                self._collect(bridge, res, t0)
+                if time.monotonic() - wall0 > self.wall_limit_s:
+                    res.error = (f"wall-clock limit {self.wall_limit_s:.0f} s "
+                                 f"at {t_ms:.0f} ms virtual")
+                    break
+            res.wall_s = round(time.monotonic() - wall0, 2)
+        finally:
+            bridge.close()
+
+    @staticmethod
+    def _collect(bridge: Bridge, res: Result, t0: int) -> None:
+        for msg in bridge.events:
+            batch = msg["edges"] if msg["type"] == "EDGE_BATCH" else [msg]
+            for e in batch:
+                if e.get("type", "OBSERVE") != "OBSERVE":
+                    continue
+                sig = e["id"]
+                res.edge_counts[sig] = res.edge_counts.get(sig, 0) + 1
+                kept = res.edges.setdefault(sig, [])
+                if len(kept) < EDGE_KEEP:
+                    kept.append([round((e["t"] - t0) / MS, 6), e["value"]])
+        bridge.events.clear()
+
+
+def can_interface() -> str:
+    """The SocketCAN interface for CAN examples."""
+    return os.environ.get("CAN_IF", "vcan0")
+
+
+def open_can() -> socket.socket:
+    """Open the SocketCAN interface, or skip if it is absent."""
+    name = can_interface()
+    if not Path(f"/sys/class/net/{name}").exists():
+        raise Skip(f"SocketCAN interface {name} is absent "
+                   f"(sudo ip link add {name} type vcan && sudo ip link set {name} up)")
+    sock = socket.socket(socket.AF_CAN, socket.SOCK_RAW, socket.CAN_RAW)
+    sock.bind((name,))
+    sock.setblocking(False)
+    return sock
+
+
+@dataclass
+class Check:
+    """One pass criterion and what was observed for it."""
+
+    criterion: str
+    passed: bool
+    observed: str
+    gap: str = ""
+
+    def to_json(self) -> dict[str, Any]:
+        """The check, for the report."""
+        return {"criterion": self.criterion, "passed": self.passed,
+                "observed": self.observed, "gap": self.gap}
+
+
+def data_dir() -> Path:
+    """Where JSON records go."""
+    return Path(os.environ.get("SIL_DATA_DIR", REPO / "docs" / "examples" / "data"))
+
+
+def finish(test_file: str, meta: dict[str, Any], results: dict[str, Result],
+           checks: list[Check]) -> int:
+    """Print the verdict, write the JSON record and return the exit status.
+
+    Args:
+        test_file: ``__file__`` of the test module.
+        meta: the report metadata of the test (title, peripherals, ...).
+        results: the runs, by name.
+        checks: the pass criteria and what was observed.
+    """
+    test_path = Path(test_file).resolve()
+    rel = test_path.parent.relative_to(REPO / "test")
+    errors = [f"{name}: {r.error}" for name, r in results.items() if r.error]
+    passed = not errors and all(c.passed for c in checks)
+    verdict = "PASS" if passed else "FAIL"
+    for c in checks:
+        mark = "ok  " if c.passed else "FAIL"
+        print(f"{mark} {c.criterion}: {c.observed}")
+    for e in errors:
+        print(f"ERROR {e}")
+    print(f"{verdict} {rel}")
+    record = {"test": str(rel), "script": str(test_path.relative_to(REPO)),
+              "verdict": verdict, "date": time.strftime("%Y-%m-%d"),
+              "meta": meta, "checks": [c.to_json() for c in checks],
+              "runs": {k: v.to_json() for k, v in results.items()}}
+    out = data_dir() / (str(rel).replace("/", "__") + ".json")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
+    return EXIT_PASS if passed else EXIT_FAIL
+
+
+def main(body: Callable[[], int]) -> None:
+    """Run a test body, turning :class:`Skip` into exit status 77."""
+    try:
+        sys.exit(body())
+    except Skip as why:
+        print(f"SKIP {why}")
+        sys.exit(EXIT_SKIP)
