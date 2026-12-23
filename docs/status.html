@@ -127,7 +127,7 @@ merging and pushing.</p>
 <ul>
 <li>SWT timeout resets the chip directly instead of going through FCCU NCF[14] and MC_RGM.</li>
 <li>An SMPU-refused access does not raise a machine check.</li>
-<li>ADC_1 DMA request, LINFlexD UART FIFO DMA and PIT triggers into DMAMUX are not wired.</li>
+<li>ADC_1 DMA request and PIT triggers into DMAMUX are not wired. (LINFlexD UART and LIN DMA requests are, since fork commit <code>224ef879b9</code>.)</li>
 <li>HALT0 / STOP0 low-power modes and STOP0 wakeup are not modelled.</li>
 <li>SGEN produces no output frequency: the formula in the reference manual is an image.</li>
 <li>Assumed, not confirmed: the CRC-8 polynomial (0x1D) and the XBIC fault-input numbers.</li>
