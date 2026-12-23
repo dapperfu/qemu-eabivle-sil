@@ -554,6 +554,66 @@ class Check:
                 "observed": self.observed, "gap": self.gap}
 
 
+def near(value: float, expect: float, tol: float) -> bool:
+    """Whether value is within a relative tolerance of expect."""
+    return abs(value - expect) <= abs(expect) * tol
+
+
+def check_period(r: Result, sig: str, value: Any, expect_ms: float,
+                 label: str, tol: float = 0.02, gap: str = "") -> Check:
+    """The median time between changes of sig to value is expect_ms."""
+    got = r.period_ms(sig, value)
+    return Check(f"{label}: {sig} changes to {value} every {expect_ms:g} ms",
+                 near(got, expect_ms, tol),
+                 f"median {got:.3f} ms over {len(r.changes(sig, value))} changes",
+                 gap)
+
+
+def check_changes(r: Result, sig: str, at_least: int, label: str,
+                  gap: str = "") -> Check:
+    """A signal changed at least at_least times."""
+    n = r.count(sig)
+    return Check(f"{label}: {sig} changes at least {at_least} times",
+                 n >= at_least, f"{n} changes", gap)
+
+
+def check_text(r: Result, needle: str, label: str, gap: str = "",
+               uart0: bool = False) -> Check:
+    """The UART output contains needle."""
+    text = r.uart0 if uart0 else r.uart
+    return Check(f"{label}: UART shows {needle!r}", needle in text,
+                 "found" if needle in text else
+                 f"not found; last output {text[-160:]!r}", gap)
+
+
+def check_can(r: Result, can_id: int, label: str, period_ms: float | None = None,
+              at_least: int = 1, tol: float = 0.05, gap: str = "") -> Check:
+    """Frames with can_id were received, optionally with a period."""
+    times = [f["t_ms"] for f in r.can
+             if f["dir"] == "rx" and int(f["id"], 16) == can_id]
+    ok = len(times) >= at_least
+    obs = f"{len(times)} frames"
+    if period_ms and len(times) > 2:
+        gaps = sorted(b - a for a, b in zip(times, times[1:]))
+        med = gaps[len(gaps) // 2]
+        ok = ok and near(med, period_ms, tol)
+        obs += f", median period {med:.2f} ms"
+    want = f" every {period_ms:g} ms" if period_ms else ""
+    return Check(f"{label}: CAN 0x{can_id:X} received{want}", ok, obs, gap)
+
+
+def check_frequency(r: Result, sig: str, expect_hz: float, label: str,
+                    tol: float = 0.02, duty: float | None = None,
+                    gap: str = "") -> Check:
+    """A counted net toggles at expect_hz (and duty, if given)."""
+    f = r.frequency_hz(sig)
+    d = r.duty(sig)
+    ok = near(f, expect_hz, tol) and (duty is None or abs(d - duty) < 0.03)
+    want = f" at {duty:.0%} duty" if duty is not None else ""
+    return Check(f"{label}: {sig} at {expect_hz:g} Hz{want}", ok,
+                 f"{f:.1f} Hz, duty {d:.1%}", gap)
+
+
 def data_dir() -> Path:
     """Where JSON records go."""
     return Path(os.environ.get("SIL_DATA_DIR", REPO / "docs" / "examples" / "data"))
