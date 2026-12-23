@@ -22,6 +22,15 @@ fixed-step or free-running coordination. See
 This is fork-adjacent laboratory software. It is not part of upstream QEMU
 and must not be submitted there.
 
+
+## Sister projects
+
+| Repository | Role | Docs |
+|---|---|---|
+| [qemu-powerpc-e200-eabi](https://github.com/dapperfu/qemu-powerpc-e200-eabi) | The emulator that drives the stack: e200z4/VLE, `devkit-mpc5744p`, SIL bridge, FlexCAN bound to SocketCAN | [site](https://dapperfu.github.io/qemu-powerpc-e200-eabi/) |
+| **qemu-eabivle-sil** (this repo) | Abstract HIL in software: CAN, ADC, GPIO, PIT, PWM, UART/LIN; benchmarks the stack by running all of the Examples | [site](https://dapperfu.github.io/qemu-eabivle-sil/) |
+| [DEVKIT-MPC5744P-SIL](https://github.com/dapperfu/DEVKIT-MPC5744P-SIL) | Rust board GUI: pot slider, 2 buttons, 3 LEDs, SocketCAN with a candump-style view | [site](https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/) |
+
 ## Purpose: software-in-the-loop for embedded firmware
 
 Software-in-the-loop (SIL) testing runs the production firmware against a
