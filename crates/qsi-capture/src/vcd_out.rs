@@ -108,7 +108,7 @@ pub fn write_vcd(
             *non_logic.entry(pin.clone()).or_default() += 1;
         }
         let val = vcd_scalar(&ev.observe.value);
-        let write_logic = !(ev.observe.uv.is_some() && !is_scalar_state(&ev.observe.value));
+        let write_logic = ev.observe.uv.is_none() || is_scalar_state(&ev.observe.value);
         if write_logic && last.get(&pin) != Some(&val) {
             if let Some(code) = ids.get(&pin) {
                 stamp(&mut writer)?;
