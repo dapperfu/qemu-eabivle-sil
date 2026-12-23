@@ -41,7 +41,7 @@ For every C example in `third-party/DEVKIT-MPC5744P-Examples/examples/`:
 
 ## TODO
 
-- [ ] Answer the questions below.
+- [x] Answer the questions below.
 - [ ] Diagnose each of the 11 time-outs (QEMU log, `-d unimp`, PC symbol
       via gdbstub) and classify: harness, model gap, or firmware wait.
 - [ ] Define pass criteria per example from its source and README.
@@ -104,3 +104,19 @@ For every C example in `third-party/DEVKIT-MPC5744P-Examples/examples/`:
 14. Report style: one long `index.html` with a section per example, or an
     index plus one page per example under `docs/examples/`? Reuse
     `docs/style.css` as the theme or a new `docs/examples/examples.css`?
+
+## Answers (2026-12-23)
+
+1. QEMU changes are committed to the fork's `e200-vle-v3` branch;
+   `qemu_upstream.md` lists them for evaluation.
+2. I rebuild QEMU in the fork's build tree; the user installs it as the
+   system `qemu-system-ppc`. Tests default to the system binary and take
+   `QEMU=` to point at the fresh build until it is installed.
+3. Build on top of the uncommitted FlexCAN changes.
+
+Defaults taken for 4-14 (no answer given): all 35 C images, no Rust or
+llvm-ir; `test/<category>/<Example>/<snake>.sh` + `.py`; shared Python
+runner in `test/lib/`; CAN tests skip when `vcan0` is absent; SIL results
+are labelled "SIL, to be correlated on hardware"; no regulation applies;
+`.claude/rules/` governs commits; no StrictDoc entries; one
+`docs/examples/index.html` with `docs/examples/examples.css`.
