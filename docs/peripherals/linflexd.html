@@ -26,29 +26,33 @@
 <main class="wrap">
 <p class="crumb"><a href="index.html">Peripherals</a> / Communication</p>
 <h1>LINFlexD_0, LINFlexD_1 — UART and LIN</h1>
-<p><span class="badge warn">Partial</span> As of <strong>2026-12-20</strong>, QEMU fork branch <code>e200-vle-mpc5744p</code>
-at <a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/a68ac77cbb204632378cef2e5157a70c08fe256a"><code>a68ac77cbb</code></a>.
+<p><span class="badge ok">Modelled</span> As of <strong>2026-12-23</strong>, QEMU fork branch <code>e200-vle-v3</code>
+at <a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/224ef879b9b348e560d183f0ddc1c30f1c32c841"><code>224ef879b9</code></a>.
 Checked by the fork's own tests, not against a board.</p>
 <table>
 <tbody>
 <tr><th>Base address</th><td><code>0xFBE84000, 0xFFE90000</code></td></tr>
 <tr><th>MPC5744PRM Rev. 6</th><td>chapter 52</td></tr>
 <tr><th>QOM path</th><td><code>/machine/soc/linflexd_0, linflexd_1</code></td></tr>
-<tr><th>Model source</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/hw/char/mpc5744p_linflexd.c"><code>hw/char/mpc5744p_linflexd.c</code></a></td></tr>
-<tr><th>qtest</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/tests/qtest/mpc5744p-linflexd-test.c"><code>mpc5744p-linflexd-test.c</code></a></td></tr>
+<tr><th>Model source</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/224ef879b9b348e560d183f0ddc1c30f1c32c841/hw/char/mpc5744p_linflexd.c"><code>hw/char/mpc5744p_linflexd.c</code></a></td></tr>
+<tr><th>qtest</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/224ef879b9b348e560d183f0ddc1c30f1c32c841/tests/qtest/mpc5744p-linflexd-test.c"><code>mpc5744p-linflexd-test.c</code></a></td></tr>
 </tbody>
 </table>
 <h2 id="modelled">Modelled</h2>
 <ul>
-<li>UART buffer mode, loop back, the BDRL/BDRM access rules and interrupts</li>
-<li>LIN master and slave frames up to eight bytes with checksums, filters and timeouts</li>
-<li>Rev. E1: LINFlexD_0 (PB2/PB3) is the OpenSDA USB serial port (<code>serial0</code>); LINFlexD_1 is the SBC's LIN (<code>serial1</code>)</li>
+<li>UART buffer mode and FIFO mode (<code>TFBM</code>, <code>RFBM</code>: four-byte FIFOs with <code>TFF</code>, <code>RFE</code>, <code>RFNE</code>, <code>TFC</code>, <code>RFC</code>), loop back, the BDRL/BDRM access rules and interrupts</li>
+<li>Characters of 7, 8, 15 or 16 data bits (12 with <code>WLS</code> in reception) with parity and one to three stop bits, each taking its bit times on the virtual clock</li>
+<li>The UART timeout counter: <code>UARTPTO</code>, <code>UARTCTO</code>, <code>UARTSR[TO]</code>, <code>NEF</code> and <code>DTU</code></li>
+<li>DMA requests to the DMAMUX: UART Tx FIFO not full and Rx FIFO not empty, and the LIN master and slave Tx and Rx DMA state machines</li>
+<li>LIN master and slave frames with checksums, filters and timeouts, including extended frames of up to 64 bytes through <code>DBEF</code> and <code>DBFF</code></li>
+<li><code>GCR</code> bit order (MSB first) and data inversion, soft reset, stop bits</li>
+<li>Wakeup from Sleep mode on RX activity (<code>WUF</code>, <code>AUTOWU</code>) and autosynchronisation (<code>LASE</code>, <code>AUTOSYNC_COMP</code>)</li>
+<li>Rev. E1: LINFlexD_0 (PB2/PB3) is the OpenSDA USB serial port (<code>serial0</code>); LINFlexD_1 is the SBC's LIN (<code>serial1</code>), or a header UART with J175 at 3-5 and 4-6</li>
 </ul>
-<h2 id="not-modelled">Not modelled or open</h2>
+<h2 id="not-modelled">Limits</h2>
 <ul>
-<li>UART FIFO mode and DMA</li>
-<li>Character timing, parity, the UART timeout counter</li>
-<li>LIN frames over eight bytes, autosynchronisation, sleep wakeup</li>
+<li>The chardev carries the data bits of each character, so parity and framing errors cannot arrive from it; autosynchronisation measures the baud rate software set</li>
+<li>A host on a socket has no bit clock: the receiver holds its bytes while a frame waits for software or the Rx FIFO is full, where the chip would overrun</li>
 </ul>
 <p class="pager"><a href="siul2.html">&larr; SIUL2</a>
 <a href="flexcan.html">FlexCAN_0 to FlexCAN_2 &rarr;</a></p>
