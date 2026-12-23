@@ -181,11 +181,12 @@ class Bridge:
                 raise RuntimeError(f"bridge error: {msg}")
             self.events.append(msg)
 
-    def hello_lockstep(self, quantum_ns: int) -> None:
-        """Open a lockstep session."""
+    def hello_lockstep(self, quantum_ns: int, batch: bool = True) -> None:
+        """Open a lockstep session; batch: one EDGE_BATCH per quantum."""
         self.ready = self.request("HELLO", version=PROTOCOL_VERSION,
                                   mode="lockstep", quantum_ns=quantum_ns,
-                                  map_hash=MAP_HASH)
+                                  map_hash=MAP_HASH,
+                                  observe="batch" if batch else "events")
         self.wait_sync()
 
     def step(self) -> None:
@@ -199,6 +200,12 @@ class Bridge:
             self.request("DRIVE", id=step["drive"], mode="analog", mv=step["mv"])
         else:
             self.request("DRIVE", id=step["drive"], value=step["value"])
+
+    def wave(self, step: dict[str, Any]) -> None:
+        """Start a square wave on a net: period_ns, high_ns, count."""
+        self.request("WAVE", id=step["wave"], shape="square",
+                     period_ns=step["period_ns"], high_ns=step["high_ns"],
+                     count=step["count"])
 
 
 @dataclass
@@ -291,8 +298,13 @@ class Run:
         example: path under ``examples/``, e.g. ``basics/Hello_World``.
         ms: virtual time to run, in milliseconds.
         steps: stimulus, a list of ``{"t_ms": T, "drive": ID, "value": V}``,
-            ``{"t_ms": T, "drive": ID, "mode": "analog", "mv": MV}`` or
-            ``{"t_ms": T, "can": [ID, "hexdata"]}``.
+            ``{"t_ms": T, "drive": ID, "mode": "analog", "mv": MV}``,
+            ``{"t_ms": T, "wave": ID, "period_ns": P, "high_ns": H,
+            "count": N}`` (a square wave played by QEMU in virtual time) or
+            ``{"t_ms": T, "can": [ID, "hexdata"]}`` or
+            ``{"t_ms": T, "key": "text"}`` (bytes typed on LINFlexD_1).
+        uart_header: J175 at 3-5+4-6: LINFlexD_1 on a header UART adapter,
+            without the LIN transceiver's echo, so typed keys arrive as is.
         can: bridge FlexCAN_0 to SocketCAN ($CAN_IF, default vcan0).
         serial0: chardev spec for LINFlexD_0 instead of a capture file.
         machine_opts: extra ``-M`` options, e.g. ``jumpers=...``.
@@ -310,11 +322,14 @@ class Run:
     extra: list[str] = field(default_factory=list)
     quantum_ms: int = 1
     wall_limit_s: float = 900.0
+    uart_header: bool = False
     on_step: Callable[["Run", Bridge, float], None] | None = None
 
     def command(self, qemu: str, elf: Path, d: Path) -> list[str]:
         """The QEMU command line for this run."""
         machine = f"{MACHINE},sil=sil,sil-strict=on"
+        if self.uart_header:
+            machine += ",jumpers=J175=3-5+4-6"
         if self.machine_opts:
             machine += "," + self.machine_opts
         can_args: list[str] = []
@@ -328,10 +343,21 @@ class Run:
                 "-icount", "shift=4,sleep=off",
                 "-display", "none", "-monitor", "none",
                 "-serial", self.serial0 or f"file:{d / 'serial0.bin'}",
-                "-serial", f"file:{d / 'serial1.bin'}",
+                *self.serial1_args(d),
                 "-d", "unimp,guest_errors", "-D", str(d / "qemu.log"),
                 *self.extra,
                 "-kernel", str(elf)]
+
+    def typed(self) -> bool:
+        """Whether the stimulus types keys on LINFlexD_1."""
+        return any("key" in s for s in self.steps)
+
+    def serial1_args(self, d: Path) -> list[str]:
+        """serial1: a socket the runner types into, or a capture file."""
+        if self.typed():
+            return ["-chardev", f"socket,id=uart1,path={d / 'uart1'},"
+                    "server=on,wait=off", "-serial", "chardev:uart1"]
+        return ["-serial", f"file:{d / 'serial1.bin'}"]
 
     def execute(self) -> Result:
         """Boot the image, apply the stimulus for ``ms``, collect the record."""
@@ -358,7 +384,8 @@ class Run:
                         can.close()
             for name in ("serial0", "serial1"):
                 path = d / f"{name}.bin"
-                setattr(res, name, path.read_bytes() if path.exists() else b"")
+                if path.exists():
+                    setattr(res, name, path.read_bytes())
             log = d / "qemu.log"
             res.log = log.read_text(errors="replace").splitlines() if log.exists() else []
             stderr = (d / "stderr.txt").read_text(errors="replace").strip()
@@ -369,6 +396,7 @@ class Run:
     def _drive(self, d: Path, res: Result, steps: list[dict[str, Any]],
                can: socket.socket | None) -> None:
         bridge = Bridge(d / "sil")
+        uart = connect_unix(d / "uart1") if self.typed() else None
         try:
             bridge.hello_lockstep(self.quantum_ms * MS)
             res.inventory = len(bridge.ready.get("signals", []) or [])
@@ -381,6 +409,10 @@ class Run:
                     s = steps.pop(0)
                     if "drive" in s:
                         bridge.drive(s)
+                    elif "wave" in s:
+                        bridge.wave(s)
+                    elif "key" in s and uart is not None:
+                        uart.sendall(s["key"].encode("latin-1"))
                     elif "can" in s and can is not None:
                         cid, data = s["can"]
                         raw = bytes.fromhex(data)
@@ -400,6 +432,12 @@ class Run:
                                         "id": f"0x{cid & 0x1FFFFFFF:x}",
                                         "data": raw[8:8 + dlc].hex()})
                 self._collect(bridge, res, t0)
+                if uart is not None:
+                    while select.select([uart], [], [], 0)[0]:
+                        chunk = uart.recv(65536)
+                        if not chunk:
+                            break
+                        res.serial1 += chunk
                 if time.monotonic() - wall0 > self.wall_limit_s:
                     res.error = (f"wall-clock limit {self.wall_limit_s:.0f} s "
                                  f"at {t_ms:.0f} ms virtual")
@@ -407,6 +445,8 @@ class Run:
             res.wall_s = round(time.monotonic() - wall0, 2)
         finally:
             bridge.close()
+            if uart is not None:
+                uart.close()
 
     @staticmethod
     def _collect(bridge: Bridge, res: Result, t0: int) -> None:
@@ -421,6 +461,20 @@ class Run:
                 if len(kept) < EDGE_KEEP:
                     kept.append([round((e["t"] - t0) / MS, 6), e["value"]])
         bridge.events.clear()
+
+
+def connect_unix(path: Path) -> socket.socket:
+    """Connect to a QEMU chardev socket, waiting for it to appear."""
+    sock = socket.socket(socket.AF_UNIX)
+    deadline = time.monotonic() + 10
+    while True:
+        try:
+            sock.connect(str(path))
+            return sock
+        except OSError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.05)
 
 
 def can_interface() -> str:
