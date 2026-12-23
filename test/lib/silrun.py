@@ -181,12 +181,16 @@ class Bridge:
                 raise RuntimeError(f"bridge error: {msg}")
             self.events.append(msg)
 
-    def hello_lockstep(self, quantum_ns: int, batch: bool = True) -> None:
-        """Open a lockstep session; batch: one EDGE_BATCH per quantum."""
+    def hello_lockstep(self, quantum_ns: int, batch: bool = True,
+                       count: list[str] | None = None) -> None:
+        """Open a lockstep session; batch: one EDGE_BATCH per quantum;
+        count: nets reported as one COUNT per quantum instead of edges."""
+        extra: dict[str, Any] = {"count": count} if count else {}
         self.ready = self.request("HELLO", version=PROTOCOL_VERSION,
                                   mode="lockstep", quantum_ns=quantum_ns,
                                   map_hash=MAP_HASH,
-                                  observe="batch" if batch else "events")
+                                  observe="batch" if batch else "events",
+                                  **extra)
         self.wait_sync()
 
     def step(self) -> None:
@@ -228,6 +232,20 @@ class Result:
     can: list[dict[str, Any]] = field(default_factory=list)
     log: list[str] = field(default_factory=list)
     inventory: int = 0
+    counts: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    def frequency_hz(self, sig: str) -> float:
+        """Mean frequency of a counted net: rising edges over the time
+        between its first and last counted quantum."""
+        c = self.counts.get(sig)
+        if not c or c["window_ns"] <= 0:
+            return 0.0
+        return c["rising"] * 1e9 / c["window_ns"]
+
+    def duty(self, sig: str) -> float:
+        """Fraction of time a counted net was high while it toggled."""
+        c = self.counts.get(sig)
+        return c["high_ns"] / c["window_ns"] if c and c["window_ns"] else 0.0
 
     @property
     def uart(self) -> str:
@@ -269,6 +287,7 @@ class Result:
             "serial0": self.uart0, "serial1": self.uart,
             "edge_counts": self.edge_counts,
             "edges": {k: v[:40] for k, v in self.edges.items()},
+            "counts": self.counts,
             "can": self.can[:40], "can_count": len(self.can),
             "log": summarize_log(self.log),
         }
@@ -303,6 +322,8 @@ class Run:
             "count": N}`` (a square wave played by QEMU in virtual time) or
             ``{"t_ms": T, "can": [ID, "hexdata"]}`` or
             ``{"t_ms": T, "key": "text"}`` (bytes typed on LINFlexD_1).
+        count: nets QEMU counts (edges, period, time high per quantum)
+            instead of reporting each edge; for MHz signals.
         uart_header: J175 at 3-5+4-6: LINFlexD_1 on a header UART adapter,
             without the LIN transceiver's echo, so typed keys arrive as is.
         can: bridge FlexCAN_0 to SocketCAN ($CAN_IF, default vcan0).
@@ -323,6 +344,7 @@ class Run:
     quantum_ms: int = 1
     wall_limit_s: float = 900.0
     uart_header: bool = False
+    count: list[str] = field(default_factory=list)
     on_step: Callable[["Run", Bridge, float], None] | None = None
 
     def command(self, qemu: str, elf: Path, d: Path) -> list[str]:
@@ -398,7 +420,7 @@ class Run:
         bridge = Bridge(d / "sil")
         uart = connect_unix(d / "uart1") if self.typed() else None
         try:
-            bridge.hello_lockstep(self.quantum_ms * MS)
+            bridge.hello_lockstep(self.quantum_ms * MS, count=self.count)
             res.inventory = len(bridge.ready.get("signals", []) or [])
             t0 = bridge.sync["t"]
             end = t0 + self.ms * MS
@@ -453,6 +475,9 @@ class Run:
         for msg in bridge.events:
             batch = msg["edges"] if msg["type"] == "EDGE_BATCH" else [msg]
             for e in batch:
+                if e.get("type") == "COUNT":
+                    Run._add_count(res, e)
+                    continue
                 if e.get("type", "OBSERVE") != "OBSERVE":
                     continue
                 sig = e["id"]
@@ -461,6 +486,26 @@ class Run:
                 if len(kept) < EDGE_KEEP:
                     kept.append([round((e["t"] - t0) / MS, 6), e["value"]])
         bridge.events.clear()
+
+
+def _add_count(res: Result, e: dict[str, Any]) -> None:
+    """Fold one COUNT into the totals of its net."""
+    c = res.counts.setdefault(e["id"], {"edges": 0, "rising": 0,
+                                        "high_ns": 0, "window_ns": 0,
+                                        "period_ns_min": 0, "period_ns_max": 0,
+                                        "quanta": 0})
+    c["edges"] += e["edges"]
+    c["rising"] += e["rising"]
+    c["high_ns"] += e["high_ns"]
+    c["window_ns"] += e["window_ns"]
+    c["quanta"] += 1
+    p = e["period_ns"]
+    if p:
+        c["period_ns_min"] = min(c["period_ns_min"] or p, p)
+        c["period_ns_max"] = max(c["period_ns_max"], p)
+
+
+Run._add_count = staticmethod(_add_count)  # type: ignore[attr-defined]
 
 
 def connect_unix(path: Path) -> socket.socket:
