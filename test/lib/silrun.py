@@ -28,12 +28,17 @@ Environment:
                   ``third-party/DEVKIT-MPC5744P-Examples`` of this repo
     SIL_DATA_DIR  where JSON records go; default ``docs/examples/data``
     SIL_MAP_HASH  netlist hash for strict mode; default the Rev. E1 netlist
+    SIL_SAMPLE_HZ sample rate for wide CSV and HDF5; unset keeps native times
+    SIL_INTERVAL_NS resampling interval in nanoseconds; overrides SIL_SAMPLE_HZ
+    SIL_BIN       qemu-eabivle-sil binary used to write HDF5; default: PATH
+                  or ``target/release/qemu-eabivle-sil``
     CAN_IF        SocketCAN interface for CAN examples; default: the first
                   of vcan0..vcan9 that no other running test holds
 """
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import os
@@ -494,7 +499,10 @@ class Run:
                 res.edge_counts[sig] = res.edge_counts.get(sig, 0) + 1
                 kept = res.edges.setdefault(sig, [])
                 if len(kept) < EDGE_KEEP:
-                    kept.append([round((e["t"] - t0) / MS, 6), e["value"]])
+                    row: list[Any] = [round((e["t"] - t0) / MS, 6), e["value"]]
+                    if e.get("uv") is not None:
+                        row.append(e["uv"])
+                    kept.append(row)
         bridge.events.clear()
 
 
@@ -691,7 +699,263 @@ def finish(test_file: str, meta: dict[str, Any], results: dict[str, Result],
     out = data_dir() / (str(rel).replace("/", "__") + ".json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
+    # Implements: SRS091
+    for name, result in results.items():
+        stem = out.with_name(out.stem + ("" if name == "main" else f"__{name}"))
+        export_run(result, stem)
     return EXIT_PASS if passed else EXIT_FAIL
+
+
+def find_sil_bin() -> str | None:
+    """The laboratory client, or None when it is not built."""
+    env = os.environ.get("SIL_BIN")
+    if env and Path(env).is_file():
+        return env
+    found = shutil.which("qemu-eabivle-sil")
+    if found:
+        return found
+    for rel in ("target/release/qemu-eabivle-sil", "target/debug/qemu-eabivle-sil"):
+        cand = REPO / rel
+        if cand.is_file():
+            return str(cand)
+    return None
+
+
+def _edge_value(edge: list[Any]) -> tuple[float, Any, int | None]:
+    t_ms = float(edge[0])
+    value = edge[1]
+    uv = int(edge[2]) if len(edge) > 2 and edge[2] is not None else None
+    return t_ms, value, uv
+
+
+def events_from_result(result: Result) -> list[dict[str, Any]]:
+    """OBSERVE-shaped records from a run's kept edges."""
+    events: list[dict[str, Any]] = []
+    seq = 0
+    for sig, edges in result.edges.items():
+        for edge in edges:
+            t_ms, value, uv = _edge_value(edge)
+            rec: dict[str, Any] = {
+                "t": int(round(t_ms * MS)),
+                "seq": seq,
+                "id": sig,
+                "value": str(value),
+            }
+            if uv is not None:
+                rec["uv"] = uv
+            events.append(rec)
+            seq += 1
+    events.sort(key=lambda e: (e["t"], e["seq"]))
+    return events
+
+
+def write_event_csv(path: Path, events: list[dict[str, Any]]) -> None:
+    """One row per change, matching the client's event CSV."""
+    with path.open("w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["simulation_time_ns", "pin", "signal_type", "value", "unit"])
+        for ev in events:
+            if "uv" in ev:
+                w.writerow([ev["t"], ev["id"], "analog", ev["uv"], "uV"])
+            else:
+                logic = {"high": "1", "1": "1", "on": "1",
+                         "low": "0", "0": "0", "off": "0"}.get(str(ev["value"]),
+                                                              ev["value"])
+                w.writerow([ev["t"], ev["id"], "digital", logic, "logic"])
+
+
+def _grid_interval_ns() -> int | None:
+    raw = os.environ.get("SIL_INTERVAL_NS")
+    if raw:
+        return int(raw)
+    hz = os.environ.get("SIL_SAMPLE_HZ")
+    if hz:
+        rate = float(hz)
+        if rate > 0:
+            return int(1_000_000_000 / rate)
+    return None
+
+
+def write_wide_csv(path: Path, events: list[dict[str, Any]], interval_ns: int) -> None:
+    """Wide CSV on a uniform grid, holding the last value."""
+    pins = sorted({ev["id"] for ev in events})
+    if not events:
+        path.write_text("simulation_time_ns\n")
+        return
+    t0 = min(ev["t"] for ev in events)
+    t1 = max(ev["t"] for ev in events)
+    state = {p: "" for p in pins}
+    i = 0
+    rows = ["simulation_time_ns," + ",".join(pins)]
+    t = t0
+    while True:
+        while i < len(events) and events[i]["t"] <= t:
+            ev = events[i]
+            state[ev["id"]] = str(ev["uv"] if "uv" in ev else ev["value"])
+            i += 1
+        rows.append(str(t) + "," + ",".join(state[p] for p in pins))
+        if t >= t1:
+            break
+        nxt = t + interval_ns
+        if nxt == t:
+            break
+        t = nxt
+    path.write_text("\n".join(rows) + "\n")
+
+
+def export_run(result: Result, stem: Path) -> dict[str, str]:
+    """Write event CSV, optional wide CSV, and HDF5 beside a JSON record.
+
+    HDF5 is skipped with a named reason when the laboratory client is
+    missing; the test verdict is unchanged.
+    """
+    events = events_from_result(result)
+    csv_path = stem.with_suffix(".csv")
+    interval = _grid_interval_ns()
+    if interval:
+        write_wide_csv(csv_path, events, interval)
+    else:
+        write_event_csv(csv_path, events)
+    report = {"csv": str(csv_path)}
+    client = find_sil_bin()
+    h5_path = stem.with_suffix(".h5")
+    if not client:
+        reason = "HDF5 skipped: qemu-eabivle-sil is not built (SIL_BIN)"
+        print(reason)
+        report["h5"] = reason
+        return report
+    with tempfile.TemporaryDirectory(prefix="silrun-h5-") as tmp:
+        jsonl = Path(tmp) / "run.jsonl"
+        jsonl.write_text("".join(json.dumps(ev) + "\n" for ev in events))
+        cmd = [client, "convert", str(jsonl), "--output", str(h5_path)]
+        if os.environ.get("SIL_INTERVAL_NS"):
+            cmd += ["--interval", f"{os.environ['SIL_INTERVAL_NS']}ns"]
+        elif os.environ.get("SIL_SAMPLE_HZ"):
+            cmd += ["--sample-rate", os.environ["SIL_SAMPLE_HZ"]]
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if proc.returncode != 0:
+            reason = f"HDF5 skipped: convert failed: {proc.stderr.strip()}"
+            print(reason)
+            report["h5"] = reason
+            return report
+    report["h5"] = str(h5_path)
+    return report
+
+
+def load_h5_stimulus(path: str | Path, mapping: dict[str, Any] | str | Path
+                     ) -> list[dict[str, Any]]:
+    """Load an HDF5 capture as Run steps for pin or POT inject.
+
+    ``mapping`` is a dict with ``channels`` (source, pin, kind, unit) or a
+    path to that YAML. Digital and raw values become ``drive``/``value``;
+    analog volts become ``mv``. Times are milliseconds from the first sample.
+    """
+    path = Path(path)
+    if not isinstance(mapping, dict):
+        mapping = _load_map(Path(mapping))
+    channels = mapping.get("channels") or []
+    signals = _read_h5_signals(path)
+    steps: list[dict[str, Any]] = []
+    t0 = None
+    for ch in channels:
+        source = ch["source"]
+        pin = ch["pin"]
+        kind = ch.get("kind", "digital")
+        unit = ch.get("unit", "V")
+        sig = signals.get(source) or signals.get(source.replace(":", "_"))
+        if sig is None:
+            raise Skip(f"HDF5 has no signal {source}")
+        for t_s, y in zip(sig["t"], sig["y"]):
+            t_ns = int(round(float(t_s) * 1e9))
+            if t0 is None or t_ns < t0:
+                t0 = t_ns
+            step: dict[str, Any] = {"t_ns": t_ns, "drive": pin}
+            if kind == "analog":
+                volts = float(y)
+                if sig.get("unit") == "uV":
+                    volts = volts / 1e6
+                step["mode"] = "analog"
+                if unit == "mV":
+                    step["mv"] = volts * 1000.0
+                elif unit == "uV":
+                    step["mv"] = volts / 1000.0
+                else:
+                    step["mv"] = volts * 1000.0
+            else:
+                step["value"] = int(round(float(y)))
+            steps.append(step)
+    t0 = t0 or 0
+    for step in steps:
+        step["t_ms"] = (step.pop("t_ns") - t0) / 1e6
+    steps.sort(key=lambda s: s["t_ms"])
+    return steps
+
+
+def _load_map(path: Path) -> dict[str, Any]:
+    text = path.read_text()
+    try:
+        import yaml  # type: ignore
+        data = yaml.safe_load(text)
+        if isinstance(data, dict):
+            return data
+    except ImportError:
+        pass
+    raise Skip("PyYAML is missing; pass mapping as a dict")
+
+
+def _read_h5_signals(path: Path) -> dict[str, dict[str, Any]]:
+    try:
+        import h5py  # type: ignore
+    except ImportError:
+        return _read_h5_via_cli(path)
+    out: dict[str, dict[str, Any]] = {}
+    with h5py.File(path, "r") as fh:
+        group = fh["signals"]
+        for name in group:
+            g = group[name]
+            ready = g.attrs.get("ready_name", name)
+            if isinstance(ready, bytes):
+                ready = ready.decode()
+            rec = {
+                "t": [float(x) for x in g["t"][:]],
+                "y": [float(x) for x in g["y"][:]],
+                "unit": (g.attrs.get("unit").decode()
+                         if isinstance(g.attrs.get("unit"), bytes)
+                         else g.attrs.get("unit", "")),
+            }
+            out[str(ready)] = rec
+            out[str(name)] = rec
+            if ":" in str(ready):
+                out[str(ready).rsplit(":", 1)[-1]] = rec
+    return out
+
+
+def _read_h5_via_cli(path: Path) -> dict[str, dict[str, Any]]:
+    client = find_sil_bin()
+    if not client:
+        raise Skip("h5py and qemu-eabivle-sil are both missing")
+    with tempfile.TemporaryDirectory(prefix="silrun-h5r-") as tmp:
+        jsonl = Path(tmp) / "run.jsonl"
+        proc = subprocess.run(
+            [client, "convert", str(path), "--output", str(jsonl)],
+            capture_output=True, text=True, check=False)
+        if proc.returncode != 0:
+            raise Skip(f"cannot read {path}: {proc.stderr.strip()}")
+        out: dict[str, dict[str, Any]] = {}
+        for line in jsonl.read_text().splitlines():
+            if not line.strip():
+                continue
+            ev = json.loads(line)
+            name = ev.get("id") or ev.get("pin")
+            rec = out.setdefault(name, {"t": [], "y": [], "unit": "logic"})
+            rec["t"].append(ev.get("t", 0) / 1e9)
+            if ev.get("uv") is not None:
+                rec["y"].append(float(ev["uv"]))
+                rec["unit"] = "uV"
+            else:
+                rec["y"].append(1.0 if str(ev.get("value")) in
+                                ("high", "1", "on") else 0.0)
+        return out
 
 
 def main(body: Callable[[], int]) -> None:
