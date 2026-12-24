@@ -2,8 +2,8 @@
 
 //! Read a capture file back into events: JSONL, native `.qsi` and VCD.
 
-use crate::{read_vcd, CaptureError, CaptureEvent};
-use qsi_protocol::Observe;
+use crate::{read_hdf5, read_vcd, CaptureError, CaptureEvent};
+use qsi_protocol::{Microvolts, Observe};
 use std::path::Path;
 
 /// Parse JSONL or `.qsi` text. The `.qsi` header line is skipped; times
@@ -34,8 +34,8 @@ pub fn parse_event_lines(text: &str) -> Result<Vec<CaptureEvent>, CaptureError> 
     Ok(events)
 }
 
-/// Read `.jsonl`, `.qsi` or `.vcd` and return events in simulation-time
-/// order.
+/// Read `.jsonl`, `.qsi`, `.vcd`, `.h5` or `.hdf5` and return events in
+/// simulation-time order.
 ///
 /// Errors: `CaptureError::Unsupported` for other extensions (CSV and
 /// Sigrok are sampled and lossy; keep the event capture).
@@ -45,14 +45,58 @@ pub fn read_capture(path: impl AsRef<Path>) -> Result<Vec<CaptureEvent>, Capture
     let mut events = match ext {
         "jsonl" | "qsi" => parse_event_lines(&std::fs::read_to_string(path)?)?,
         "vcd" => read_vcd(path)?,
+        "h5" | "hdf5" => events_from_hdf5(path)?,
         _ => {
             return Err(CaptureError::Unsupported(format!(
-                "cannot read {} as a capture; use .jsonl, .qsi or .vcd",
+                "cannot read {} as a capture; use .jsonl, .qsi, .vcd, .h5 or .hdf5",
                 path.display()
             )))
         }
     };
     events.sort_by_key(|e| (e.observe.t, e.observe.seq));
+    Ok(events)
+}
+
+fn events_from_hdf5(path: &Path) -> Result<Vec<CaptureEvent>, CaptureError> {
+    let cap = read_hdf5(path)?;
+    let mut events = Vec::new();
+    let mut seq = 0i64;
+    for sig in cap.signals {
+        for (t, y) in sig.t_ns.iter().zip(sig.y.iter()) {
+            let (value, uv) = if sig.kind == "analog" {
+                let uv = if sig.unit == "uV" {
+                    *y as i64
+                } else if sig.unit == "mV" {
+                    (*y * 1000.0) as i64
+                } else {
+                    (*y * 1_000_000.0) as i64
+                };
+                ("between".into(), Some(Microvolts(uv)))
+            } else if sig.kind == "raw" {
+                (format!("{}", *y as i64), None)
+            } else if *y >= 0.5 {
+                ("high".into(), None)
+            } else {
+                ("low".into(), None)
+            };
+            events.push(CaptureEvent::from_observe(Observe {
+                seq,
+                t: *t,
+                id: sig.ready_name.clone(),
+                value,
+                net: sig.ready_name.strip_prefix("net:").map(str::to_string),
+                pad: None,
+                uv,
+                direction: None,
+                function: None,
+                cause: None,
+                contention: false,
+                fault: None,
+                adc: vec![],
+            }));
+            seq += 1;
+        }
+    }
     Ok(events)
 }
 
@@ -81,5 +125,20 @@ mod tests {
             read_capture("x.sr"),
             Err(CaptureError::Unsupported(_))
         ));
+    }
+
+    /// Verifies: SRS086
+    #[test]
+    fn hdf5_capture_reads_back_as_events() {
+        let mut led = crate::signal::tests::obs(0, "LED_RED", "low");
+        led.observe.id = "net:LED_RED".into();
+        let dir = std::env::temp_dir().join(format!("qsi-read-h5-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.h5");
+        crate::write_hdf5(&path, &[led], &crate::Hdf5Options::default()).unwrap();
+        let ev = read_capture(&path).unwrap();
+        assert_eq!(ev.len(), 1);
+        assert_eq!(ev[0].observe.id, "net:LED_RED");
+        assert_eq!(ev[0].observe.value, "low");
     }
 }
