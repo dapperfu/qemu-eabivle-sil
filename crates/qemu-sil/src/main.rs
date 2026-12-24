@@ -20,7 +20,6 @@ use anyhow::{bail, Context, Result};
 use clap::Parser;
 use cli::{Cli, Command};
 use qsi_backend_sil::{SilBackend, SilConfig};
-use qsi_capture::CaptureEvent;
 use qsi_client::{Client, DigitalState, Event, Hello, Microvolts, Qmp};
 use qsi_hal::{AnalogIo, DigitalDrive, DigitalIo, DigitalLevel, LabBackend, SignalName, When};
 use std::path::Path;
@@ -287,32 +286,23 @@ async fn analog_cmd(socket: &Path, cmd: cli::AnalogCmd) -> Result<()> {
     Ok(())
 }
 
+/// Implements: SRS086, SRS087, SRS088
 fn convert_cmd(cmd: cli::ConvertCmd) -> Result<()> {
-    let text = std::fs::read_to_string(&cmd.input)?;
-    let mut events = Vec::new();
-    for (i, line) in text.lines().enumerate() {
-        if i == 0 && line.contains("\"qsi\"") {
-            continue;
-        }
-        let v: serde_json::Value = serde_json::from_str(line)?;
-        if let Some(obs) = qsi_protocol::Observe::from_value(
-            &v,
-            v.get("seq").and_then(|x| x.as_i64()).unwrap_or(0),
-            v.get("t")
-                .or_else(|| v.get("simulation_time_ns"))
-                .and_then(|x| x.as_i64())
-                .unwrap_or(0),
-        ) {
-            events.push(CaptureEvent::from_observe(obs));
-        }
-    }
+    let events = qsi_capture::read_capture(&cmd.input)
+        .with_context(|| format!("read capture {}", cmd.input.display()))?;
     capture::write_capture(
         &cmd.output,
         &events,
         cmd.sample_rate.as_deref(),
-        None,
+        cmd.interval.as_deref(),
         qsi_capture::NativeHeader::default(),
     )?;
+    println!(
+        "wrote {} events from {} to {}",
+        events.len(),
+        cmd.input.display(),
+        cmd.output.display()
+    );
     Ok(())
 }
 
