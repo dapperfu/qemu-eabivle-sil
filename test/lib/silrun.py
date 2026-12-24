@@ -953,8 +953,14 @@ def _read_h5_via_cli(path: Path) -> dict[str, dict[str, Any]]:
                 rec["y"].append(float(ev["uv"]))
                 rec["unit"] = "uV"
             else:
-                rec["y"].append(1.0 if str(ev.get("value")) in
-                                ("high", "1", "on") else 0.0)
+                raw = str(ev.get("value"))
+                if raw in ("high", "1", "on"):
+                    rec["y"].append(1.0)
+                elif raw in ("low", "0", "off"):
+                    rec["y"].append(0.0)
+                else:
+                    rec["y"].append(float(raw))
+                    rec["unit"] = "raw"
         return out
 
 
