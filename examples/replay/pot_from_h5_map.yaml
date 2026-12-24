@@ -1,0 +1,21 @@
+# e200 fork only. Mapping for: qemu-sil replay capture.h5
+#   --map examples/replay/pot_from_h5_map.yaml --dry-run
+#
+# Plays an HDF5 capture onto the potentiometer as raw travel 0 to 4095,
+# or as volts on ADC1_AN6, and onto SW1 and LED_RED. Mapping source
+# matches the READY name or the sanitized HDF5 group (part_RV1).
+release_at_end: true
+channels:
+  - source: RV1
+    pin: part:RV1
+    kind: raw          # 0..4095; refuse outside that range
+  - source: pot_v
+    pin: net:ADC1_AN6
+    kind: analog
+    unit: V
+  - source: SW1
+    pin: part:SW1
+    kind: digital
+  - source: LED_RED
+    pin: net:LED_RED
+    kind: digital
