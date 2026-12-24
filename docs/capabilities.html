@@ -88,7 +88,7 @@ See <a href="gaps.html">gaps.md</a> for open work and QEMU-side blockers.</p>
 <td><code>convert</code></td>
 <td>yes</td>
 <td>unit</td>
-<td>JSONL/<code>.qsi</code> → CSV/VCD/Sigrok/…</td>
+<td>JSONL/<code>.qsi</code> → CSV/VCD/Sigrok/HDF5/…</td>
 </tr>
 <tr>
 <td><code>decode</code> / <code>measure</code> / <code>trigger</code></td>
@@ -106,7 +106,7 @@ See <a href="gaps.html">gaps.md</a> for open work and QEMU-side blockers.</p>
 <td><code>replay</code></td>
 <td>yes</td>
 <td>unit / e2e</td>
-<td>CSV/JSONL/VCD/<code>.qsi</code> plant</td>
+<td>CSV/JSONL/VCD/<code>.qsi</code>/HDF5 plant; <code>kind: raw</code> for <code>part:RV1</code></td>
 </tr>
 <tr>
 <td><code>i2c transfer/fault</code></td>
@@ -187,8 +187,20 @@ related checks are implemented. Scenario v2 supports parameters, RNG,
 requires/skip, and <code>i2c</code> / <code>spi</code> stimuli that play a bus transaction as
 timed drives (target replies are checked through capture and assertions).</p>
 <h2 id="capture-formats">Capture formats</h2>
-<p>JSONL, CSV, VCD, native <code>.qsi</code>, Sigrok <code>.sr</code>, PCAP (CAN). Implemented;
-external-tool validation (PulseView/GTKWave) not claimed.</p>
+<p>JSONL, CSV, VCD, native <code>.qsi</code>, Sigrok <code>.sr</code>, PCAP (CAN), HDF5
+<code>.h5</code>/<code>.hdf5</code>. Implemented; external-tool validation (PulseView/GTKWave)
+not claimed. HDF5 stores <code>/t</code>, <code>/t_ns</code> and per-signal <code>t</code>, <code>t_ns</code>, <code>y</code>
+for Python <code>h5py</code> and MATLAB <code>h5read</code>. CSV remains event-per-change, or
+wide when <code>--interval</code> or <code>--sample-rate</code> is set. An <code>.h5</code> write also
+emits a CSV companion on the same grid.</p>
+<pre><code>import h5py
+f = h5py.File("run.h5")
+t = f["signals/net_ADC1_AN6/t"][:]
+y = f["signals/net_ADC1_AN6/y"][:]
+</code></pre>
+<pre><code>t = h5read("run.h5", "/signals/net_ADC1_AN6/t");
+y = h5read("run.h5", "/signals/net_ADC1_AN6/y");
+</code></pre>
 <h2 id="known-limits">Known limits</h2>
 <ul>
 <li>A machine started with <code>sil-strict=on</code> needs the global
