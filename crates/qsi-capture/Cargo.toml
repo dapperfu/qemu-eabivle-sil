@@ -11,6 +11,8 @@ description = "Recording and export for e200 SIL captures"
 
 [dependencies]
 csv.workspace = true
+hdf5-reader.workspace = true
+hdf5-writer.workspace = true
 qsi-protocol.workspace = true
 serde.workspace = true
 serde_json.workspace = true
