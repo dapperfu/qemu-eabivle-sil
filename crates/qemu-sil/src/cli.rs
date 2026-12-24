@@ -189,10 +189,18 @@ pub struct CaptureCmd {
     pub all_pins: bool,
     #[arg(long, default_value = "1s")]
     pub duration: String,
+    /// Capture file. Extension selects the format: .jsonl, .csv, .vcd,
+    /// .qsi, .sr, .h5 or .hdf5. An HDF5 file also writes a CSV companion
+    /// beside it.
     #[arg(long)]
     pub output: PathBuf,
+    /// Uniform sample rate for Sigrok, HDF5 and wide CSV (for example
+    /// 1kHz). Without this or --interval, HDF5 keeps native OBSERVE times
+    /// and CSV is one row per change.
     #[arg(long)]
     pub sample_rate: Option<String>,
+    /// Uniform resampling interval for wide CSV and HDF5 (for example
+    /// 1ms). Takes precedence over --sample-rate.
     #[arg(long)]
     pub interval: Option<String>,
     /// Step the machine in lockstep for a repeatable capture.
@@ -318,11 +326,18 @@ pub enum GenerateCmd {
 
 #[derive(Debug, Parser)]
 pub struct ConvertCmd {
+    /// JSONL or .qsi capture to convert.
     pub input: PathBuf,
+    /// Output file. Extension selects .csv, .h5, .hdf5, .jsonl, .vcd,
+    /// .qsi or .sr. An HDF5 file also writes a CSV companion beside it.
     #[arg(long)]
     pub output: PathBuf,
+    /// Uniform sample rate for Sigrok, HDF5 and wide CSV.
     #[arg(long)]
     pub sample_rate: Option<String>,
+    /// Uniform resampling interval for wide CSV and HDF5.
+    #[arg(long)]
+    pub interval: Option<String>,
 }
 
 #[derive(Debug, Subcommand)]
