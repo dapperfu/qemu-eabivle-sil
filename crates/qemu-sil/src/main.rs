@@ -306,7 +306,13 @@ fn convert_cmd(cmd: cli::ConvertCmd) -> Result<()> {
             events.push(CaptureEvent::from_observe(obs));
         }
     }
-    capture::write_capture(&cmd.output, &events, cmd.sample_rate.as_deref(), None)?;
+    capture::write_capture(
+        &cmd.output,
+        &events,
+        cmd.sample_rate.as_deref(),
+        None,
+        qsi_capture::NativeHeader::default(),
+    )?;
     Ok(())
 }
 

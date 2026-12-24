@@ -14,7 +14,7 @@
 use crate::cli::{CaptureCmd, TimingArgs};
 use crate::timing;
 use anyhow::{bail, Result};
-use qsi_capture::{export_capture, measure_channel, CaptureEvent, ExportOptions};
+use qsi_capture::{export_capture, measure_channel, CaptureEvent, ExportOptions, NativeHeader};
 use qsi_client::{Client, Event};
 use qsi_protocol::{parse_duration_ns, parse_period_ns};
 use std::path::Path;
@@ -62,6 +62,12 @@ pub(crate) async fn run(socket: &Path, cmd: CaptureCmd) -> Result<()> {
         &events,
         cmd.sample_rate.as_deref(),
         cmd.interval.as_deref(),
+        NativeHeader {
+            board: client.ready().map(|r| r.board.clone()),
+            soc: client.ready().map(|r| r.soc.clone()),
+            map_hash: client.ready().map(|r| r.map_hash.clone()),
+            ..Default::default()
+        },
     )?;
     for pin in &pins {
         let m = measure_channel(&events, pin);
@@ -105,11 +111,13 @@ fn pin_match(o: &qsi_protocol::Observe, pins: &[String]) -> bool {
     })
 }
 
+/// Implements: SRS086, SRS087, SRS088
 pub(crate) fn write_capture(
     path: &Path,
     events: &[CaptureEvent],
     sample_rate: Option<&str>,
     interval: Option<&str>,
+    header: NativeHeader,
 ) -> Result<()> {
     let opts = ExportOptions {
         sample_rate_hz: sample_rate
@@ -130,9 +138,27 @@ pub(crate) fn write_capture(
             .map(parse_duration_ns)
             .transpose()
             .map_err(anyhow::Error::msg)?,
+        header,
         ..Default::default()
     };
-    let report = export_capture(path, events, &opts)?;
+    write_export(path, events, &opts)?;
+    if is_hdf5(path) {
+        let csv = path.with_extension("csv");
+        write_export(&csv, events, &opts)?;
+        println!("wrote CSV companion {}", csv.display());
+    }
+    Ok(())
+}
+
+fn is_hdf5(path: &Path) -> bool {
+    matches!(
+        path.extension().and_then(|e| e.to_str()),
+        Some("h5") | Some("hdf5")
+    )
+}
+
+fn write_export(path: &Path, events: &[CaptureEvent], opts: &ExportOptions) -> Result<()> {
+    let report = export_capture(path, events, opts)?;
     for line in report.lines() {
         eprintln!("warning: lossy conversion: {line}");
     }
@@ -155,6 +181,6 @@ mod tests {
     #[test]
     fn unknown_capture_format_is_an_error() {
         let path = std::env::temp_dir().join("qsi-capture-test.unknown");
-        assert!(write_capture(&path, &[], None, None).is_err());
+        assert!(write_capture(&path, &[], None, None, NativeHeader::default()).is_err());
     }
 }
