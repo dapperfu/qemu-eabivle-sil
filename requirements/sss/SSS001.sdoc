@@ -263,6 +263,20 @@ Acceptance: each format is written from one capture and validated (``.qsi`` roun
 <<<
 
 [REQUIREMENT]
+UID: SSS043
+STATUS: Draft
+TITLE: HDF5 capture with time vectors
+STATEMENT: >>>
+The system shall capture observed signals in HDF5 with virtual-time timestamps, a shared time vector and a time vector on each signal, readable by Python and MATLAB, and shall also export the same capture as CSV.
+<<<
+COMMENT: >>>
+Adds HDF5 to the capture formats of SSS013. Acceptance: a capture written as ``.h5`` opens in h5py; each signal has ``t`` and ``y`` of equal length; a CSV of the same capture is written; native timestamps and an optional uniform sample grid are both supported.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS013
+
+[REQUIREMENT]
 UID: SSS014
 STATUS: Draft
 TITLE: Declarative scenarios
@@ -294,6 +308,20 @@ The system shall replay recorded traces as stimuli and shall let an external pla
 COMMENT: >>>
 Acceptance: a replayed trace is observed on its mapped nets at the recorded times; a plant loop runs through repeated synchronisation points deterministically.
 <<<
+
+[REQUIREMENT]
+UID: SSS044
+STATUS: Draft
+TITLE: HDF5 trace inject onto board signals
+STATEMENT: >>>
+The system shall replay an HDF5 capture as stimuli onto mapped board signals, including GPIO pins, analog nets and the potentiometer, at the recorded virtual times.
+<<<
+COMMENT: >>>
+Adds HDF5 to the replay inputs of SSS021. Acceptance: a mapped HDF5 channel is driven onto its READY name at the recorded times; ``part:RV1`` accepts raw 0 to 4095; ``net:ADC1_AN6`` accepts volts.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS021
 
 [REQUIREMENT]
 UID: SSS022

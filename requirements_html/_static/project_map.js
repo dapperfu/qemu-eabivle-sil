@@ -157,6 +157,12 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS045","_LINK":"SRS045" },
 
+  {"UID":"SRS086","_LINK":"SRS086" },
+
+  {"UID":"SRS087","_LINK":"SRS087" },
+
+  {"UID":"SRS088","_LINK":"SRS088" },
+
   {"_LINK":"3.2.13-Scenarios-replay-and-reset" },
 
   {"UID":"SRS046","_LINK":"SRS046" },
@@ -170,6 +176,12 @@ window.StrictDoc.project.map = {
   {"UID":"SRS050","_LINK":"SRS050" },
 
   {"UID":"SRS051","_LINK":"SRS051" },
+
+  {"UID":"SRS089","_LINK":"SRS089" },
+
+  {"UID":"SRS090","_LINK":"SRS090" },
+
+  {"UID":"SRS091","_LINK":"SRS091" },
 
   {"UID":"SRS052","_LINK":"SRS052" },
 
@@ -375,11 +387,15 @@ window.StrictDoc.project.map = {
 
   {"UID":"SSS013","_LINK":"SSS013" },
 
+  {"UID":"SSS043","_LINK":"SSS043" },
+
   {"UID":"SSS014","_LINK":"SSS014" },
 
   {"UID":"SSS020","_LINK":"SSS020" },
 
   {"UID":"SSS021","_LINK":"SSS021" },
+
+  {"UID":"SSS044","_LINK":"SSS044" },
 
   {"UID":"SSS022","_LINK":"SSS022" },
 
@@ -672,6 +688,18 @@ window.StrictDoc.project.map = {
   {"UID":"STD084","_LINK":"STD084" },
 
   {"UID":"STD085","_LINK":"STD085" },
+
+  {"UID":"STD086","_LINK":"STD086" },
+
+  {"UID":"STD087","_LINK":"STD087" },
+
+  {"UID":"STD088","_LINK":"STD088" },
+
+  {"UID":"STD089","_LINK":"STD089" },
+
+  {"UID":"STD090","_LINK":"STD090" },
+
+  {"UID":"STD091","_LINK":"STD091" },
 
   {"_LINK":"4.9-Errors-outcomes-and-constraints" },
 

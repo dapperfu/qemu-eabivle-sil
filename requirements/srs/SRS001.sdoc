@@ -839,6 +839,50 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SSS013
 
+[REQUIREMENT]
+UID: SRS086
+STATUS: Draft
+TITLE: HDF5 capture layout
+STATEMENT: >>>
+An HDF5 capture shall store a shared ``/t`` in seconds and ``/t_ns`` in virtual nanoseconds, and for each signal a group under ``/signals`` with datasets ``t``, ``t_ns`` and ``y`` of equal length, plus attributes ``ready_name``, ``kind`` and ``unit``.
+<<<
+COMMENT: >>>
+Acceptance: a written ``.h5`` opened by the client's reader, and by h5py when that module is present, has those datasets; each signal's ``t`` length equals its ``y`` length; MATLAB-illegal characters in group names are replaced and the READY name is kept in ``ready_name``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS043
+
+[REQUIREMENT]
+UID: SRS087
+STATUS: Draft
+TITLE: HDF5 native timestamps or uniform grid
+STATEMENT: >>>
+HDF5 export shall keep each signal's native OBSERVE timestamps when no sample rate or interval is given, and shall resample every signal onto a uniform grid by zero-order hold when ``--sample-rate`` or ``--interval`` is given, recording ``time_mode`` and, for a uniform grid, ``sample_rate_hz``.
+<<<
+COMMENT: >>>
+Acceptance: a native export's shared ``/t`` is the sorted union of the signal times; a uniform export's every signal ``t`` equals the shared grid; overwritten edges in one interval are reported.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS043
+
+[REQUIREMENT]
+UID: SRS088
+STATUS: Draft
+TITLE: CSV companion of an HDF5 capture
+STATEMENT: >>>
+When a capture is written as HDF5, the client shall also be able to write the same events as CSV: event CSV when no grid is requested, and wide CSV on the same grid when a sample rate or interval is requested.
+<<<
+COMMENT: >>>
+Acceptance: converting one event list to ``.h5`` and ``.csv`` with the same interval produces matching sample times; event CSV remains one row per change when no interval is given.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS043
+- TYPE: Parent
+  VALUE: SSS013
+
 [[/SECTION]]
 
 [[SECTION]]
@@ -927,6 +971,54 @@ Acceptance: replaying a reference trace with zero-order hold and with linear int
 RELATIONS:
 - TYPE: Parent
   VALUE: SSS021
+
+[REQUIREMENT]
+UID: SRS089
+STATUS: Draft
+TITLE: Replay reads HDF5 captures
+STATEMENT: >>>
+Replay of an HDF5 ``.h5`` or ``.hdf5`` trace shall load each signal from its own time and value datasets and apply each sample as a stimulus at its recorded time plus the configured offset, using the mapping file as for CSV.
+<<<
+COMMENT: >>>
+Acceptance: a reference HDF5 capture with a digital channel and an analog channel produces the same schedule as the equivalent CSV; mapping ``source`` matches either the READY name or the sanitized group name.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS044
+- TYPE: Parent
+  VALUE: SSS021
+
+[REQUIREMENT]
+UID: SRS090
+STATUS: Draft
+TITLE: Replay raw potentiometer values
+STATEMENT: >>>
+A replay mapping with ``kind: raw`` shall drive the mapped part with the integer sample, and shall refuse a sample outside 0 to 4095 when the pin is ``part:RV1``.
+<<<
+COMMENT: >>>
+Acceptance: samples 0, 2048 and 4095 schedule ``DRIVE`` raw values on ``part:RV1``; 4096 and -1 are refused with the pin and value named; ``kind: digital`` on ``part:SW1`` still drives 0 or 1.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS044
+- TYPE: Parent
+  VALUE: SSS010
+
+[REQUIREMENT]
+UID: SRS091
+STATUS: Draft
+TITLE: silrun writes HDF5 and CSV captures
+STATEMENT: >>>
+The Python example runner shall write each run's recorded edges as event CSV, as wide CSV when a sample rate or interval is configured, and as HDF5 in the layout of SRS086 when the laboratory client is available to convert them.
+<<<
+COMMENT: >>>
+Acceptance: after a recorded run, the event CSV exists beside the JSON record; with the client binary present the ``.h5`` opens and each exported signal has matching ``t`` and ``y`` lengths; without the client binary HDF5 is skipped with a named reason and the test verdict is unchanged.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS043
+- TYPE: Parent
+  VALUE: SSS044
 
 [REQUIREMENT]
 UID: SRS052

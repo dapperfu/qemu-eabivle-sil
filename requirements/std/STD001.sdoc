@@ -911,6 +911,90 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SRS085
 
+[REQUIREMENT]
+UID: STD086
+STATUS: Draft
+TITLE: HDF5 layout round trip
+STATEMENT: >>>
+Writing a capture as HDF5 and reading it back shall reproduce the shared time vectors and each signal's ``t``, ``t_ns`` and ``y``, with ``ready_name``, ``kind`` and ``unit`` attributes.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-capture hdf5``. Optional: open the same file with h5py when that module is installed; skip with the missing module named.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS086
+
+[REQUIREMENT]
+UID: STD087
+STATUS: Draft
+TITLE: HDF5 native and uniform time modes
+STATEMENT: >>>
+A native HDF5 export shall keep each signal's event times, and a uniform export at a given sample rate or interval shall place every signal on the same grid with zero-order hold.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-capture hdf5``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS087
+
+[REQUIREMENT]
+UID: STD088
+STATUS: Draft
+TITLE: CSV companion matches the HDF5 grid
+STATEMENT: >>>
+Exporting one event list as HDF5 and as CSV with the same interval shall give the same sample times, and event CSV without an interval shall remain one row per change.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-capture``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS088
+
+[REQUIREMENT]
+UID: STD089
+STATUS: Draft
+TITLE: Replay schedule from HDF5
+STATEMENT: >>>
+Replaying a reference HDF5 capture with a mapping shall produce the same timed drives as the equivalent CSV trace.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-test replay``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS089
+
+[REQUIREMENT]
+UID: STD090
+STATUS: Draft
+TITLE: Raw potentiometer replay range
+STATEMENT: >>>
+A ``kind: raw`` mapping onto ``part:RV1`` shall schedule samples 0, 2048 and 4095, and shall refuse 4096 and -1.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-test replay``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS090
+
+[REQUIREMENT]
+UID: STD091
+STATUS: Draft
+TITLE: silrun CSV and HDF5 export
+STATEMENT: >>>
+After a silrun example run, event CSV shall be written; HDF5 shall be written when the laboratory client binary is present, and skipped with a named reason when it is not.
+<<<
+COMMENT: >>>
+Level: unit or integration of ``test/lib/silrun.py``. Missing client binary is a skip of HDF5 only, not a pass of a missing check.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS091
+
 [[/SECTION]]
 
 [[SECTION]]
