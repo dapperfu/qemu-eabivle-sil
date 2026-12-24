@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 /// `replay` arguments.
 #[derive(Debug, Parser)]
 pub struct ReplayCmd {
-    /// Trace: .csv, .jsonl, .qsi or .vcd.
+    /// Trace: .csv, .jsonl, .qsi, .vcd, .h5 or .hdf5.
     pub trace: PathBuf,
     /// Channel mapping YAML.
     #[arg(long)]
