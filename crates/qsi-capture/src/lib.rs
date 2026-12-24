@@ -28,7 +28,7 @@ pub use can::{
     CAN_RTR_FLAG,
 };
 pub use csv_out::{write_event_csv, write_wide_csv};
-pub use export::{export_capture, ExportOptions, DEFAULT_SIGROK_RATE_HZ};
+pub use export::{export_capture, grid_interval_ns, ExportOptions, DEFAULT_SIGROK_RATE_HZ};
 pub use hdf5::{
     read_hdf5, sanitize_group, write_hdf5, Hdf5Capture, Hdf5Options, Hdf5Signal, Hdf5TimeMode,
 };
