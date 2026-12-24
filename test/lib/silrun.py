@@ -948,7 +948,8 @@ def _read_h5_via_cli(path: Path) -> dict[str, dict[str, Any]]:
             ev = json.loads(line)
             name = ev.get("id") or ev.get("pin")
             rec = out.setdefault(name, {"t": [], "y": [], "unit": "logic"})
-            rec["t"].append(ev.get("t", 0) / 1e9)
+            t_ns = ev.get("t", ev.get("simulation_time_ns", 0))
+            rec["t"].append(float(t_ns) / 1e9)
             if ev.get("uv") is not None:
                 rec["y"].append(float(ev["uv"]))
                 rec["unit"] = "uV"
@@ -961,6 +962,10 @@ def _read_h5_via_cli(path: Path) -> dict[str, dict[str, Any]]:
                 else:
                     rec["y"].append(float(raw))
                     rec["unit"] = "raw"
+            if name and ":" in name:
+                out[name.rsplit(":", 1)[-1]] = rec
+            if name:
+                out[name.replace(":", "_")] = rec
         return out
 
 
