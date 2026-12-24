@@ -7,6 +7,7 @@
 mod can;
 mod csv_out;
 mod export;
+mod hdf5;
 mod i2c;
 mod jsonl;
 mod measure;
@@ -28,6 +29,9 @@ pub use can::{
 };
 pub use csv_out::{write_event_csv, write_wide_csv};
 pub use export::{export_capture, ExportOptions, DEFAULT_SIGROK_RATE_HZ};
+pub use hdf5::{
+    read_hdf5, sanitize_group, write_hdf5, Hdf5Capture, Hdf5Options, Hdf5Signal, Hdf5TimeMode,
+};
 pub use i2c::{
     decode_i2c, I2cConfig, I2cDecode, I2cError, I2cEvent, I2cEventKind, I2cLine, I2cSegment,
     I2cSynth, I2cTiming, I2cTransaction,
