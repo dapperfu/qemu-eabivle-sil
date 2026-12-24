@@ -86,7 +86,7 @@
 </tr>
 <tr>
 <td>Capture</td>
-<td>Record selected nets; lockstep or free-running</td>
+<td>Record selected nets; lockstep or free-running; JSONL, CSV, VCD, <code>.qsi</code>, Sigrok, HDF5</td>
 </tr>
 <tr>
 <td>Scenarios</td>
@@ -98,7 +98,7 @@
 </tr>
 <tr>
 <td>Replay</td>
-<td>Drive nets from recorded traces in lockstep</td>
+<td>Drive nets, GPIO parts and the potentiometer from CSV, JSONL, VCD, <code>.qsi</code> or HDF5</td>
 </tr>
 <tr>
 <td>CAN (pin-level)</td>
@@ -114,7 +114,18 @@
 controller, and scenario <code>i2c</code> / <code>spi</code> stimuli that play a transaction as
 timed drives. Routing through an on-SoC I2C module is still partial.</p>
 <h2 id="capture-and-export-formats">Capture and export formats</h2>
-<p>JSONL, CSV, VCD, native <code>.qsi</code>, and Sigrok <code>.sr</code>.</p>
+<p>JSONL, CSV, VCD, native <code>.qsi</code>, Sigrok <code>.sr</code>, and HDF5 <code>.h5</code> / <code>.hdf5</code>
+with a shared time vector and a time vector on each signal. Native
+OBSERVE timestamps are the default; <code>--sample-rate</code> or <code>--interval</code>
+resamples onto a uniform grid. An HDF5 capture also writes a CSV
+companion. Python reads the file with <code>h5py</code>; MATLAB uses <code>h5read</code>.
+<code>replay</code> plays an <code>.h5</code> trace through the same mapping YAML as CSV,
+including <code>kind: raw</code> for <code>part:RV1</code> travel 0 to 4095.</p>
+<pre><code>qemu-eabivle-sil capture --pins net:LED_RED,net:ADC1_AN6,part:RV1 --duration 2s \
+    --output run.h5 --lockstep
+qemu-eabivle-sil convert run.jsonl --output run.csv
+qemu-eabivle-sil replay run.h5 --map examples/replay/pot_from_h5_map.yaml --dry-run
+</code></pre>
 <h2 id="scenario-assertions">Scenario assertions</h2>
 <p>Digital state, rising and falling edges, edge count, PWM duty, frequency, and
 analog range — suitable for automated SIL checks in CI. Worked example:
