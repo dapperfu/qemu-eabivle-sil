@@ -66,7 +66,7 @@ QEMU e200 fork
 qemu-eabivle-sil (this repository)
   qsi-protocol → qsi-client → qemu-sil CLI
                  ↘ qsi-signal   (waveforms)
-                 ↘ qsi-capture  (JSONL / CSV / VCD / .qsi / Sigrok .sr)
+                 ↘ qsi-capture  (JSONL / CSV / VCD / .qsi / Sigrok .sr / HDF5)
                  ↘ qsi-test     (YAML scenarios, JUnit)
 </code></pre>
 <p>QMP runs on its own socket and is used only for lifecycle (<code>status</code>,
@@ -112,12 +112,12 @@ allowed only for connection timeouts, watchdogs and UI (for example
 </tr>
 <tr>
 <td><code>qsi-capture</code></td>
-<td>Writes captures as JSONL, CSV (event or fixed-interval), VCD, native <code>.qsi</code>, Sigrok <code>.sr</code>; edge measurements (period, duty, frequency, jitter)</td>
-<td><code>qsi-protocol</code>, <code>csv</code>, <code>vcd</code>, <code>zip</code></td>
+<td>Writes captures as JSONL, CSV (event or fixed-interval), VCD, native <code>.qsi</code>, Sigrok <code>.sr</code>, HDF5 <code>.h5</code>; edge measurements (period, duty, frequency, jitter)</td>
+<td><code>qsi-protocol</code>, <code>csv</code>, <code>vcd</code>, <code>zip</code>, <code>hdf5-writer</code>, <code>hdf5-reader</code></td>
 </tr>
 <tr>
 <td><code>qsi-test</code></td>
-<td>Loads YAML scenarios (v1 migrate + v2, <code>timebase: simulation</code>), lockstep runner, JUnit, replay, plant API</td>
+<td>Loads YAML scenarios (v1 migrate + v2, <code>timebase: simulation</code>), lockstep runner, JUnit, replay (CSV, JSONL, VCD, <code>.qsi</code>, HDF5), plant API</td>
 <td><code>qsi-client</code>, <code>qsi-capture</code>, <code>serde_yaml</code></td>
 </tr>
 <tr>
