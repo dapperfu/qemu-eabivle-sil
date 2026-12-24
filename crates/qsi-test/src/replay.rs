@@ -11,6 +11,7 @@
 //! | `.jsonl`, `.json` | one object per line: an event (`pin`/`id`, `value`, `uv`, `simulation_time_ns`/`t`) or a wide record (a time key plus one key per channel) |
 //! | `.qsi` | native capture: header line, then `t`, `id`, `pad`, `value`, `uv` records |
 //! | `.vcd` | scalar wires (`0`, `1`, `z` releases, `x` is a missing sample) and `real` variables; vectors are refused |
+//! | `.h5`, `.hdf5` | HDF5 capture: each `/signals` group uses its own `t_ns` and `y`; `source` matches `ready_name` or the sanitized group |
 //!
 //! The mapping file (`--map`):
 //!
@@ -28,7 +29,7 @@
 //! channels:
 //!   - source: throttle   # column, pin, or VCD variable (scope.name or name)
 //!     pin: net:ADC1_AN6
-//!     kind: analog       # or digital; default from the samples
+//!     kind: analog       # analog, digital or raw; default from the samples
 //!     unit: V            # of the scaled value: V (default), mV, uV
 //!     scale: 0.5         # value * scale + offset
 //!     offset: 0.1
@@ -128,6 +129,8 @@ pub enum ChannelKind {
     Analog,
     /// Levels.
     Digital,
+    /// Integer part values, such as potentiometer travel 0 to 4095.
+    Raw,
 }
 
 /// One trace channel onto one signal.
@@ -339,6 +342,9 @@ pub fn load_trace(path: impl AsRef<Path>, map: &ReplayMapping) -> Result<Trace, 
         .unwrap_or("")
         .to_ascii_lowercase();
     let scale = time_scale(map.time_unit.as_deref().unwrap_or("ns"))?;
+    if ext == "h5" || ext == "hdf5" {
+        return Ok(read_hdf5(path)?.finish());
+    }
     let file = std::fs::File::open(path)?;
     let reader = std::io::BufReader::new(file);
     let trace = match ext.as_str() {
@@ -347,12 +353,69 @@ pub fn load_trace(path: impl AsRef<Path>, map: &ReplayMapping) -> Result<Trace, 
         "vcd" => read_vcd(reader)?,
         other => {
             return Err(invalid(format!(
-                "{}: replay reads .csv, .jsonl, .qsi and .vcd, not .{other}",
+                "{}: replay reads .csv, .jsonl, .qsi, .vcd, .h5 and .hdf5, not .{other}",
                 path.display()
             )))
         }
     };
     Ok(trace.finish())
+}
+
+/// Read an HDF5 capture. Each signal is a channel named by `ready_name`
+/// and by the sanitized group, using that signal's own times.
+///
+/// Implements: SRS089
+///
+/// # Errors
+///
+/// The file is not a capture this reader wrote, or a dataset is missing.
+pub fn read_hdf5(path: impl AsRef<Path>) -> Result<Trace, ReplayError> {
+    let cap = qsi_capture::read_hdf5(path.as_ref()).map_err(|e| invalid(e.to_string()))?;
+    let mut trace = Trace::default();
+    for sig in cap.signals {
+        if sig.t_ns.len() != sig.y.len() {
+            return Err(invalid(format!(
+                "{}: t_ns and y lengths differ",
+                sig.ready_name
+            )));
+        }
+        for (t, y) in sig.t_ns.iter().zip(sig.y.iter()) {
+            let sample = hdf5_sample(&sig.kind, &sig.unit, *y);
+            trace.push(&sig.ready_name, *t, sample.clone());
+            if sig.group != sig.ready_name {
+                trace.push(&sig.group, *t, sample.clone());
+            }
+            if let Some((_, short)) = sig.ready_name.rsplit_once(':') {
+                if short != sig.ready_name && short != sig.group {
+                    trace.push(short, *t, sample);
+                }
+            }
+        }
+    }
+    Ok(trace)
+}
+
+fn hdf5_sample(kind: &str, unit: &str, y: f64) -> Sample {
+    if !y.is_finite() {
+        return Sample::Missing;
+    }
+    match kind {
+        "digital" => {
+            if y.to_bits() == 0f64.to_bits() {
+                Sample::Level(false)
+            } else if y.to_bits() == 1f64.to_bits() {
+                Sample::Level(true)
+            } else {
+                Sample::Number(y)
+            }
+        }
+        "analog" => match unit {
+            "uV" => Sample::Number(y / 1e6),
+            "mV" => Sample::Number(y / 1e3),
+            _ => Sample::Number(y),
+        },
+        _ => Sample::Number(y),
+    }
 }
 
 /// Read a CSV trace (wide or capture event CSV).
@@ -636,6 +699,7 @@ fn duration(field: &str, s: &Option<String>) -> Result<Option<i64>, ReplayError>
 enum Point {
     Uv(i64),
     Level(bool),
+    Raw(i64),
     Release,
     /// A gap: no line is drawn across it.
     Break,
@@ -725,15 +789,19 @@ pub fn build_schedule(
             .unwrap_or(Interpolation::Zoh);
         let scale = c.scale.unwrap_or(1.0);
         let off = c.offset.unwrap_or(0.0);
-        let unit = match c.unit.as_deref().unwrap_or("V") {
-            "V" => 1e6,
-            "mV" => 1e3,
-            "uV" => 1.0,
-            other => {
-                return Err(invalid(format!(
-                    "{}: unit is V, mV or uV, not {other}",
-                    c.source
-                )))
+        let unit = if kind == ChannelKind::Raw {
+            1.0
+        } else {
+            match c.unit.as_deref().unwrap_or("V") {
+                "V" => 1e6,
+                "mV" => 1e3,
+                "uV" => 1.0,
+                other => {
+                    return Err(invalid(format!(
+                        "{}: unit is V, mV or uV, not {other}",
+                        c.source
+                    )))
+                }
             }
         };
         let mut points: Vec<(i64, Point)> = Vec::new();
@@ -769,6 +837,24 @@ pub fn build_schedule(
                     }
                     Point::Uv(uv as i64)
                 }
+                (Sample::Number(x), ChannelKind::Raw) => {
+                    let v = (x * scale + off).round();
+                    if !v.is_finite() || v.abs() > 1e15 {
+                        return Err(invalid(format!(
+                            "{}: {x} does not scale to a raw integer",
+                            c.source
+                        )));
+                    }
+                    let raw = v as i64;
+                    if c.pin == "part:RV1" && !(0..=4095).contains(&raw) {
+                        return Err(invalid(format!(
+                            "{}: raw value {raw} is outside 0 to 4095",
+                            c.pin
+                        )));
+                    }
+                    Point::Raw(raw)
+                }
+                (Sample::Level(b), ChannelKind::Raw) => Point::Raw(i64::from(*b)),
                 (Sample::Level(_), ChannelKind::Analog) => {
                     return Err(invalid(format!(
                         "{}: a digital level at {t} ns in an analog channel",
@@ -855,6 +941,10 @@ fn channel_ops(
                     DigitalState::Low
                 },
             },
+            Point::Raw(value) => Op::Raw {
+                pin: pin.into(),
+                value: *value,
+            },
             Point::Release => Op::Release { pin: pin.into() },
             Point::Break => return,
         };
@@ -881,6 +971,20 @@ fn channel_ops(
                 }
                 emit(*t, Point::Uv(*uv), &mut out);
                 prev = Some((*t, *uv));
+            }
+            Point::Raw(raw) => {
+                if let (Interpolation::Linear, ChannelKind::Raw, Some((t0, v0))) =
+                    (interp, kind, prev)
+                {
+                    let mut g = t0 + step;
+                    while g < *t {
+                        let v = v0 as f64 + (*raw - v0) as f64 * (g - t0) as f64 / (*t - t0) as f64;
+                        emit(g, Point::Raw(v.round() as i64), &mut out);
+                        g += step;
+                    }
+                }
+                emit(*t, Point::Raw(*raw), &mut out);
+                prev = Some((*t, *raw));
             }
             Point::Break => prev = None,
             other => {
@@ -1153,5 +1257,103 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("no channel nope"));
+    }
+
+    fn hdf5_ev(t: i64, id: &str, value: &str, uv: Option<i64>) -> qsi_capture::CaptureEvent {
+        qsi_capture::CaptureEvent::from_observe(qsi_protocol::Observe {
+            seq: 0,
+            t,
+            id: id.into(),
+            value: value.into(),
+            net: id.strip_prefix("net:").map(str::to_string),
+            pad: None,
+            uv: uv.map(qsi_protocol::Microvolts),
+            direction: None,
+            function: None,
+            cause: None,
+            contention: false,
+            fault: None,
+            adc: vec![],
+        })
+    }
+
+    /// Verifies: SRS089
+    /// Verifies: STD089
+    #[test]
+    fn hdf5_replay_matches_csv_schedule() {
+        let dir = std::env::temp_dir().join(format!("qsi-replay-h5-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let events = vec![
+            hdf5_ev(0, "net:LED_RED", "low", None),
+            hdf5_ev(10_000_000, "net:ADC1_AN6", "between", Some(1_650_000)),
+            hdf5_ev(20_000_000, "net:LED_RED", "high", None),
+        ];
+        let h5 = dir.join("cap.h5");
+        let csv = dir.join("cap.csv");
+        qsi_capture::write_hdf5(&h5, &events, &qsi_capture::Hdf5Options::default()).unwrap();
+        qsi_capture::write_event_csv(&csv, &events).unwrap();
+        let map_h5 = mapping(
+            "release_at_end: false\nchannels:\n  - {source: net:LED_RED, pin: net:LED_RED, kind: digital}\n  - {source: ADC1_AN6, pin: net:ADC1_AN6, kind: analog, unit: V}\n",
+        );
+        let map_csv = mapping(
+            "release_at_end: false\nchannels:\n  - {source: net:LED_RED, pin: net:LED_RED, kind: digital}\n  - {source: net:ADC1_AN6, pin: net:ADC1_AN6, kind: analog, unit: V}\n",
+        );
+        let from_h5 = build_schedule(&load_trace(&h5, &map_h5).unwrap(), &map_h5, None, 1).unwrap();
+        let from_csv =
+            build_schedule(&load_trace(&csv, &map_csv).unwrap(), &map_csv, None, 1).unwrap();
+        assert_eq!(from_h5.ops, from_csv.ops);
+        let grouped = mapping(
+            "release_at_end: false\nchannels:\n  - {source: net_LED_RED, pin: net:LED_RED, kind: digital}\n",
+        );
+        let g = build_schedule(&load_trace(&h5, &grouped).unwrap(), &grouped, None, 1).unwrap();
+        assert!(g.ops.iter().any(|(_, op)| matches!(op, Op::Digital { .. })));
+    }
+
+    /// Verifies: SRS090
+    /// Verifies: STD090
+    #[test]
+    fn raw_pot_range_is_checked() {
+        let csv = "simulation_time_ns,RV1\n0,0\n1000000,2048\n2000000,4095\n";
+        let trace = read_csv(csv.as_bytes(), None, 1.0).unwrap().finish();
+        let m = mapping(
+            "release_at_end: false\nchannels:\n  - {source: RV1, pin: part:RV1, kind: raw}\n",
+        );
+        let s = build_schedule(&trace, &m, None, 1).unwrap();
+        assert_eq!(
+            s.ops,
+            vec![
+                (
+                    0,
+                    Op::Raw {
+                        pin: "part:RV1".into(),
+                        value: 0
+                    }
+                ),
+                (
+                    1_000_000,
+                    Op::Raw {
+                        pin: "part:RV1".into(),
+                        value: 2048
+                    }
+                ),
+                (
+                    2_000_000,
+                    Op::Raw {
+                        pin: "part:RV1".into(),
+                        value: 4095
+                    }
+                ),
+            ]
+        );
+        let bad = "simulation_time_ns,RV1\n0,4096\n";
+        let trace = read_csv(bad.as_bytes(), None, 1.0).unwrap().finish();
+        let err = build_schedule(&trace, &m, None, 1).unwrap_err().to_string();
+        assert!(err.contains("part:RV1"));
+        assert!(err.contains("4096"));
+        let bad = "simulation_time_ns,RV1\n0,-1\n";
+        let trace = read_csv(bad.as_bytes(), None, 1.0).unwrap().finish();
+        let err = build_schedule(&trace, &m, None, 1).unwrap_err().to_string();
+        assert!(err.contains("part:RV1"));
+        assert!(err.contains("-1"));
     }
 }
