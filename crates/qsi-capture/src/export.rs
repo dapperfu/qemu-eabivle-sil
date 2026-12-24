@@ -210,4 +210,32 @@ mod tests {
         assert!(text.starts_with("simulation_time_ns,"));
         assert!(text.lines().count() > 2);
     }
+
+    /// Verifies: SRS088
+    /// Verifies: STD088
+    #[test]
+    fn hdf5_and_csv_share_the_uniform_grid() {
+        let ev = vec![obs(0, "PA0", "low"), obs(25, "PA0", "high")];
+        let opts = ExportOptions {
+            interval_ns: Some(10),
+            ..Default::default()
+        };
+        let h5 = tmp("grid.h5");
+        let csv = tmp("grid.csv");
+        export_capture(&h5, &ev, &opts).unwrap();
+        export_capture(&csv, &ev, &opts).unwrap();
+        let cap = crate::read_hdf5(&h5).unwrap();
+        let text = std::fs::read_to_string(&csv).unwrap();
+        let csv_t: Vec<i64> = text
+            .lines()
+            .skip(1)
+            .map(|l| l.split(',').next().unwrap().parse().unwrap())
+            .collect();
+        assert_eq!(cap.t_ns, csv_t);
+
+        let event = tmp("event.csv");
+        export_capture(&event, &ev, &ExportOptions::default()).unwrap();
+        let event_text = std::fs::read_to_string(&event).unwrap();
+        assert_eq!(event_text.lines().count(), 3);
+    }
 }
