@@ -29,6 +29,8 @@ rust-version = "1.83"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 csv = "1"
+hdf5-reader = "=0.12.1"
+hdf5-writer = "=0.12.1"
 qsi-backend-sil = { path = "crates/qsi-backend-sil" }
 qsi-can = { path = "crates/qsi-can" }
 qsi-capture = { path = "crates/qsi-capture" }
