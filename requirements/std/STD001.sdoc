@@ -995,6 +995,244 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SRS091
 
+[REQUIREMENT]
+UID: STD092
+STATUS: Draft
+TITLE: Hold keeps a driven level after exit
+STATEMENT: >>>
+After ``pin set --hold``, a later SAMPLE shall still see the driven level; without ``--hold`` the level shall be released.
+<<<
+COMMENT: >>>
+Level: end-to-end when QEMU is present; unit: HELLO ``on_disconnect=hold`` is set only with ``--hold``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS092
+
+[REQUIREMENT]
+UID: STD093
+STATUS: Draft
+TITLE: Release all held drives
+STATEMENT: >>>
+``pin release --all`` after a hold shall leave the net released.
+<<<
+COMMENT: >>>
+Level: end-to-end when QEMU is present.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS093
+
+[REQUIREMENT]
+UID: STD094
+STATUS: Draft
+TITLE: Serve get during a held drive
+STATEMENT: >>>
+While serve holds a drive, a second JSON-RPC ``get`` shall succeed.
+<<<
+COMMENT: >>>
+Level: component with a fake bridge, or end-to-end with QEMU.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS094
+
+[REQUIREMENT]
+UID: STD095
+STATUS: Draft
+TITLE: Generate drive list timing
+STATEMENT: >>>
+``generate drive`` events 1 ms apart shall appear 1 ms apart in virtual time.
+<<<
+COMMENT: >>>
+Level: unit parse plus end-to-end when QEMU is present.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS095
+
+[REQUIREMENT]
+UID: STD096
+STATUS: Draft
+TITLE: Free-running generate is not late
+STATEMENT: >>>
+``generate pwm`` without ``--lockstep`` on a free-running machine shall complete without a ``late`` error.
+<<<
+COMMENT: >>>
+Level: end-to-end when QEMU is present; unit: free-mode submit rebases to current virtual time.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS096
+
+[REQUIREMENT]
+UID: STD097
+STATUS: Draft
+TITLE: Pad jumper copies a level
+STATEMENT: >>>
+After ``wire add`` from an output pad to an input pad, driving the output shall be observed on the input until ``wire rm``.
+<<<
+COMMENT: >>>
+Level: end-to-end when QEMU is present.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS097
+
+[REQUIREMENT]
+UID: STD098
+STATUS: Draft
+TITLE: Capture id and digital schema
+STATEMENT: >>>
+A capture of ``net:PB_SW1`` shall include that id; a digital pad with µV shall be recorded as digital with a separate uv field; contention shall have its own field.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-capture``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS098
+
+[REQUIREMENT]
+UID: STD099
+STATUS: Draft
+TITLE: Zero-padded connector alias
+STATEMENT: >>>
+``J1-04`` and ``J1-4`` shall resolve to the same net when READY lists ``J1-4``.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qsi-client``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS099
+
+[REQUIREMENT]
+UID: STD100
+STATUS: Draft
+TITLE: info --json parses
+STATEMENT: >>>
+``info --json`` shall parse as JSON and contain the board name READY reported.
+<<<
+COMMENT: >>>
+Level: unit or component with a fake READY.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS100
+
+[REQUIREMENT]
+UID: STD101
+STATUS: Draft
+TITLE: Run advances virtual time
+STATEMENT: >>>
+After ``run --for 10ms --lockstep``, ``time`` shall be at least 10 ms later.
+<<<
+COMMENT: >>>
+Level: end-to-end when QEMU is present.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS101
+
+[REQUIREMENT]
+UID: STD102
+STATUS: Draft
+TITLE: UART helper loopback byte
+STATEMENT: >>>
+``uart send`` with ``--loopback`` shall receive the same byte on the RX pad at the requested baud.
+<<<
+COMMENT: >>>
+Level: unit of the bit plan; end-to-end when QEMU is present.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS102
+
+[REQUIREMENT]
+UID: STD103
+STATUS: Draft
+TITLE: QMP speed without restart
+STATEMENT: >>>
+``speed max`` shall change pacing without restarting QEMU, and ``run`` shall report wall versus virtual time.
+<<<
+COMMENT: >>>
+Level: end-to-end when QEMU is present.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS103
+
+[REQUIREMENT]
+UID: STD104
+STATUS: Draft
+TITLE: Fault types listed
+STATEMENT: >>>
+``fault types`` shall print stuck_low, stuck_high, short_gnd, short_supply, open, contention and analog_out_of_range.
+<<<
+COMMENT: >>>
+Level: unit: ``cargo test -p qemu-sil``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS104
+
+[REQUIREMENT]
+UID: STD105
+STATUS: Draft
+TITLE: Python serve get
+STATEMENT: >>>
+A Python get through serve shall return the same value as ``pin get``.
+<<<
+COMMENT: >>>
+Level: component with serve and a fake bridge, or end-to-end with QEMU.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS105
+
+[REQUIREMENT]
+UID: STD106
+STATUS: Draft
+TITLE: GUI attach without spawning QEMU
+STATEMENT: >>>
+With ``[sim] attach`` set, the DEVKIT GUI shall not spawn QEMU and the window title shall contain the ELF name.
+<<<
+COMMENT: >>>
+Level: GUI smoke when a display is present; otherwise skip with the missing display named.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS106
+
+[REQUIREMENT]
+UID: STD107
+STATUS: Draft
+TITLE: Periscope command-line connect
+STATEMENT: >>>
+``periscope --connect host:port`` shall attach to a waiting gdb stub without the Connect dialog.
+<<<
+COMMENT: >>>
+Level: smoke when a display and stub are present; otherwise skip with the missing piece named.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS107
+
+[REQUIREMENT]
+UID: STD108
+STATUS: Draft
+TITLE: Headless XCP status and read
+STATEMENT: >>>
+A headless xcp-client session log shall contain GET_STATUS and the value of a named ``[[read]]``.
+<<<
+COMMENT: >>>
+Level: headless smoke against a connected slave; skip if the slave is absent.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS108
+
 [[/SECTION]]
 
 [[SECTION]]
