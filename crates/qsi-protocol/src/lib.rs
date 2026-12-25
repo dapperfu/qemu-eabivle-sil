@@ -20,7 +20,8 @@ pub use frame::{
     SeqTracker, MAX_LINE, VERSION,
 };
 pub use request::{
-    hello_line, reset_line, sample_line, Continue, Drive, FaultKind, Hello, Wave, WaveShape,
+    hello_line, reset_line, sample_line, wire_line, Continue, Drive, FaultKind, Hello, Wave,
+    WaveShape,
 };
 pub use schedule::{Action, Schedule, Step};
 pub use units::{high_ns_from_duty, parse_duration_ns, parse_period_ns, Microvolts, Voltage};
