@@ -73,6 +73,29 @@ pub enum Command {
     Spi(crate::spi::SpiCmd),
     /// Hold one QEMU session and multiplex JSON-RPC clients.
     Serve(crate::serve::ServeCmd),
+    /// Pad jumpers the bridge copies in virtual time.
+    #[command(subcommand)]
+    Wire(WireCmd),
+}
+
+/// Jumpers: copy one pad onto another until removed.
+#[derive(Debug, Subcommand)]
+pub enum WireCmd {
+    /// Copy FROM onto TO, optionally after a virtual delay.
+    Add {
+        from: String,
+        to: String,
+        /// Virtual delay before the copy lands (for example 10us).
+        #[arg(long)]
+        delay: Option<String>,
+    },
+    /// Print the jumpers the bridge holds.
+    List,
+    /// Stop copying FROM onto TO.
+    Rm {
+        from: String,
+        to: String,
+    },
 }
 
 /// Pin-level CAN: a path beside QEMU's own `canbusN` frame backends.
@@ -452,5 +475,29 @@ mod map_hash_tests {
         ])
         .unwrap();
         assert!(matches!(cli.cmd, Command::Replay(r) if r.hold));
+    }
+
+    /// Verifies: SRS097
+    #[test]
+    fn wire_add_list_rm_parse() {
+        let cli = Cli::try_parse_from([
+            "qemu-eabivle-sil",
+            "wire",
+            "add",
+            "J1-2",
+            "J1-1",
+            "--delay",
+            "10us",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.cmd,
+            Command::Wire(WireCmd::Add { delay: Some(_), .. })
+        ));
+        let cli = Cli::try_parse_from(["qemu-eabivle-sil", "wire", "list"]).unwrap();
+        assert!(matches!(cli.cmd, Command::Wire(WireCmd::List)));
+        let cli =
+            Cli::try_parse_from(["qemu-eabivle-sil", "wire", "rm", "J1-2", "J1-1"]).unwrap();
+        assert!(matches!(cli.cmd, Command::Wire(WireCmd::Rm { .. })));
     }
 }
