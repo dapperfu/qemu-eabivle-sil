@@ -98,6 +98,12 @@ JSONL keeps the same fields: <code>id</code> beside <code>pin</code>, <code>sign
 true or false.</p>
 <p>Connector names accept a zero-padded pin: <code>J1-04</code> resolves as
 <code>J1-4</code> when READY lists <code>J1-4</code>.</p>
+<h2 id="serve">Serve JSON-RPC</h2>
+<p><code>qemu-eabivle-sil serve</code> keeps one HELLO to QEMU and accepts one JSON
+object per Unix connection. Each request has <code>op</code>: <code>drive</code>, <code>get</code>,
+<code>capture</code>, <code>release</code>, <code>time</code> or <code>run</code>. The Python package
+<code>qemu_sil.ServeClient</code> sends the same operations. A second QEMU
+connection is not required.</p>
 <h2 id="build">Build</h2>
 <p>See <a href="building.html">building.md</a>. The binary is <code>target/release/qemu-eabivle-sil</code>.</p>
 <footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
