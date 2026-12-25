@@ -166,7 +166,15 @@ async fn pin_cmd(socket: &Path, cmd: cli::PinCmd) -> Result<()> {
             return Ok(());
         }
         other => {
-            let mut lab = SilBackend::connect(sil_config(SilConfig::free(socket)))
+            let hold = matches!(
+                &other,
+                cli::PinCmd::Set { hold: true, .. } | cli::PinCmd::SetMany { hold: true, .. }
+            );
+            let mut config = sil_config(SilConfig::free(socket));
+            if hold {
+                config.hello.on_disconnect = Some("hold".into());
+            }
+            let mut lab = SilBackend::connect(config)
                 .await
                 .map_err(anyhow::Error::msg)?;
             match other {
@@ -204,7 +212,7 @@ async fn pin_cmd(socket: &Path, cmd: cli::PinCmd) -> Result<()> {
                         }))?
                     );
                 }
-                cli::PinCmd::Set { pin, state } => {
+                cli::PinCmd::Set { pin, state, .. } => {
                     let state = DigitalState::parse(&state).map_err(anyhow::Error::msg)?;
                     let sig = lab
                         .resolve(&SignalName::parse(&pin).map_err(anyhow::Error::msg)?)
@@ -215,17 +223,29 @@ async fn pin_cmd(socket: &Path, cmd: cli::PinCmd) -> Result<()> {
                         .await
                         .map_err(anyhow::Error::msg)?;
                 }
-                cli::PinCmd::Release { pin } => {
-                    let sig = lab
-                        .resolve(&SignalName::parse(&pin).map_err(anyhow::Error::msg)?)
-                        .map_err(anyhow::Error::msg)?;
+                cli::PinCmd::Release { pin, all } => {
+                    let names = if all {
+                        lab.client()
+                            .ready()
+                            .map(|r| r.nets.iter().map(|n| format!("net:{n}")).collect())
+                            .unwrap_or_else(Vec::new)
+                    } else if let Some(pin) = pin {
+                        vec![pin]
+                    } else {
+                        bail!("pin release needs a pin or --all");
+                    };
                     let owner = lab.owner("qemu-sil");
-                    let claimed = lab.claim(&owner, &sig).map_err(anyhow::Error::msg)?;
-                    lab.release(&claimed, When::Now)
-                        .await
-                        .map_err(anyhow::Error::msg)?;
+                    for name in names {
+                        let sig = lab
+                            .resolve(&SignalName::parse(&name).map_err(anyhow::Error::msg)?)
+                            .map_err(anyhow::Error::msg)?;
+                        let claimed = lab.claim(&owner, &sig).map_err(anyhow::Error::msg)?;
+                        lab.release(&claimed, When::Now)
+                            .await
+                            .map_err(anyhow::Error::msg)?;
+                    }
                 }
-                cli::PinCmd::SetMany { assignments } => {
+                cli::PinCmd::SetMany { assignments, .. } => {
                     let owner = lab.owner("qemu-sil");
                     for a in assignments {
                         let (name, val) = a
@@ -251,11 +271,16 @@ async fn pin_cmd(socket: &Path, cmd: cli::PinCmd) -> Result<()> {
 /// Analog set/get through the laboratory HAL.
 // Implements: SRS038
 async fn analog_cmd(socket: &Path, cmd: cli::AnalogCmd) -> Result<()> {
-    let mut lab = SilBackend::connect(sil_config(SilConfig::free(socket)))
+    let hold = matches!(&cmd, cli::AnalogCmd::Set { hold: true, .. });
+    let mut config = sil_config(SilConfig::free(socket));
+    if hold {
+        config.hello.on_disconnect = Some("hold".into());
+    }
+    let mut lab = SilBackend::connect(config)
         .await
         .map_err(anyhow::Error::msg)?;
     match cmd {
-        cli::AnalogCmd::Set { pin, voltage } => {
+        cli::AnalogCmd::Set { pin, voltage, .. } => {
             let uv = Microvolts::parse(&voltage).map_err(anyhow::Error::msg)?;
             let sig = lab
                 .resolve(&SignalName::parse(&pin).map_err(anyhow::Error::msg)?)
