@@ -16,6 +16,7 @@ mod serve;
 mod spi;
 mod test_cmd;
 mod timing;
+mod uart;
 
 use anyhow::{bail, Context, Result};
 use clap::Parser;
@@ -40,6 +41,11 @@ async fn main() {
 
 /// The `--map-hash` value, set once in `run` before any connection.
 static MAP_HASH: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+static JSON_OUT: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
+pub(crate) fn json_out() -> bool {
+    JSON_OUT.get().copied().unwrap_or(false)
+}
 
 /// Netlist hash every HELLO of this process carries, if the user gave one.
 pub(crate) fn map_hash() -> Option<String> {
@@ -67,6 +73,7 @@ pub(crate) fn sil_config(mut config: SilConfig) -> SilConfig {
 async fn run() -> Result<i32> {
     let cli = Cli::parse();
     let _ = MAP_HASH.set(cli.map_hash.clone());
+    let _ = JSON_OUT.set(cli.json);
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::from_default_env())
         .with_writer(std::io::stderr)
@@ -90,6 +97,14 @@ async fn run() -> Result<i32> {
         Command::Spi(cmd) => spi::run(&cli.socket, cmd).await?,
         Command::Serve(cmd) => serve::run(&cli.socket, cmd).await?,
         Command::Wire(cmd) => wire_cmd(&cli.socket, cmd).await?,
+        Command::Uart(cmd) => uart::run(&cli.socket, cmd).await?,
+        Command::Time => time_cmd(&cli.socket).await?,
+        Command::Run {
+            duration,
+            lockstep,
+            quantum,
+        } => run_cmd(&cli.socket, &duration, lockstep, quantum.as_deref()).await?,
+        Command::Speed { spec } => speed_cmd(cli.qmp.as_deref(), &spec).await?,
         Command::Info => {
             let c = connect_hello(&cli.socket, Hello::default()).await?;
             print_info(c.ready().unwrap());
@@ -132,6 +147,75 @@ async fn wire_cmd(socket: &Path, cmd: WireCmd) -> Result<()> {
     Ok(())
 }
 
+/// Print `simulation_time_ns` from a SAMPLE of the first READY net.
+// Implements: SRS101
+async fn time_cmd(socket: &Path) -> Result<()> {
+    let mut client = connect_hello(socket, Hello::default()).await?;
+    let probe = client
+        .ready()
+        .and_then(|r| r.nets.first().cloned())
+        .map(|n| format!("net:{n}"))
+        .unwrap_or_else(|| "net:PA3".into());
+    let t = client.virtual_now(&probe).await?;
+    if json_out() {
+        println!("{}", serde_json::json!({ "simulation_time_ns": t }));
+    } else {
+        println!("simulation_time_ns {t}");
+    }
+    Ok(())
+}
+
+/// Advance virtual time by `duration`.
+// Implements: SRS101
+async fn run_cmd(
+    socket: &Path,
+    duration: &str,
+    lockstep: bool,
+    quantum: Option<&str>,
+) -> Result<()> {
+    let wall0 = std::time::Instant::now();
+    let timing = cli::TimingArgs {
+        lockstep,
+        quantum: quantum.map(str::to_string),
+        hold: false,
+    };
+    let mut client = timing::connect(socket, timing::hello(&timing, false)?).await?;
+    let probe = client
+        .ready()
+        .and_then(|r| r.nets.first().cloned())
+        .map(|n| format!("net:{n}"))
+        .unwrap_or_else(|| "net:PA3".into());
+    let start = client.virtual_now(&probe).await?;
+    let dur = qsi_protocol::parse_duration_ns(duration).map_err(anyhow::Error::msg)?;
+    client.wait_until(start + dur, &probe).await?;
+    let end = client.virtual_now(&probe).await?;
+    let wall = wall0.elapsed();
+    println!(
+        "wall_ns {} virtual_ns {}",
+        wall.as_nanos(),
+        end.saturating_sub(start)
+    );
+    Ok(())
+}
+
+/// Set machine pacing through QMP `qom-set` of the SIL bridge `speed`.
+// Implements: SRS103
+async fn speed_cmd(qmp: Option<&Path>, spec: &str) -> Result<()> {
+    let path = qmp.ok_or_else(|| anyhow::anyhow!("speed needs --qmp"))?;
+    let mut qmp = Qmp::connect(path).await?;
+    qmp.execute(
+        "qom-set",
+        Some(serde_json::json!({
+            "path": "/machine/sil-bridge",
+            "property": "speed",
+            "value": spec,
+        })),
+    )
+    .await?;
+    println!("speed {spec}");
+    Ok(())
+}
+
 async fn connect_hello(socket: &Path, hello: Hello) -> Result<Client> {
     let mut client = connect_client(socket).await?;
     client.hello(hello).await?;
@@ -139,6 +223,26 @@ async fn connect_hello(socket: &Path, hello: Hello) -> Result<Client> {
 }
 
 fn print_info(ready: &qsi_client::Ready) {
+    if json_out() {
+        println!(
+            "{}",
+            serde_json::json!({
+                "board": ready.board,
+                "rev": ready.rev,
+                "source": ready.source,
+                "soc": ready.soc,
+                "codec": ready.codec,
+                "map_hash": ready.map_hash,
+                "session": ready.session,
+                "mode": ready.mode,
+                "io_mv": ready.io_mv,
+                "max_deferred": ready.max_deferred,
+                "on_disconnect": ready.on_disconnect,
+                "features": ready.features,
+            })
+        );
+        return;
+    }
     println!(
         "{} Rev. {} ({}), {}, codec {}, map hash {}",
         ready.board, ready.rev, ready.source, ready.soc, ready.codec, ready.map_hash
@@ -219,12 +323,25 @@ async fn pin_cmd(socket: &Path, via: Option<&Path>, cmd: cli::PinCmd) -> Result<
                 .map_err(anyhow::Error::msg)?;
             match other {
                 cli::PinCmd::List => {
-                    for pad in lab.pads() {
-                        println!("{pad}");
-                    }
-                    for line in lab.client().inventory().unwrap().list_lines() {
-                        if !line.starts_with("pad:") {
-                            println!("{line}");
+                    if json_out() {
+                        let mut lines = Vec::new();
+                        for pad in lab.pads() {
+                            lines.push(pad.to_string());
+                        }
+                        for line in lab.client().inventory().unwrap().list_lines() {
+                            if !line.starts_with("pad:") {
+                                lines.push(line);
+                            }
+                        }
+                        println!("{}", serde_json::json!({ "pins": lines }));
+                    } else {
+                        for pad in lab.pads() {
+                            println!("{pad}");
+                        }
+                        for line in lab.client().inventory().unwrap().list_lines() {
+                            if !line.starts_with("pad:") {
+                                println!("{line}");
+                            }
                         }
                     }
                 }
