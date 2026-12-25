@@ -215,6 +215,28 @@ pub fn reset_line(seq: i64) -> Result<String, ProtocolError> {
     encode_line(&Value::Object(object(seq, "RESET")))
 }
 
+/// A pad jumper the bridge copies in virtual time.
+pub fn wire_line(
+    seq: i64,
+    op: &str,
+    from: Option<&str>,
+    to: Option<&str>,
+    delay_ns: Option<i64>,
+) -> Result<String, ProtocolError> {
+    let mut map = object(seq, "WIRE");
+    map.insert("op".into(), json!(op));
+    if let Some(from) = from {
+        map.insert("from".into(), json!(from));
+    }
+    if let Some(to) = to {
+        map.insert("to".into(), json!(to));
+    }
+    if let Some(delay_ns) = delay_ns {
+        map.insert("delay_ns".into(), json!(delay_ns));
+    }
+    encode_line(&Value::Object(map))
+}
+
 /// A schedule the bridge's virtual timer plays, instead of one deferred
 /// `DRIVE` per edge. See `docs/system/ppc/e200-sil.rst`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -505,6 +527,12 @@ mod tests {
         assert_eq!(frame.kind, "DRIVE");
         assert_eq!(frame.str("mode"), Some("strong"));
         assert_eq!(frame.i64("value"), Some(1));
+
+        let wire = wire_line(3, "add", Some("J1-2"), Some("J1-1"), Some(0)).unwrap();
+        let frame = Frame::parse(&wire).unwrap();
+        assert_eq!(frame.kind, "WIRE");
+        assert_eq!(frame.str("op"), Some("add"));
+        assert_eq!(frame.str("from"), Some("J1-2"));
 
         let fault = FaultKind::parse("short-to-ground").unwrap();
         assert_eq!(fault.wire(), "short_gnd");
