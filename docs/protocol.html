@@ -59,7 +59,7 @@ carry <code>ref</code>, the <code>seq</code> of the request.</p>
 <tbody>
 <tr>
 <td>Harness → QEMU</td>
-<td><code>HELLO</code>, <code>RESET</code>, <code>DRIVE</code>, <code>SAMPLE</code>, <code>FAULT</code>, <code>CONTINUE</code>, <code>WAVE</code></td>
+<td><code>HELLO</code>, <code>RESET</code>, <code>DRIVE</code>, <code>SAMPLE</code>, <code>FAULT</code>, <code>CONTINUE</code>, <code>WAVE</code>, <code>WIRE</code></td>
 </tr>
 <tr>
 <td>QEMU → harness</td>
@@ -88,6 +88,16 @@ the harness disconnects. <code>map_hash</code> is the first 16 hex digits of the
 SHA-256 of the board's netlist TSV. The client sends it when given the
 global <code>--map-hash</code> option (<code>Client::set_map_hash</code> in <code>qsi-client</code>).</li>
 </ul>
+<h2 id="capture-schema">Capture schema</h2>
+<p>Event CSV columns: <code>simulation_time_ns</code>, <code>pin</code> (pad name),
+<code>id</code> (READY id), <code>signal_type</code>, <code>value</code>, <code>unit</code>, <code>uv</code>,
+<code>contention</code>. A digital pad is <code>digital</code> with value 0 or 1 even when
+the board also reports microvolts; the voltage stays in <code>uv</code>.
+JSONL keeps the same fields: <code>id</code> beside <code>pin</code>, <code>signal_type</code>
+<code>digital</code> for a logic pad, <code>uv</code> when present, and <code>contention</code>
+true or false.</p>
+<p>Connector names accept a zero-padded pin: <code>J1-04</code> resolves as
+<code>J1-4</code> when READY lists <code>J1-4</code>.</p>
 <h2 id="build">Build</h2>
 <p>See <a href="building.html">building.md</a>. The binary is <code>target/release/qemu-eabivle-sil</code>.</p>
 <footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
