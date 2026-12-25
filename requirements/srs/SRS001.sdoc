@@ -1092,6 +1092,244 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SSS008
 
+[REQUIREMENT]
+UID: SRS092
+STATUS: Draft
+TITLE: Hold pin and analog drives after exit
+STATEMENT: >>>
+``pin set``, ``pin set-many``, ``analog set`` and ``replay`` shall accept ``--hold``, which sends HELLO ``on_disconnect=hold`` so driven levels stay after the command exits; without ``--hold`` the session shall release as today.
+<<<
+COMMENT: >>>
+Acceptance: after ``pin set --hold`` the next SAMPLE still sees the driven level; without ``--hold`` the level is released.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS045
+
+[REQUIREMENT]
+UID: SRS093
+STATUS: Draft
+TITLE: Release every held drive
+STATEMENT: >>>
+``pin release --all`` shall release every drive the laboratory client or serve session is holding.
+<<<
+COMMENT: >>>
+Acceptance: after ``pin set --hold`` and ``pin release --all``, SAMPLE shows the net released.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS045
+
+[REQUIREMENT]
+UID: SRS094
+STATUS: Draft
+TITLE: Serve multiplexes one bridge session
+STATEMENT: >>>
+``qemu-eabivle-sil serve`` shall keep one HELLO session to QEMU and accept JSON-RPC ``drive``, ``get``, ``capture``, ``release``, ``time`` and ``run`` from more than one Unix client; CLI ``--via`` shall send those operations through serve.
+<<<
+COMMENT: >>>
+Acceptance: while serve holds a drive, a second client ``get`` succeeds; a direct second QEMU connection is not required.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS046
+
+[REQUIREMENT]
+UID: SRS095
+STATUS: Draft
+TITLE: Generate timed drive lists
+STATEMENT: >>>
+``generate drive`` shall accept ``T:PIN=V`` arguments and the same lines on standard input and apply each drive at virtual time T.
+<<<
+COMMENT: >>>
+Acceptance: two events 1 ms apart appear 1 ms apart in virtual time on the named pins.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS047
+
+[REQUIREMENT]
+UID: SRS096
+STATUS: Draft
+TITLE: Free-running generate uses current virtual time
+STATEMENT: >>>
+In free mode, generate shall schedule relative to the bridge virtual time at submit so a step is not refused as ``late`` because the machine advanced during HELLO.
+<<<
+COMMENT: >>>
+Acceptance: ``generate pwm`` without ``--lockstep`` on a free-running machine completes without a ``late`` error.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS047
+
+[REQUIREMENT]
+UID: SRS097
+STATUS: Draft
+TITLE: Bridge pad jumpers
+STATEMENT: >>>
+The bridge shall accept WIRE add, list and remove, copying pad A onto pad B in virtual time with an optional delay; the CLI shall expose ``wire add``, ``wire list`` and ``wire rm``.
+<<<
+COMMENT: >>>
+Acceptance: after ``wire add`` from an output pad to an input pad, driving the output is observed on the input; ``wire rm`` stops the copy.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS048
+
+[REQUIREMENT]
+UID: SRS098
+STATUS: Draft
+TITLE: Capture records requested id and digital schema
+STATEMENT: >>>
+Event CSV and JSONL shall write the READY ``id`` beside ``pin``, record a digital pad as ``digital`` with 0/1 even when µV is present, keep µV in its own field, and record contention in its own field.
+<<<
+COMMENT: >>>
+Acceptance: capturing ``net:PB_SW1`` includes that id; a digital pad with uv is not labelled analog-only; contention is not only ``value=conflict``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS049
+
+[REQUIREMENT]
+UID: SRS099
+STATUS: Draft
+TITLE: Zero-padded connector aliases
+STATEMENT: >>>
+The client shall resolve ``J<n>-<mm>`` with a leading zero in the pin number to the same READY connector as ``J<n>-<m>``.
+<<<
+COMMENT: >>>
+Acceptance: ``J1-04`` and ``J1-4`` resolve to the same net when READY lists ``J1-4``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS049
+
+[REQUIREMENT]
+UID: SRS100
+STATUS: Draft
+TITLE: JSON output for text commands
+STATEMENT: >>>
+A global ``--json`` shall make ``info``, ``pin list``, ``measure pin`` and other text laboratory commands print one JSON value.
+<<<
+COMMENT: >>>
+Acceptance: ``info --json`` parses as JSON and contains the board name READY reported.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS049
+
+[REQUIREMENT]
+UID: SRS101
+STATUS: Draft
+TITLE: Read and advance virtual time
+STATEMENT: >>>
+``time`` shall print the current ``simulation_time_ns``, and ``run --for`` shall advance virtual time by the given duration, with optional ``--lockstep``.
+<<<
+COMMENT: >>>
+Acceptance: after ``run --for 10ms --lockstep``, ``time`` is at least 10 ms later.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS050
+
+[REQUIREMENT]
+UID: SRS102
+STATUS: Draft
+TITLE: UART pad helper
+STATEMENT: >>>
+``uart send`` and ``uart recv`` shall bit-bang a named TX and RX pad at a given baud, and ``--loopback`` shall join TX to RX in the helper.
+<<<
+COMMENT: >>>
+Acceptance: a sent byte is received on the RX pad at the requested baud in lockstep.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS050
+
+[REQUIREMENT]
+UID: SRS103
+STATUS: Draft
+TITLE: Runtime machine speed
+STATEMENT: >>>
+QEMU shall accept a QMP speed command of ``max`` or a positive multiplier, and the CLI ``speed`` command shall send it; ``run`` and ``capture`` shall report wall time versus virtual time at the end.
+<<<
+COMMENT: >>>
+Acceptance: ``speed max`` changes pacing without restarting QEMU; the end-of-run line names both clocks.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS050
+
+[REQUIREMENT]
+UID: SRS104
+STATUS: Draft
+TITLE: List accepted fault types
+STATEMENT: >>>
+``fault types`` and ``fault inject --help`` shall list ``stuck_low``, ``stuck_high``, ``short_gnd``, ``short_supply``, ``open``, ``contention`` and ``analog_out_of_range``.
+<<<
+COMMENT: >>>
+Acceptance: ``fault types`` prints those seven names.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS050
+
+[REQUIREMENT]
+UID: SRS105
+STATUS: Draft
+TITLE: Python client for serve
+STATEMENT: >>>
+A Python binding shall send drive, get, capture, release, time and run to ``serve`` JSON-RPC.
+<<<
+COMMENT: >>>
+Acceptance: a Python ``get`` through serve returns the same value as ``pin get``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS051
+
+[REQUIREMENT]
+UID: SRS106
+STATUS: Draft
+TITLE: Board GUI attaches to a running machine
+STATEMENT: >>>
+The DEVKIT GUI shall attach to an existing SIL socket and QMP path instead of starting QEMU, and shall set the window title to ``devkit-sil:`` plus the ELF name.
+<<<
+COMMENT: >>>
+Acceptance: with ``[sim] attach`` set, the GUI does not spawn QEMU and the window title contains the ELF name.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS051
+
+[REQUIREMENT]
+UID: SRS107
+STATUS: Draft
+TITLE: Debugger connects from the command line
+STATEMENT: >>>
+Periscope shall accept ``--connect host:port`` to a gdb stub and shall allow ``--screenshots`` in that mode without the Connect dialog.
+<<<
+COMMENT: >>>
+Acceptance: ``periscope --connect 127.0.0.1:1234`` attaches to a waiting stub.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS051
+
+[REQUIREMENT]
+UID: SRS108
+STATUS: Draft
+TITLE: Headless XCP status and reads
+STATEMENT: >>>
+Headless xcp-client shall run GET_STATUS, log the status line, and read measurements or addresses from a ``[[read]]`` table.
+<<<
+COMMENT: >>>
+Acceptance: a headless session log contains GET_STATUS and the value of a named ``[[read]]``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS051
+
 [[/SECTION]]
 
 [[SECTION]]
