@@ -78,6 +78,22 @@ with any Cargo 1.84 or later. CI does this in its MSRV job.</p>
 <td>Smoke test against a real QEMU (below)</td>
 </tr>
 <tr>
+<td><code>make install</code></td>
+<td>Builds the CLI and installs it to <code>~/.local/bin</code> (<code>LOCAL_BINDIR</code>)</td>
+</tr>
+<tr>
+<td><code>make uninstall</code></td>
+<td>Removes the CLI from <code>~/.local/bin</code></td>
+</tr>
+<tr>
+<td><code>make deb</code></td>
+<td>Builds a Debian package into <code>target/dist/</code>. The filename is <code>&lt;name&gt;[-&lt;tag&gt;]~git&lt;YYYYMMDD&gt;.&lt;commit&gt;[.dirty].deb</code></td>
+</tr>
+<tr>
+<td><code>make deb-install</code></td>
+<td>Runs <code>sudo dpkg -i</code> on the package from <code>make deb</code></td>
+</tr>
+<tr>
 <td><code>make clean</code></td>
 <td><code>cargo clean</code> and removes <code>target/</code></td>
 </tr>
