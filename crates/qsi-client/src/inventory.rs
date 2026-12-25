@@ -260,6 +260,32 @@ impl std::fmt::Display for ResolveError {
 
 impl std::error::Error for ResolveError {}
 
+/// `J1-04` and `J1-4` name the same connector when READY lists `J1-4`.
+/// Implements: SRS099
+fn conn_ids_match(ready_id: &str, name: &str) -> bool {
+    if ready_id == name {
+        return true;
+    }
+    match (canon_conn(ready_id), canon_conn(name)) {
+        (Some(a), Some(b)) => a == b,
+        _ => false,
+    }
+}
+
+fn canon_conn(name: &str) -> Option<String> {
+    let rest = name.strip_prefix('J').or_else(|| name.strip_prefix('j'))?;
+    let (bank, pin) = rest.split_once('-')?;
+    if bank.is_empty() || pin.is_empty() || !bank.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let pin_digits = pin.trim_start_matches('0');
+    let pin_digits = if pin_digits.is_empty() { "0" } else { pin_digits };
+    if !pin.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    Some(format!("J{bank}-{pin_digits}"))
+}
+
 impl Inventory {
     pub fn from_ready(ready: Ready) -> Self {
         Self { ready }
@@ -307,7 +333,7 @@ impl Inventory {
         if self.ready.nets.iter().any(|n| n == name) {
             hits.push(self.net_resolved(name));
         }
-        if let Some(c) = self.ready.conns.iter().find(|c| c.id == name) {
+        if let Some(c) = self.ready.conns.iter().find(|c| conn_ids_match(&c.id, name)) {
             hits.push(self.conn_resolved(c));
         }
         hits.extend(
@@ -753,6 +779,10 @@ mod tests {
         assert_eq!(inv.pin("pin:92").unwrap().pad.as_deref(), Some("PA3"));
         assert_eq!(inv.pin("ball:B12").unwrap().net.as_deref(), Some("PB3"));
         assert_eq!(inv.pin("J1-2").unwrap().id, "J1-2");
+        // Verifies: SRS099
+        // Verifies: STD099
+        assert_eq!(inv.pin("J1-02").unwrap().id, "J1-2");
+        assert_eq!(inv.pin("J1-2").unwrap().net, inv.pin("J1-02").unwrap().net);
         assert!(!inv.pin("J3-7").unwrap().drivable);
         assert!(!inv.pin("led:D7-red").unwrap().drivable);
         assert!(inv.pin("part:SW1").unwrap().drivable);
