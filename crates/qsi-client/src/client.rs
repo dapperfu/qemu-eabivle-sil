@@ -451,7 +451,18 @@ impl Client {
                 _ => None,
             };
             let seq = self.next_seq();
-            let ack = self.request_raw(&step.line(seq, t)?).await?;
+            let ack = match self.request_raw(&step.line(seq, t)?).await {
+                Ok(ack) => ack,
+                Err(Error::Refused(err))
+                    if !lockstep && err.code == qsi_protocol::ErrorCode::Late =>
+                {
+                    // Free mode: apply now rather than fail a schedule
+                    // whose stamp the running machine already passed.
+                    let seq = self.next_seq();
+                    self.request_raw(&step.line(seq, None)?).await?
+                }
+                Err(e) => return Err(e),
+            };
             if base.is_none() {
                 base =
                     Some(ack.t.ok_or_else(|| {
