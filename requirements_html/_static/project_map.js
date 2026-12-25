@@ -193,6 +193,40 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS085","_LINK":"SRS085" },
 
+  {"UID":"SRS092","_LINK":"SRS092" },
+
+  {"UID":"SRS093","_LINK":"SRS093" },
+
+  {"UID":"SRS094","_LINK":"SRS094" },
+
+  {"UID":"SRS095","_LINK":"SRS095" },
+
+  {"UID":"SRS096","_LINK":"SRS096" },
+
+  {"UID":"SRS097","_LINK":"SRS097" },
+
+  {"UID":"SRS098","_LINK":"SRS098" },
+
+  {"UID":"SRS099","_LINK":"SRS099" },
+
+  {"UID":"SRS100","_LINK":"SRS100" },
+
+  {"UID":"SRS101","_LINK":"SRS101" },
+
+  {"UID":"SRS102","_LINK":"SRS102" },
+
+  {"UID":"SRS103","_LINK":"SRS103" },
+
+  {"UID":"SRS104","_LINK":"SRS104" },
+
+  {"UID":"SRS105","_LINK":"SRS105" },
+
+  {"UID":"SRS106","_LINK":"SRS106" },
+
+  {"UID":"SRS107","_LINK":"SRS107" },
+
+  {"UID":"SRS108","_LINK":"SRS108" },
+
   {"_LINK":"3.2.14-Distributed-harness" },
 
   {"UID":"SRS066","_LINK":"SRS066" },
@@ -396,6 +430,20 @@ window.StrictDoc.project.map = {
   {"UID":"SSS021","_LINK":"SSS021" },
 
   {"UID":"SSS044","_LINK":"SSS044" },
+
+  {"UID":"SSS045","_LINK":"SSS045" },
+
+  {"UID":"SSS046","_LINK":"SSS046" },
+
+  {"UID":"SSS047","_LINK":"SSS047" },
+
+  {"UID":"SSS048","_LINK":"SSS048" },
+
+  {"UID":"SSS049","_LINK":"SSS049" },
+
+  {"UID":"SSS050","_LINK":"SSS050" },
+
+  {"UID":"SSS051","_LINK":"SSS051" },
 
   {"UID":"SSS022","_LINK":"SSS022" },
 
@@ -700,6 +748,40 @@ window.StrictDoc.project.map = {
   {"UID":"STD090","_LINK":"STD090" },
 
   {"UID":"STD091","_LINK":"STD091" },
+
+  {"UID":"STD092","_LINK":"STD092" },
+
+  {"UID":"STD093","_LINK":"STD093" },
+
+  {"UID":"STD094","_LINK":"STD094" },
+
+  {"UID":"STD095","_LINK":"STD095" },
+
+  {"UID":"STD096","_LINK":"STD096" },
+
+  {"UID":"STD097","_LINK":"STD097" },
+
+  {"UID":"STD098","_LINK":"STD098" },
+
+  {"UID":"STD099","_LINK":"STD099" },
+
+  {"UID":"STD100","_LINK":"STD100" },
+
+  {"UID":"STD101","_LINK":"STD101" },
+
+  {"UID":"STD102","_LINK":"STD102" },
+
+  {"UID":"STD103","_LINK":"STD103" },
+
+  {"UID":"STD104","_LINK":"STD104" },
+
+  {"UID":"STD105","_LINK":"STD105" },
+
+  {"UID":"STD106","_LINK":"STD106" },
+
+  {"UID":"STD107","_LINK":"STD107" },
+
+  {"UID":"STD108","_LINK":"STD108" },
 
   {"_LINK":"4.9-Errors-outcomes-and-constraints" },
 
