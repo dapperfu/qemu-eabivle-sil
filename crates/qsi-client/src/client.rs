@@ -9,8 +9,8 @@
 
 use crate::inventory::{Inventory, Ready, ReadyError, ResolveError, Resolved};
 use qsi_protocol::{
-    hello_line, reset_line, sample_line, Continue, Drive, FaultKind, Frame, Hello, LineDecoder,
-    MessageKind, Observe, ProtocolError, Schedule, SeqTracker, Wave, WireError,
+    hello_line, reset_line, sample_line, wire_line, Continue, Drive, FaultKind, Frame, Hello,
+    LineDecoder, MessageKind, Observe, ProtocolError, Schedule, SeqTracker, Wave, WireError,
 };
 use serde_json::Value;
 use std::collections::VecDeque;
@@ -391,6 +391,39 @@ impl Client {
     pub async fn reset_plant(&mut self) -> Result<Frame, Error> {
         let seq = self.next_seq();
         self.request_raw(&reset_line(seq)?).await
+    }
+
+    /// Install a jumper that copies `from` onto `to` in virtual time.
+    // Implements: SRS097
+    pub async fn wire_add(
+        &mut self,
+        from: &str,
+        to: &str,
+        delay_ns: Option<i64>,
+    ) -> Result<Frame, Error> {
+        let from = self.resolve(from)?.id;
+        let to = self.resolve(to)?.id;
+        let seq = self.next_seq();
+        self.request_raw(&wire_line(seq, "add", Some(&from), Some(&to), delay_ns)?)
+            .await
+    }
+
+    /// List the jumpers the bridge currently holds.
+    // Implements: SRS097
+    pub async fn wire_list(&mut self) -> Result<Frame, Error> {
+        let seq = self.next_seq();
+        self.request_raw(&wire_line(seq, "list", None, None, None)?)
+            .await
+    }
+
+    /// Remove the jumper from `from` to `to`.
+    // Implements: SRS097
+    pub async fn wire_rm(&mut self, from: &str, to: &str) -> Result<Frame, Error> {
+        let from = self.resolve(from)?.id;
+        let to = self.resolve(to)?.id;
+        let seq = self.next_seq();
+        self.request_raw(&wire_line(seq, "rm", Some(&from), Some(&to), None)?)
+            .await
     }
 
     /// QEMU's virtual time now, from an immediate SAMPLE of `probe` (a
