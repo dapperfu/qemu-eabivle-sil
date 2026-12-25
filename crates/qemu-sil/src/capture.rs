@@ -25,6 +25,7 @@ pub(crate) async fn run(socket: &Path, cmd: CaptureCmd) -> Result<()> {
         quantum: cmd.quantum.clone(),
         hold: false,
     };
+    let wall0 = std::time::Instant::now();
     let mut client = timing::connect(socket, timing::hello(&timing_args, cmd.batch)?).await?;
     let duration = parse_duration_ns(&cmd.duration).map_err(anyhow::Error::msg)?;
     if duration <= 0 {
@@ -85,6 +86,11 @@ pub(crate) async fn run(socket: &Path, cmd: CaptureCmd) -> Result<()> {
         "wrote {} events from t={start} ns to t={end} ns to {}",
         events.len(),
         cmd.output.display()
+    );
+    println!(
+        "wall_ns {} virtual_ns {}",
+        wall0.elapsed().as_nanos(),
+        end.saturating_sub(start)
     );
     Ok(())
 }
