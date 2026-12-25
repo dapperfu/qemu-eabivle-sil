@@ -15,8 +15,10 @@
 #   make fmt-fix          rustfmt in place
 #   make check-sil        smoke test against a running QEMU (see below)
 #   make format / lint    aliases of fmt / clippy
-#   make install          stage or install under $(DESTDIR)$(PREFIX)
-#   make deb              Debian package -> target/dist/, installs under PREFIX
+#   make install          install the CLI to $(LOCAL_BINDIR) (~/.local/bin)
+#   make uninstall        remove the CLI from $(LOCAL_BINDIR)
+#   make deb              Debian package -> target/dist/
+#   make deb-install      sudo dpkg -i of the package built by make deb
 #   make clean
 #
 # Every path below can be overridden on the command line (plan Phase 1),
@@ -54,30 +56,40 @@ BIN_NAME := qemu-eabivle-sil
 SIL_BIN ?= $(CARGO_TARGET_DIR)/$(PROFILE)/$(BIN_NAME)
 BIN := $(SIL_BIN)
 
-# Install layout. The package installs to /opt/e200_toolchain, beside the
-# e200 / VLE compiler toolchain, so one PATH entry covers both.
+# User install layout. make install / uninstall use this directory.
+LOCAL_BINDIR ?= $(HOME)/.local/bin
+
+# Package install layout. The .deb installs to /opt/e200_toolchain, beside
+# the e200 / VLE compiler toolchain, so one PATH entry covers both.
 PREFIX ?= /opt/e200_toolchain
 DESTDIR ?=
 BINDIR := $(PREFIX)/bin
 DOCDIR := $(PREFIX)/share/doc/$(BIN_NAME)
 INSTALL ?= install
 
-# Debian package. Filename and control Version both use DEB_VER so each
-# build is uniquely versioned: <crate>~git<YYYYMMDD>.<hash>[.dirty].
+# Debian package. The artifact filename comes from Git provenance:
+# <name>[-<tag>]~git<YYYYMMDD>.<commit>[.dirty].deb
+# Control Version stays a Debian field: <crate>~git<YYYYMMDD>.<commit>[.dirty].
 # Override DEB_VER on the command line to set the version outright.
+# When several tags point at HEAD, pass DEB_TAG=<one of those tags>.
 DEB_NAME := $(BIN_NAME)
+DEB_TAG ?=
 DEB_CARGO_VERSION := $(shell sed -n 's/^version *= *"\(.*\)"/\1/p' \
 	$(SIL_SRC)/crates/$(CLI_PACKAGE)/Cargo.toml | head -n 1)
-DEB_GIT_STAMP := $(shell git -C $(SIL_SRC) log -1 --date=format:%Y%m%d \
-	--format=%cd.%h 2>/dev/null)
-DEB_GIT_DIRTY := $(shell git -C $(SIL_SRC) diff --quiet HEAD 2>/dev/null \
-	|| echo .dirty)
+DEB_GIT_DATE := $(shell TZ=UTC git -C $(SIL_SRC) log -1 --date=format:%Y%m%d \
+	--format=%cd 2>/dev/null)
+DEB_GIT_COMMIT := $(shell git -C $(SIL_SRC) rev-parse --short=12 HEAD 2>/dev/null)
+DEB_GIT_STAMP := $(if $(DEB_GIT_DATE),$(if $(DEB_GIT_COMMIT),$(DEB_GIT_DATE).$(DEB_GIT_COMMIT)))
+DEB_GIT_DIRTY := $(shell test -n "$$(git -C $(SIL_SRC) status --porcelain 2>/dev/null)" \
+	&& echo .dirty)
 DEB_VER ?= $(DEB_CARGO_VERSION)$(if $(DEB_GIT_STAMP),~git$(DEB_GIT_STAMP)$(DEB_GIT_DIRTY))
 DEB_ARCH ?= $(shell dpkg --print-architecture 2>/dev/null)
 DEB_MAINTAINER ?= $(shell git -C $(SIL_SRC) config user.email 2>/dev/null)
 DIST_DIR := $(CARGO_TARGET_DIR)/dist
 DEB_ROOT := $(CARGO_TARGET_DIR)/deb/$(DEB_NAME)
-DEB_FILE := $(DIST_DIR)/$(DEB_NAME)_$(DEB_VER)_$(DEB_ARCH).deb
+DEB_FILENAME := $(shell $(SIL_SRC)/tools/deb-filename.sh --repo "$(SIL_SRC)" \
+	--name "$(DEB_NAME)" $(if $(DEB_TAG),--tag "$(DEB_TAG)"))
+DEB_FILE := $(DIST_DIR)/$(DEB_FILENAME)
 
 # check-sil settings. SIL_TIMEOUT bounds host waits for QEMU's sockets and
 # each client call, in seconds; it is a connection watchdog, not a
@@ -100,7 +112,8 @@ endef
 .PHONY: all build qemu-sil release check test clippy lint fmt format \
 	fmt-fix check-sil check-protocol check-gpio check-i2c check-spi \
 	check-pwm check-analog check-faults check-replay check-determinism \
-	check-hil check-matrix install deb clean help
+	check-hil check-matrix check-deb-filename install uninstall \
+	install-prefix deb deb-install clean help
 all: qemu-sil
 
 # qemu-sil is the target name the QEMU tree's Makefile.include calls.
@@ -116,6 +129,7 @@ check test:
 	$(require_cargo)
 	$(CARGO) test $(MANIFEST) --workspace --all-features
 	PYTHONPATH=$(SIL_SRC)/python python3 -m unittest qemu_sil.test_client
+	sh $(SIL_SRC)/tools/test-deb-filename.sh
 
 # Phase 18 matrix: each target runs real tests. Exit 77 when a dependency
 # (QEMU, HIL fixture) is absent — never a green placeholder.
@@ -182,6 +196,9 @@ check-hil:
 # Run every client-side check that does not need QEMU or HIL.
 check-matrix: check-protocol check-gpio check-i2c check-spi check-pwm \
 	check-analog check-faults check-replay
+
+check-deb-filename:
+	sh $(SIL_SRC)/tools/test-deb-filename.sh
 
 clippy lint:
 	$(require_cargo)
@@ -277,6 +294,14 @@ check-sil: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
 	finish
 
 install: build
+	$(INSTALL) -d $(LOCAL_BINDIR)
+	$(INSTALL) -m 0755 $(BIN) $(LOCAL_BINDIR)/$(BIN_NAME)
+
+uninstall:
+	rm -f $(LOCAL_BINDIR)/$(BIN_NAME)
+
+# Stage the package tree under $(DESTDIR)$(PREFIX). Used by make deb.
+install-prefix: build
 	$(INSTALL) -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(DOCDIR)/examples
 	$(INSTALL) -m 0755 $(BIN) $(DESTDIR)$(BINDIR)/$(BIN_NAME)
 	$(INSTALL) -m 0644 $(SIL_SRC)/LICENSE $(DESTDIR)$(DOCDIR)/copyright
@@ -292,8 +317,10 @@ deb:
 		{ echo 'make deb: dpkg-deb not found (install dpkg)' >&2; exit 1; }
 	@test -n '$(DEB_VER)' || \
 		{ echo 'make deb: empty DEB_VER (set DEB_VER= or fix crates/$(CLI_PACKAGE)/Cargo.toml)' >&2; exit 1; }
+	@test -n '$(DEB_FILENAME)' || \
+		{ echo 'make deb: empty Debian filename (Git metadata missing or tags unresolved)' >&2; exit 1; }
 	rm -rf $(DEB_ROOT)
-	$(MAKE) -f $(SIL_SRC)/Makefile install PROFILE=release \
+	$(MAKE) -f $(SIL_SRC)/Makefile install-prefix PROFILE=release \
 		PREFIX=$(PREFIX) DESTDIR=$(DEB_ROOT)
 	strip --strip-unneeded $(DEB_ROOT)$(BINDIR)/$(BIN_NAME)
 	$(INSTALL) -d $(DEB_ROOT)/DEBIAN $(DIST_DIR)
@@ -314,6 +341,11 @@ deb:
 	dpkg-deb --build --root-owner-group $(DEB_ROOT) $(DEB_FILE)
 	@echo "package: $(DEB_FILE)"
 
+deb-install: deb
+	@command -v sudo >/dev/null || \
+		{ echo 'make deb-install: sudo not found' >&2; exit 1; }
+	sudo dpkg -i $(DEB_FILE)
+
 clean:
 	$(require_cargo)
 	$(CARGO) clean $(MANIFEST)
@@ -321,12 +353,15 @@ clean:
 
 help:
 	@echo 'targets: all (qemu-sil), release, check, clippy (lint), fmt (format),'
-	@echo '         fmt-fix, check-sil, check-matrix, install, deb, clean'
+	@echo '         fmt-fix, check-sil, check-matrix, install, uninstall, deb,'
+	@echo '         deb-install, clean'
 	@echo '         check-protocol, check-gpio, check-i2c, check-spi, check-pwm,'
 	@echo '         check-analog, check-faults, check-replay, check-determinism, check-hil'
+	@echo '         check-deb-filename'
 	@echo '         strictdoc-init, strictdoc-validate, strictdoc-generate,'
 	@echo '         strictdoc-export, strictdoc-serve, strictdoc-tree, strictdoc-help'
 	@echo "package: $(DEB_FILE)  DEB_VER=$(DEB_VER)  PREFIX=$(PREFIX)"
+	@echo "LOCAL_BINDIR=$(LOCAL_BINDIR)"
 	@echo "SIL_SRC=$(SIL_SRC)"
 	@echo "SIL_BIN=$(SIL_BIN)  PROFILE=$(PROFILE)"
 	@echo "QEMU_SRC=$(QEMU_SRC)"
