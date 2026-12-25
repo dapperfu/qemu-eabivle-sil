@@ -115,6 +115,7 @@ release:
 check test:
 	$(require_cargo)
 	$(CARGO) test $(MANIFEST) --workspace --all-features
+	PYTHONPATH=$(SIL_SRC)/python python3 -m unittest qemu_sil.test_client
 
 # Phase 18 matrix: each target runs real tests. Exit 77 when a dependency
 # (QEMU, HIL fixture) is absent — never a green placeholder.
