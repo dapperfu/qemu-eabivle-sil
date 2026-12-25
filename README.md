@@ -371,3 +371,13 @@ Published site (GitHub Pages):
 
 GPL-2.0-or-later. See [LICENSE](LICENSE) and
 [docs/development.html](docs/development.html#license) for its provenance.
+
+## Logos
+
+<p>
+<a href="docs/logos/QEMU%20Virtualization%20Loop%20Icon-2.png"><img src="docs/logos/QEMU%20Virtualization%20Loop%20Icon-2.png" alt="QEMU Virtualization Loop Icon" width="128" height="128"></a>
+<a href="docs/logos/QEMU%20Chip-to-Socket%20Icon-3.png"><img src="docs/logos/QEMU%20Chip-to-Socket%20Icon-3.png" alt="QEMU Chip-to-Socket Icon" width="128" height="128"></a>
+<a href="docs/logos/Q%20Circuit%20Bird%20Tech%20Logo-4.png"><img src="docs/logos/Q%20Circuit%20Bird%20Tech%20Logo-4.png" alt="Q Circuit Bird Tech Logo" width="128" height="128"></a>
+<a href="docs/logos/QEMU%20Microcontroller%20Test%20Loop-5.png"><img src="docs/logos/QEMU%20Microcontroller%20Test%20Loop-5.png" alt="QEMU Microcontroller Test Loop" width="128" height="128"></a>
+<a href="docs/logos/QEMU%20Chip%20Simulation%20Loop%20Emblem-6.png"><img src="docs/logos/QEMU%20Chip%20Simulation%20Loop%20Emblem-6.png" alt="QEMU Chip Simulation Loop Emblem" width="128" height="128"></a>
+</p>
