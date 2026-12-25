@@ -19,7 +19,7 @@ mod timing;
 
 use anyhow::{bail, Context, Result};
 use clap::Parser;
-use cli::{Cli, Command};
+use cli::{Cli, Command, WireCmd};
 use qsi_backend_sil::{SilBackend, SilConfig};
 use qsi_client::{Client, DigitalState, Event, Hello, Microvolts, Qmp};
 use qsi_hal::{AnalogIo, DigitalDrive, DigitalIo, DigitalLevel, LabBackend, SignalName, When};
@@ -89,12 +89,45 @@ async fn run() -> Result<i32> {
         Command::I2c(cmd) => i2c::run(&cli.socket, cmd).await?,
         Command::Spi(cmd) => spi::run(&cli.socket, cmd).await?,
         Command::Serve(cmd) => serve::run(&cli.socket, cmd).await?,
+        Command::Wire(cmd) => wire_cmd(&cli.socket, cmd).await?,
         Command::Info => {
             let c = connect_hello(&cli.socket, Hello::default()).await?;
             print_info(c.ready().unwrap());
         }
     }
     Ok(0)
+}
+
+/// Install, list or remove a pad jumper on the bridge.
+// Implements: SRS097
+async fn wire_cmd(socket: &Path, cmd: WireCmd) -> Result<()> {
+    let mut client = connect_hello(socket, Hello::default()).await?;
+    match cmd {
+        WireCmd::Add { from, to, delay } => {
+            let delay_ns = match delay {
+                Some(text) => Some(
+                    qsi_protocol::parse_duration_ns(&text)
+                        .map_err(|e| anyhow::anyhow!(e))?,
+                ),
+                None => None,
+            };
+            client.wire_add(&from, &to, delay_ns).await?;
+            println!("wire {from} -> {to}");
+        }
+        WireCmd::List => {
+            let ack = client.wire_list().await?;
+            if let Some(wires) = ack.raw.get("wires") {
+                println!("{wires}");
+            } else {
+                println!("[]");
+            }
+        }
+        WireCmd::Rm { from, to } => {
+            client.wire_rm(&from, &to).await?;
+            println!("removed wire {from} -> {to}");
+        }
+    }
+    Ok(())
 }
 
 async fn connect_hello(socket: &Path, hello: Hello) -> Result<Client> {
