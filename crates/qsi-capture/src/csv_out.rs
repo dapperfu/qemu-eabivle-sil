@@ -11,7 +11,6 @@ use std::path::Path;
 fn extra_fields(ev: &CaptureEvent) -> bool {
     let o = &ev.observe;
     o.cause.is_some()
-        || o.contention
         || o.direction.is_some()
         || o.function.is_some()
         || o.fault.is_some()
@@ -19,61 +18,74 @@ fn extra_fields(ev: &CaptureEvent) -> bool {
         || ev.wall_ns.is_some()
 }
 
-/// One row per event. An event that carries a voltage is written as an
-/// analog row; its logic value is not written, and the report says so.
+/// One row per event. Digital pads stay digital 0/1 even when µV is
+/// present; the voltage goes in `uv`. Contention has its own column.
+/// Implements: SRS098
 pub fn write_event_csv(
     path: impl AsRef<Path>,
     events: &[CaptureEvent],
 ) -> Result<ExportReport, CaptureError> {
     let mut report = ExportReport::new("csv");
     let mut w = csv::Writer::from_path(path)?;
-    w.write_record(["simulation_time_ns", "pin", "signal_type", "value", "unit"])?;
-    let mut logic_hidden: BTreeMap<String, u64> = BTreeMap::new();
+    w.write_record([
+        "simulation_time_ns",
+        "pin",
+        "id",
+        "signal_type",
+        "value",
+        "unit",
+        "uv",
+        "contention",
+    ])?;
     let mut extra = 0u64;
     for ev in events {
         let o = &ev.observe;
         report.records += 1;
         extra += u64::from(extra_fields(ev));
-        if let Some(uv) = o.uv {
-            if crate::logic_level(&o.value).is_some() {
-                *logic_hidden.entry(o.pin_name().to_string()).or_default() += 1;
-            }
+        let logic = crate::logic_level(&o.value);
+        let uv = o.uv.map(|u| u.get().to_string()).unwrap_or_default();
+        let contention = if o.contention { "1" } else { "0" };
+        if let Some(level) = logic {
             w.write_record([
                 o.t.to_string(),
                 o.pin_name().to_string(),
+                o.id.clone(),
+                "digital".into(),
+                if level { "1" } else { "0" }.into(),
+                "logic".into(),
+                uv,
+                contention.into(),
+            ])?;
+        } else if let Some(uv_n) = o.uv {
+            w.write_record([
+                o.t.to_string(),
+                o.pin_name().to_string(),
+                o.id.clone(),
                 "analog".into(),
-                uv.get().to_string(),
+                uv_n.get().to_string(),
                 "uV".into(),
+                uv_n.get().to_string(),
+                contention.into(),
             ])?;
         } else {
-            let logic = match o.value.as_str() {
-                "high" | "1" | "on" => "1",
-                "low" | "0" | "off" => "0",
-                other => other,
-            };
             w.write_record([
                 o.t.to_string(),
                 o.pin_name().to_string(),
+                o.id.clone(),
                 "digital".into(),
-                logic.into(),
+                o.value.clone(),
                 "logic".into(),
+                uv,
+                contention.into(),
             ])?;
         }
     }
     w.flush()?;
-    for (pin, n) in &logic_hidden {
-        report.add(
-            LossKind::FieldsDropped,
-            Some(pin),
-            *n,
-            "logic value not written for events that also carry a voltage",
-        );
-    }
     report.add(
         LossKind::FieldsDropped,
         None,
         extra,
-        "cause, contention, direction, function, fault, adc and wall time have no column",
+        "cause, direction, function, fault, adc and wall time have no column",
     );
     Ok(report)
 }
@@ -168,4 +180,44 @@ pub fn write_wide_csv(
         format!("event times moved to the next {interval_ns} ns grid point"),
     );
     Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::CaptureEvent;
+    use qsi_protocol::{Microvolts, Observe};
+
+    /// Verifies: SRS098
+    /// Verifies: STD098
+    #[test]
+    fn digital_pad_keeps_id_uv_and_contention() {
+        let ev = CaptureEvent::from_observe(Observe {
+            seq: 1,
+            t: 10,
+            id: "net:PB_SW1".into(),
+            value: "high".into(),
+            net: Some("PB_SW1".into()),
+            pad: Some("PF12".into()),
+            uv: Some(Microvolts::from_microvolts(3_300_000)),
+            direction: None,
+            function: None,
+            cause: None,
+            contention: true,
+            fault: None,
+            adc: Vec::new(),
+        });
+        let dir = std::env::temp_dir().join("qsi-csv-schema.csv");
+        write_event_csv(&dir, &[ev]).unwrap();
+        let text = std::fs::read_to_string(&dir).unwrap();
+        let mut lines = text.lines();
+        assert_eq!(
+            lines.next().unwrap(),
+            "simulation_time_ns,pin,id,signal_type,value,unit,uv,contention"
+        );
+        let row = lines.next().unwrap();
+        assert!(row.contains("PF12"));
+        assert!(row.contains("net:PB_SW1"));
+        assert!(row.contains(",digital,1,logic,3300000,1"));
+    }
 }
