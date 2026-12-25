@@ -346,6 +346,12 @@ pub enum GenerateCmd {
         #[command(flatten)]
         timing: TimingArgs,
     },
+    /// Timed drives as T:PIN=V. Reads the same lines from stdin when none are given.
+    Drive {
+        events: Vec<String>,
+        #[command(flatten)]
+        timing: TimingArgs,
+    },
 }
 
 #[derive(Debug, Parser)]
