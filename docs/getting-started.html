@@ -86,6 +86,15 @@ target/release/qemu-eabivle-sil --qmp /tmp/qmp.sock qmp quit
 </code></pre>
 <p>Example scenarios live under <code>examples/</code>. Keep analog stimuli within the board
 I/O supply (3.3 V on DEVKIT-MPC5744P).</p>
+<h2 id="serve-and-python">Serve and Python</h2>
+<p>QEMU still accepts one SIL chardev connection. <code>serve</code> holds that session
+and multiplexes JSON-RPC <code>drive</code>, <code>get</code>, <code>capture</code>, <code>release</code>,
+<code>time</code> and <code>run</code>. CLI <code>--via</code> sends pin commands through serve.
+<code>--hold</code> keeps a drive after the CLI exits.</p>
+<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket /tmp/sil.sock serve --listen /tmp/sil-serve.sock
+target/release/qemu-eabivle-sil --via /tmp/sil-serve.sock pin set J1-2 high --hold
+PYTHONPATH=python python3 -c "from qemu_sil import ServeClient; print(ServeClient('/tmp/sil-serve.sock').get('J1-2'))"
+</code></pre>
 <h2 id="next-steps">Next steps</h2>
 <ul>
 <li><a href="usecases/duty-cycle.html">Measure a duty cycle</a> — end to end with an NXP example ELF</li>
