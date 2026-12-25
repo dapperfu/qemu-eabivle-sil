@@ -324,6 +324,104 @@ RELATIONS:
   VALUE: SSS021
 
 [REQUIREMENT]
+UID: SSS045
+STATUS: Draft
+TITLE: Hold driven levels after a command exits
+STATEMENT: >>>
+When requested, the system shall keep digital and analog levels driven by a laboratory command on the board after that command disconnects, and shall let a later command release every held drive.
+<<<
+COMMENT: >>>
+Acceptance: ``pin set --hold`` leaves the level after the process exits; without ``--hold`` the bridge releases as today; ``pin release --all`` ends the hold.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS003
+
+[REQUIREMENT]
+UID: SSS046
+STATUS: Draft
+TITLE: Shared laboratory session for concurrent clients
+STATEMENT: >>>
+The system shall keep one SIL bridge session and accept drive, sample, capture, release, time and run requests from more than one client at once.
+<<<
+COMMENT: >>>
+Acceptance: while a hold session is open, a second client can ``pin get`` without the harness timeout; QEMU still accepts one chardev connection, multiplexed by the serve process.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS007
+
+[REQUIREMENT]
+UID: SSS047
+STATUS: Draft
+TITLE: Arbitrary timed drive lists
+STATEMENT: >>>
+The system shall apply a list of timed digital or analog drives in virtual time, from command arguments or from standard input, including when the machine is free-running.
+<<<
+COMMENT: >>>
+Acceptance: a bit-bang pattern of ``T:PIN=V`` events plays at the requested virtual times; a free-running ``generate`` does not fail with ``late`` because a scheduled time is already past.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS010
+
+[REQUIREMENT]
+UID: SSS048
+STATUS: Draft
+TITLE: Virtual-time pad jumpers
+STATEMENT: >>>
+The system shall copy one pad's level onto another pad continuously in virtual time, with an optional delay, for the life of the jumper.
+<<<
+COMMENT: >>>
+Acceptance: with a jumper from an output pad to an input pad, firmware that drives the output is observed on the input without a later replay.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS003
+
+[REQUIREMENT]
+UID: SSS049
+STATUS: Draft
+TITLE: Capture schema, connector aliases and JSON output
+STATEMENT: >>>
+The system shall record captures with the requested READY id beside the pad name, digital 0/1 with voltage in its own field, and contention in its own field; shall accept zero-padded connector names; and shall print machine-readable JSON for laboratory commands that today print text.
+<<<
+COMMENT: >>>
+Acceptance: ``--pins net:PB_SW1`` records that id; a digital pad with µV is ``digital`` with a separate ``uv``; ``J1-04`` resolves as ``J1-4``; ``info --json`` parses as JSON.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS013
+
+[REQUIREMENT]
+UID: SSS050
+STATUS: Draft
+TITLE: Virtual time, UART helper, speed and fault types
+STATEMENT: >>>
+The system shall report and advance virtual time, bit-bang UART on named pads, change run speed without restarting the machine, and list the accepted fault types.
+<<<
+COMMENT: >>>
+Acceptance: ``time`` prints ``simulation_time_ns``; ``run --for`` advances that duration; UART send/recv at a baud rate; QMP speed ``max`` or a multiplier; ``fault types`` lists every accepted kind.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS008
+
+[REQUIREMENT]
+UID: SSS051
+STATUS: Draft
+TITLE: Attachable GUI, debugger and headless XCP reads
+STATEMENT: >>>
+The board GUI shall attach to a machine a test already started, the debugger GUI shall connect from the command line, the XCP client shall read by name or address headlessly, and a Python binding shall speak the serve protocol.
+<<<
+COMMENT: >>>
+Acceptance: the GUI opens on an existing sil socket; periscope ``--connect host:port`` attaches without a dialog; headless xcp-client GET_STATUS and ``[[read]]`` succeed; Python drive/get through serve.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS014
+
+[REQUIREMENT]
 UID: SSS022
 STATUS: Draft
 TITLE: Reset and migration
