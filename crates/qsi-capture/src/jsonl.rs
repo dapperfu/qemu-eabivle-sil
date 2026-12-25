@@ -42,16 +42,17 @@ impl JsonlWriter {
         }
         if let Some(uv) = o.uv {
             rec["uv"] = json!(uv.get());
-            rec["signal_type"] = json!("analog");
-        } else {
+        }
+        // Digital pads stay digital even when the board also reports µV.
+        if crate::logic_level(&o.value).is_some() || o.uv.is_none() {
             rec["signal_type"] = json!("digital");
+        } else {
+            rec["signal_type"] = json!("analog");
         }
         if let Some(wall) = event.wall_ns {
             rec["wall_ns"] = json!(wall);
         }
-        if o.contention {
-            rec["contention"] = json!(true);
-        }
+        rec["contention"] = json!(o.contention);
         for (key, val) in [
             ("cause", &o.cause),
             ("direction", &o.direction),
