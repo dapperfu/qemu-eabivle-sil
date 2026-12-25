@@ -88,6 +88,12 @@ pub async fn replay_cmd(socket: &Path, cmd: ReplayCmd) -> Result<()> {
         .map(str::to_string)
         .collect();
     let mut client = crate::connect_client(socket).await?;
+    let mut hello = qsi_protocol::Hello::lockstep(quantum);
+    hello.map_hash = crate::map_hash();
+    if cmd.hold {
+        hello.on_disconnect = Some("hold".into());
+    }
+    client.hello(hello).await?;
     let mut ls = Lockstep::start(&mut client, quantum).await?;
     if !pins.is_empty() {
         ls.capture(&pins, &[]).await?;
