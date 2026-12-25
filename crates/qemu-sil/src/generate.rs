@@ -18,6 +18,9 @@ use std::path::Path;
 // Implements: SRS032
 // Implements: SRS037
 pub(crate) async fn run(socket: &Path, cmd: GenerateCmd) -> Result<()> {
+    if let GenerateCmd::Drive { events, timing } = cmd {
+        return run_drive(socket, events, timing).await;
+    }
     let (pin, timing_args, build): (String, TimingArgs, Plan) = match cmd {
         GenerateCmd::Pwm {
             pin,
@@ -125,6 +128,7 @@ pub(crate) async fn run(socket: &Path, cmd: GenerateCmd) -> Result<()> {
                 seed,
             },
         ),
+        GenerateCmd::Drive { .. } => unreachable!(),
     };
 
     let mut client = timing::connect(socket, timing::hello(&timing_args, false)?).await?;
@@ -174,6 +178,61 @@ impl Plan {
     }
 }
 
+/// Implements: SRS095
+async fn run_drive(socket: &Path, mut events: Vec<String>, timing: TimingArgs) -> Result<()> {
+    if events.is_empty() {
+        use std::io::BufRead;
+        for line in std::io::stdin().lock().lines() {
+            let line = line?;
+            if !line.trim().is_empty() {
+                events.push(line);
+            }
+        }
+    }
+    if events.is_empty() {
+        bail!("generate drive needs T:PIN=V events");
+    }
+    let mut client = timing::connect(socket, timing::hello(&timing, false)?).await?;
+    let mut schedule = Schedule::new();
+    let mut probe = String::new();
+    for raw in &events {
+        let (t, pin, value) = parse_drive_event(raw)?;
+        let id = client.resolve_drivable(&pin)?.id;
+        if probe.is_empty() {
+            probe = id.clone();
+        }
+        let action = drive_action(&value)?;
+        schedule.push(t, id, action).map_err(anyhow::Error::msg)?;
+    }
+    let submitted = timing::play(&mut client, &schedule, &probe).await?;
+    println!("{}", timing::describe(&schedule, &submitted));
+    Ok(())
+}
+
+/// Parse `T:PIN=V`. T is a duration from the start of the schedule.
+pub fn parse_drive_event(text: &str) -> Result<(i64, String, String)> {
+    let text = text.trim();
+    let (time, rest) = text
+        .split_once(':')
+        .ok_or_else(|| anyhow::anyhow!("drive event is T:PIN=V, not {text}"))?;
+    let (pin, value) = rest
+        .split_once('=')
+        .ok_or_else(|| anyhow::anyhow!("drive event is T:PIN=V, not {text}"))?;
+    let t = parse_duration_ns(time).map_err(anyhow::Error::msg)?;
+    if pin.is_empty() || value.is_empty() {
+        bail!("drive event is T:PIN=V, not {text}");
+    }
+    Ok((t, pin.to_string(), value.to_string()))
+}
+
+fn drive_action(value: &str) -> Result<qsi_protocol::Action> {
+    if let Ok(state) = qsi_client::DigitalState::parse(value) {
+        return Ok(qsi_protocol::Action::Drive(state.to_drive()));
+    }
+    let uv = Microvolts::parse(value).map_err(anyhow::Error::msg)?;
+    Ok(qsi_protocol::Action::Drive(qsi_protocol::Drive::Analog(uv)))
+}
+
 fn ns(r: Result<i64, String>) -> Result<i64> {
     r.map_err(anyhow::Error::msg)
 }
@@ -207,6 +266,16 @@ fn periods(duration_ns: i64, period_ns: i64) -> Result<u64> {
 mod tests {
     use super::*;
     use qsi_protocol::{Action, Drive};
+
+    /// Verifies: SRS095
+    #[test]
+    fn drive_event_parses_time_pin_and_value() {
+        let (t, pin, value) = parse_drive_event("1ms:net:PA0=high").unwrap();
+        assert_eq!(t, 1_000_000);
+        assert_eq!(pin, "net:PA0");
+        assert_eq!(value, "high");
+        assert!(parse_drive_event("bad").is_err());
+    }
 
     #[test]
     fn pulse_plan_is_in_virtual_time() {
