@@ -173,7 +173,9 @@ pub enum AnalogCmd {
         #[arg(long)]
         hold: bool,
     },
-    Get { pin: String },
+    Get {
+        pin: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -405,5 +407,38 @@ mod map_hash_tests {
         .is_err());
         let cli = Cli::try_parse_from(["qemu-eabivle-sil", "info"]).unwrap();
         assert!(cli.map_hash.is_none());
+    }
+
+    /// Verifies: SRS092
+    #[test]
+    fn hold_is_opt_in_on_pin_and_replay() {
+        let cli = Cli::try_parse_from([
+            "qemu-eabivle-sil",
+            "pin",
+            "set",
+            "net:PA0",
+            "high",
+            "--hold",
+        ])
+        .unwrap();
+        assert!(matches!(
+            cli.cmd,
+            Command::Pin(PinCmd::Set { hold: true, .. })
+        ));
+        let cli = Cli::try_parse_from(["qemu-eabivle-sil", "pin", "release", "--all"]).unwrap();
+        assert!(matches!(
+            cli.cmd,
+            Command::Pin(PinCmd::Release { all: true, .. })
+        ));
+        let cli = Cli::try_parse_from([
+            "qemu-eabivle-sil",
+            "replay",
+            "t.csv",
+            "--map",
+            "m.yaml",
+            "--hold",
+        ])
+        .unwrap();
+        assert!(matches!(cli.cmd, Command::Replay(r) if r.hold));
     }
 }
