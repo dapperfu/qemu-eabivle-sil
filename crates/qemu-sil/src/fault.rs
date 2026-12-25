@@ -32,7 +32,6 @@ pub(crate) async fn run(socket: &Path, cmd: FaultCmd) -> Result<()> {
             ] {
                 println!("{}", kind.wire());
             }
-            Ok(())
         }
         FaultCmd::Inject {
             pin,
@@ -81,7 +80,6 @@ mod tests {
     use super::*;
     use qsi_protocol::Action;
 
-    #[test]
     /// Verifies: SRS104
     /// Verifies: STD104
     #[test]
