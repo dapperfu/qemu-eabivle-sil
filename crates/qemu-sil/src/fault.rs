@@ -19,6 +19,21 @@ use std::path::Path;
 
 pub(crate) async fn run(socket: &Path, cmd: FaultCmd) -> Result<()> {
     match cmd {
+        FaultCmd::Types => {
+            // Implements: SRS104
+            for kind in [
+                FaultKind::StuckLow,
+                FaultKind::StuckHigh,
+                FaultKind::ShortGnd,
+                FaultKind::ShortSupply,
+                FaultKind::Open,
+                FaultKind::Contention,
+                FaultKind::AnalogOutOfRange,
+            ] {
+                println!("{}", kind.wire());
+            }
+            Ok(())
+        }
         FaultCmd::Inject {
             pin,
             type_,
@@ -65,6 +80,35 @@ fn delay_ns(text: Option<&str>, flag: &str) -> Result<Option<i64>> {
 mod tests {
     use super::*;
     use qsi_protocol::Action;
+
+    #[test]
+    /// Verifies: SRS104
+    /// Verifies: STD104
+    #[test]
+    fn lists_every_accepted_fault_kind() {
+        let kinds = [
+            FaultKind::StuckLow,
+            FaultKind::StuckHigh,
+            FaultKind::ShortGnd,
+            FaultKind::ShortSupply,
+            FaultKind::Open,
+            FaultKind::Contention,
+            FaultKind::AnalogOutOfRange,
+        ];
+        let names: Vec<_> = kinds.iter().map(|k| k.wire()).collect();
+        assert_eq!(
+            names,
+            [
+                "stuck_low",
+                "stuck_high",
+                "short_gnd",
+                "short_supply",
+                "open",
+                "contention",
+                "analog_out_of_range"
+            ]
+        );
+    }
 
     #[test]
     fn at_and_duration_are_virtual_offsets() {
