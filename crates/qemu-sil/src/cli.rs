@@ -27,6 +27,10 @@ pub struct Cli {
     #[arg(long, global = true, value_parser = parse_map_hash)]
     pub map_hash: Option<String>,
 
+    /// Talk to `serve` on this Unix socket instead of opening QEMU.
+    #[arg(long, global = true)]
+    pub via: Option<PathBuf>,
+
     #[command(subcommand)]
     pub cmd: Command,
 }
@@ -67,6 +71,8 @@ pub enum Command {
     /// Bit-bang SPI on SCK/MOSI/MISO/CS through the laboratory HAL.
     #[command(subcommand)]
     Spi(crate::spi::SpiCmd),
+    /// Hold one QEMU session and multiplex JSON-RPC clients.
+    Serve(crate::serve::ServeCmd),
 }
 
 /// Pin-level CAN: a path beside QEMU's own `canbusN` frame backends.
