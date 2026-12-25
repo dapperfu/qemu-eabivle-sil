@@ -139,13 +139,23 @@ pub enum PinCmd {
     Set {
         pin: String,
         state: String,
+        /// Keep the level after this command disconnects.
+        #[arg(long)]
+        hold: bool,
     },
     Release {
-        pin: String,
+        /// Pin to release. Omit with --all.
+        pin: Option<String>,
+        /// Release every net the inventory lists.
+        #[arg(long)]
+        all: bool,
     },
     /// PIN=state pairs, applied in order with the same virtual time omitted.
     SetMany {
         assignments: Vec<String>,
+        /// Keep the levels after this command disconnects.
+        #[arg(long)]
+        hold: bool,
     },
     Watch {
         pins: Vec<String>,
@@ -156,7 +166,13 @@ pub enum PinCmd {
 
 #[derive(Debug, Subcommand)]
 pub enum AnalogCmd {
-    Set { pin: String, voltage: String },
+    Set {
+        pin: String,
+        voltage: String,
+        /// Keep the voltage after this command disconnects.
+        #[arg(long)]
+        hold: bool,
+    },
     Get { pin: String },
 }
 
