@@ -31,6 +31,10 @@ pub struct Cli {
     #[arg(long, global = true)]
     pub via: Option<PathBuf>,
 
+    /// Print one JSON value instead of text.
+    #[arg(long, global = true)]
+    pub json: bool,
+
     #[command(subcommand)]
     pub cmd: Command,
 }
@@ -39,6 +43,26 @@ pub struct Cli {
 pub enum Command {
     /// Show what READY reported.
     Info,
+    /// Print the current virtual time.
+    Time,
+    /// Advance virtual time by --for.
+    Run {
+        /// Virtual duration, for example 10s or 10ms.
+        #[arg(long = "for")]
+        duration: String,
+        #[arg(long)]
+        lockstep: bool,
+        #[arg(long)]
+        quantum: Option<String>,
+    },
+    /// Change machine pacing through QMP.
+    Speed {
+        /// `max` or a positive multiplier.
+        spec: String,
+    },
+    /// Bit-bang UART on named pads.
+    #[command(subcommand)]
+    Uart(UartCmd),
     #[command(subcommand)]
     Pin(PinCmd),
     #[command(subcommand)]
@@ -76,6 +100,40 @@ pub enum Command {
     /// Pad jumpers the bridge copies in virtual time.
     #[command(subcommand)]
     Wire(WireCmd),
+}
+
+/// UART bit-bang on TX and RX pads.
+#[derive(Debug, Subcommand)]
+pub enum UartCmd {
+    /// Send bytes on TX, optionally sampling RX.
+    Send {
+        #[arg(long)]
+        tx: String,
+        #[arg(long)]
+        rx: String,
+        #[arg(long)]
+        baud: u32,
+        /// Drive RX from TX in the helper.
+        #[arg(long)]
+        loopback: bool,
+        /// Bytes to send, as text.
+        data: String,
+        #[arg(long)]
+        lockstep: bool,
+    },
+    /// Receive one byte on RX.
+    Recv {
+        #[arg(long)]
+        tx: String,
+        #[arg(long)]
+        rx: String,
+        #[arg(long)]
+        baud: u32,
+        #[arg(long)]
+        loopback: bool,
+        #[arg(long)]
+        lockstep: bool,
+    },
 }
 
 /// Jumpers: copy one pad onto another until removed.
@@ -209,11 +267,13 @@ pub enum AnalogCmd {
 
 #[derive(Debug, Subcommand)]
 pub enum FaultCmd {
+    /// Print the fault kinds `fault inject --type` accepts.
+    Types,
     /// Inject a fault now or at a virtual time, and release it after a
     /// virtual duration.
     Inject {
         pin: String,
-        #[arg(long = "type")]
+        #[arg(long = "type", long_help = "stuck_low, stuck_high, short_gnd, short_supply, open, contention, analog_out_of_range")]
         type_: String,
         /// Virtual time from now to the activation.
         #[arg(long)]
@@ -499,5 +559,35 @@ mod map_hash_tests {
         let cli =
             Cli::try_parse_from(["qemu-eabivle-sil", "wire", "rm", "J1-2", "J1-1"]).unwrap();
         assert!(matches!(cli.cmd, Command::Wire(WireCmd::Rm { .. })));
+    }
+
+    /// Verifies: SRS100
+    #[test]
+    fn json_flag_is_global() {
+        let cli = Cli::try_parse_from(["qemu-eabivle-sil", "--json", "info"]).unwrap();
+        assert!(cli.json);
+    }
+
+    /// Verifies: SRS101
+    #[test]
+    fn time_and_run_parse() {
+        let cli = Cli::try_parse_from(["qemu-eabivle-sil", "time"]).unwrap();
+        assert!(matches!(cli.cmd, Command::Time));
+        let cli = Cli::try_parse_from([
+            "qemu-eabivle-sil",
+            "run",
+            "--for",
+            "10ms",
+            "--lockstep",
+        ])
+        .unwrap();
+        assert!(matches!(cli.cmd, Command::Run { lockstep: true, .. }));
+    }
+
+    /// Verifies: SRS104
+    #[test]
+    fn fault_types_parse() {
+        let cli = Cli::try_parse_from(["qemu-eabivle-sil", "fault", "types"]).unwrap();
+        assert!(matches!(cli.cmd, Command::Fault(FaultCmd::Types)));
     }
 }
