@@ -101,7 +101,9 @@ async fn run() -> Result<i32> {
 /// Install, list or remove a pad jumper on the bridge.
 // Implements: SRS097
 async fn wire_cmd(socket: &Path, cmd: WireCmd) -> Result<()> {
-    let mut client = connect_hello(socket, Hello::default()).await?;
+    let mut hello = Hello::default();
+    hello.on_disconnect = Some("hold".into());
+    let mut client = connect_hello(socket, hello).await?;
     match cmd {
         WireCmd::Add { from, to, delay } => {
             let delay_ns = match delay {
