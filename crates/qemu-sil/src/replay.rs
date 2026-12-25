@@ -41,6 +41,9 @@ pub struct ReplayCmd {
     /// Print the schedule and do not connect.
     #[arg(long)]
     pub dry_run: bool,
+    /// Keep the last driven levels after replay disconnects.
+    #[arg(long)]
+    pub hold: bool,
 }
 
 /// Run `replay`.
