@@ -73,8 +73,8 @@ async fn run() -> Result<i32> {
         .init();
 
     match cli.cmd {
-        Command::Pin(cmd) => pin_cmd(&cli.socket, cmd).await?,
-        Command::Analog(cmd) => analog_cmd(&cli.socket, cmd).await?,
+        Command::Pin(cmd) => pin_cmd(&cli.socket, cli.via.as_deref(), cmd).await?,
+        Command::Analog(cmd) => analog_cmd(&cli.socket, cli.via.as_deref(), cmd).await?,
         Command::Fault(cmd) => fault::run(&cli.socket, cmd).await?,
         Command::Capture(cmd) => capture::run(&cli.socket, cmd).await?,
         Command::Generate(cmd) => generate::run(&cli.socket, cmd).await?,
@@ -134,7 +134,10 @@ fn digital_drive(state: DigitalState) -> DigitalDrive {
 // Implements: SRS002
 // Implements: SRS003
 // Implements: SRS006
-async fn pin_cmd(socket: &Path, cmd: cli::PinCmd) -> Result<()> {
+async fn pin_cmd(socket: &Path, via: Option<&Path>, cmd: cli::PinCmd) -> Result<()> {
+    if let Some(via) = via {
+        return pin_via(via, cmd).await;
+    }
     match cmd {
         cli::PinCmd::Watch { pins, seconds } => {
             // Host wall-clock UI watchdog only; not a timed stimulus (SRS032).
@@ -270,9 +273,65 @@ async fn pin_cmd(socket: &Path, cmd: cli::PinCmd) -> Result<()> {
     Ok(())
 }
 
+async fn pin_via(via: &Path, cmd: cli::PinCmd) -> Result<()> {
+    match cmd {
+        cli::PinCmd::Get { pin } => {
+            let reply = serve::call(via, serde_json::json!({"op": "get", "pin": pin})).await?;
+            println!("{}", serde_json::to_string_pretty(&reply)?);
+        }
+        cli::PinCmd::Set { pin, state, .. } => {
+            serve::call(
+                via,
+                serde_json::json!({"op": "drive", "pin": pin, "value": state}),
+            )
+            .await?;
+        }
+        cli::PinCmd::Release { pin, all } => {
+            if all {
+                serve::call(via, serde_json::json!({"op": "release", "all": true})).await?;
+            } else if let Some(pin) = pin {
+                serve::call(via, serde_json::json!({"op": "release", "pin": pin})).await?;
+            } else {
+                bail!("pin release needs a pin or --all");
+            }
+        }
+        cli::PinCmd::SetMany { assignments, .. } => {
+            for a in assignments {
+                let (name, val) = a
+                    .split_once('=')
+                    .ok_or_else(|| anyhow::anyhow!("expected PIN=state, got {a}"))?;
+                serve::call(
+                    via,
+                    serde_json::json!({"op": "drive", "pin": name, "value": val}),
+                )
+                .await?;
+            }
+        }
+        other => bail!("--via supports pin get, set, set-many and release, not {other:?}"),
+    }
+    Ok(())
+}
+
 /// Analog set/get through the laboratory HAL.
 // Implements: SRS038
-async fn analog_cmd(socket: &Path, cmd: cli::AnalogCmd) -> Result<()> {
+async fn analog_cmd(socket: &Path, via: Option<&Path>, cmd: cli::AnalogCmd) -> Result<()> {
+    if let Some(via) = via {
+        match cmd {
+            cli::AnalogCmd::Get { pin } => {
+                let reply = serve::call(via, serde_json::json!({"op": "get", "pin": pin})).await?;
+                println!("{}", serde_json::to_string_pretty(&reply)?);
+            }
+            cli::AnalogCmd::Set { pin, voltage, .. } => {
+                let uv = Microvolts::parse(&voltage).map_err(anyhow::Error::msg)?;
+                serve::call(
+                    via,
+                    serde_json::json!({"op": "drive", "pin": pin, "uv": uv.get()}),
+                )
+                .await?;
+            }
+        }
+        return Ok(());
+    }
     let hold = matches!(&cmd, cli::AnalogCmd::Set { hold: true, .. });
     let mut config = sil_config(SilConfig::free(socket));
     if hold {
