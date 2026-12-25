@@ -121,7 +121,8 @@ mod tests {
         b.observe.cause = Some("mcu".into());
         let r = export_capture(&tmp("e.csv"), &[a, b], &ExportOptions::default()).unwrap();
         assert_eq!(r.records, 2);
-        assert_eq!(r.count(LossKind::FieldsDropped), 2);
+        // uv is a CSV column now; only cause (and similar extras) are dropped.
+        assert_eq!(r.count(LossKind::FieldsDropped), 1);
     }
 
     #[test]
