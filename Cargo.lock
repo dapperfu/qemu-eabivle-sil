@@ -628,7 +628,7 @@ dependencies = [
 
 [[package]]
 name = "qemu-harness"
-version = "0.1.0"
+version = "0.5.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -644,7 +644,7 @@ dependencies = [
 
 [[package]]
 name = "qemu-sil"
-version = "0.1.0"
+version = "0.5.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -664,7 +664,7 @@ dependencies = [
 
 [[package]]
 name = "qsi-backend-sil"
-version = "0.1.0"
+version = "0.5.2"
 dependencies = [
  "qsi-capture",
  "qsi-client",
@@ -677,7 +677,7 @@ dependencies = [
 
 [[package]]
 name = "qsi-can"
-version = "0.1.0"
+version = "0.5.2"
 dependencies = [
  "qsi-client",
  "serde_json",
@@ -689,7 +689,7 @@ dependencies = [
 
 [[package]]
 name = "qsi-capture"
-version = "0.1.0"
+version = "0.5.2"
 dependencies = [
  "csv",
  "hdf5-reader",
@@ -704,7 +704,7 @@ dependencies = [
 
 [[package]]
 name = "qsi-client"
-version = "0.1.0"
+version = "0.5.2"
 dependencies = [
  "qsi-protocol",
  "qsi-signal",
@@ -717,7 +717,7 @@ dependencies = [
 
 [[package]]
 name = "qsi-hal"
-version = "0.1.0"
+version = "0.5.2"
 dependencies = [
  "qsi-protocol",
  "thiserror 1.0.69",
@@ -725,7 +725,7 @@ dependencies = [
 
 [[package]]
 name = "qsi-harness"
-version = "0.1.0"
+version = "0.5.2"
 dependencies = [
  "qsi-client",
  "qsi-protocol",
@@ -736,7 +736,7 @@ dependencies = [
 
 [[package]]
 name = "qsi-orchestrator"
-version = "0.1.0"
+version = "0.5.2"
 dependencies = [
  "qsi-client",
  "qsi-harness",
@@ -750,7 +750,7 @@ dependencies = [
 
 [[package]]
 name = "qsi-protocol"
-version = "0.1.0"
+version = "0.5.2"
 dependencies = [
  "serde_json",
  "thiserror 1.0.69",
@@ -758,7 +758,7 @@ dependencies = [
 
 [[package]]
 name = "qsi-scheduler"
-version = "0.1.0"
+version = "0.5.2"
 dependencies = [
  "qsi-capture",
  "qsi-client",
@@ -772,7 +772,7 @@ dependencies = [
 
 [[package]]
 name = "qsi-signal"
-version = "0.1.0"
+version = "0.5.2"
 dependencies = [
  "qsi-protocol",
  "thiserror 1.0.69",
@@ -780,7 +780,7 @@ dependencies = [
 
 [[package]]
 name = "qsi-test"
-version = "0.1.0"
+version = "0.5.2"
 dependencies = [
  "csv",
  "qsi-capture",
