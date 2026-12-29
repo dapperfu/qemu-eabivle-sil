@@ -4,7 +4,9 @@
 #
 # rust:         make fmt, make clippy, make check, make release on the MSRV
 #               (1.83) and stable; logs and JUnit uploaded as artifacts.
-# qemu-smoke:   make check-sil against a qemu-system-ppc from the e200 fork.
+# rust-windows: clippy, tests and release build on Windows with stable.
+#               cargo runs directly: the runner may have no GNU make.
+# qemu-smoke:   make check-sil against a qemu-system-e200 from the e200 fork.
 #               It runs only when a QEMU binary is provided: the repository
 #               variable QEMU_BIN (a path on the runner chosen by
 #               QEMU_SMOKE_RUNNER) or the qemu_bin input of a manual run.
@@ -20,7 +22,7 @@ on:
   workflow_dispatch:
     inputs:
       qemu_bin:
-        description: "Path to an e200 fork qemu-system-ppc on the runner (enables the QEMU smoke job)"
+        description: "Path to an e200 fork qemu-system-e200 on the runner (enables the QEMU smoke job)"
         required: false
         default: ""
 
@@ -116,6 +118,36 @@ jobs:
             Cargo.lock
           if-no-files-found: warn
 
+  rust-windows:
+    name: Rust stable (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: clippy
+        run: >
+          cargo clippy --locked --workspace --all-targets --all-features --
+          -D warnings
+
+      - name: test
+        if: success() || failure()
+        run: cargo test --locked --workspace --all-features
+
+      - name: Python client tests
+        if: success() || failure()
+        working-directory: python
+        run: python -m unittest qemu_sil.test_client
+
+      - name: release
+        if: success() || failure()
+        run: cargo build --locked --workspace --release
+
   qemu-smoke:
     name: QEMU smoke (check-sil)
     if: vars.QEMU_BIN != '' || inputs.qemu_bin != ''
@@ -145,7 +177,7 @@ jobs:
     steps:
       - name: Report the skip
         run: |
-          msg="QEMU smoke test SKIPPED: no qemu-system-ppc provided. Set the repository variable QEMU_BIN (and QEMU_SMOKE_RUNNER for a self-hosted runner), or run the workflow manually with the qemu_bin input. Nothing was tested against QEMU."
+          msg="QEMU smoke test SKIPPED: no qemu-system-e200 provided. Set the repository variable QEMU_BIN (and QEMU_SMOKE_RUNNER for a self-hosted runner), or run the workflow manually with the qemu_bin input. Nothing was tested against QEMU."
           echo "::notice title=check-sil skipped::$msg"
           echo "### check-sil: SKIPPED" >> "$GITHUB_STEP_SUMMARY"
           echo "$msg" >> "$GITHUB_STEP_SUMMARY"
