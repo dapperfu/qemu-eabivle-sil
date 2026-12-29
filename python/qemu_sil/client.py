@@ -1,7 +1,7 @@
 """JSON-RPC client for ``qemu-eabivle-sil serve``, and an optional raw bridge.
 
-Serve keeps one QEMU SIL session and accepts one JSON object per line on a
-Unix socket. This module sends ``drive``, ``get``, ``capture``, ``release``,
+Serve keeps one QEMU SIL session and accepts one JSON object per line. Its
+address is ``tcp:HOST:PORT`` or a Unix socket, ``unix:PATH`` or a path. This module sends ``drive``, ``get``, ``capture``, ``release``,
 ``time`` and ``run``. A caller that already holds the QEMU chardev can use
 ``BridgeClient`` instead; QEMU still accepts only one harness connection.
 """
@@ -9,12 +9,16 @@ Unix socket. This module sends ``drive``, ``get``, ``capture``, ``release``,
 from __future__ import annotations
 
 import json
+import os
 import socket
 import time
 from pathlib import Path
 from typing import Any
 
-DEFAULT_SERVE = "/tmp/sil-serve.sock"
+# The default of ``serve --listen`` on this kind of host.
+DEFAULT_SERVE = (
+    "/tmp/sil-serve.sock" if os.name == "posix" else "tcp:127.0.0.1:5745"
+)
 PROTOCOL_VERSION = 2
 
 
@@ -22,28 +26,51 @@ class ServeError(Exception):
     """Serve or the bridge refused the request."""
 
 
+def connect(address: str | Path, timeout: float) -> socket.socket:
+    """One attempt to connect to ``tcp:HOST:PORT``, ``unix:PATH`` or a path.
+
+    Implements: SRS109
+    """
+    text = str(address)
+    if text.startswith("tcp:"):
+        host, colon, port = text[len("tcp:") :].rpartition(":")
+        if not colon or not host or not port.isdigit():
+            raise ValueError(f"{text}: expected tcp:HOST:PORT")
+        sock = socket.create_connection((host.strip("[]"), int(port)), timeout)
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        return sock
+    if not hasattr(socket, "AF_UNIX"):
+        raise ValueError(f"{text}: this host has no Unix sockets; use tcp:HOST:PORT")
+    sock = socket.socket(socket.AF_UNIX)
+    sock.settimeout(timeout)
+    try:
+        sock.connect(text.removeprefix("unix:"))
+    except OSError:
+        sock.close()
+        raise
+    return sock
+
+
 # Purpose: Pytest and other Python callers share the held serve session.
 # Rationale: QEMU accepts one SIL chardev client; serve multiplexes JSON-RPC.
-# Assumptions: serve is already listening on the Unix socket.
+# Assumptions: serve is already listening at the address.
 # Constraints: One request and one reply per connection, matching serve::call.
 # Reference: Req: SRS105, plans/20261224_225301_sil-tools-pytest-suite-gaps.md
 class ServeClient:
-    """Send serve JSON-RPC operations over a Unix socket.
+    """Send serve JSON-RPC operations over a local socket.
 
     Implements: SRS105
     """
 
-    def __init__(self, path: str | Path = DEFAULT_SERVE, timeout: float = 30.0) -> None:
-        self.path = Path(path)
+    def __init__(self, address: str | Path = DEFAULT_SERVE, timeout: float = 30.0) -> None:
+        self.address = str(address)
         self.timeout = timeout
 
     def call(self, op: str, **fields: Any) -> dict[str, Any]:
         """Send one operation and return the reply object."""
         req = {"op": op, **fields}
-        sock = socket.socket(socket.AF_UNIX)
-        sock.settimeout(self.timeout)
+        sock = connect(self.address, self.timeout)
         try:
-            sock.connect(str(self.path))
             sock.sendall((json.dumps(req) + "\n").encode("utf-8"))
             buf = b""
             while b"\n" not in buf:
@@ -117,21 +144,19 @@ class BridgeClient:
     Implements: SRS105
     """
 
-    def __init__(self, path: str | Path, timeout: float = 30.0) -> None:
-        self.path = Path(path)
+    def __init__(self, address: str | Path, timeout: float = 30.0) -> None:
+        self.address = str(address)
         self.timeout = timeout
-        self.sock = socket.socket(socket.AF_UNIX)
-        self.sock.settimeout(timeout)
         deadline = time.monotonic() + timeout
         while True:
             try:
-                self.sock.connect(str(self.path))
+                self.sock = connect(self.address, timeout)
                 break
             except OSError:
                 if time.monotonic() > deadline:
                     raise
                 time.sleep(0.05)
-        self.file = self.sock.makefile("rw")
+        self.file = self.sock.makefile("rw", encoding="utf-8", newline="\n")
         self.seq = 0
         self.ready: dict[str, Any] = {}
 
