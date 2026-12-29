@@ -596,6 +596,22 @@ impl Client {
         }
     }
 
+    /// Take in what the peer has sent, without waiting for more, and keep
+    /// the events for [`Client::drain_pending`].
+    ///
+    /// A free-running machine sends on its own, and QEMU stops the guest
+    /// when nobody empties the connection. Call this regularly while there
+    /// is no request to wait for.
+    pub async fn receive(&mut self) -> Result<(), Error> {
+        loop {
+            match self.recv_within(Duration::ZERO).await {
+                Ok(frame) => self.keep(&frame)?,
+                Err(Error::Timeout) => return Ok(()),
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
     pub fn drain_pending(&mut self) -> Vec<Event> {
         self.pending.drain(..).collect()
     }

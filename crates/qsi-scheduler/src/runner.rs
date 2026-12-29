@@ -118,7 +118,12 @@ impl Scheduler {
                 for id in &live {
                     let h = orch.controllers.get_mut(id).unwrap();
                     let client = h.client.as_mut().unwrap();
+                    let received = client.receive().await;
                     let pending = client.drain_pending();
+                    if let Err(e) = received {
+                        warn!(controller = %id, error = %e, "connection lost");
+                        h.mark_failed(e.to_string());
+                    }
                     for ev in pending {
                         if let Event::Observe(obs) = ev {
                             let tagged = namespaced_observe(id, obs);

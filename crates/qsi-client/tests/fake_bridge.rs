@@ -718,3 +718,38 @@ async fn expected_map_hash_goes_out_in_hello() {
     client.hello(Hello::default()).await.unwrap();
     assert!(requests(&log)[0].get("map_hash").is_none());
 }
+
+/// A free-running machine sends on its own. More than the sockets hold must
+/// get through, or QEMU would block and the guest with it.
+#[tokio::test]
+async fn receive_empties_a_connection_nobody_asked_on() {
+    const COUNT: usize = 100_000;
+    let listener = Listener::bind(&"tcp:127.0.0.1:0".parse().unwrap())
+        .await
+        .unwrap();
+    let address = listener.address().unwrap();
+    let server = tokio::spawn(async move {
+        let (read, mut write) = listener.accept().await.unwrap();
+        for seq in 0..COUNT {
+            let event = json!({"v": 2, "type": "OBSERVE", "seq": seq, "t": seq,
+                               "id": "PA10", "net": "PA10", "value": "high"});
+            write
+                .write_all(format!("{event}\n").as_bytes())
+                .await
+                .unwrap();
+        }
+        (read, write)
+    });
+    let mut client = Client::connect(&address).await.unwrap();
+    let mut got = 0;
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while got < COUNT {
+            client.receive().await.unwrap();
+            got += client.drain_pending().len();
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("{got} of {COUNT} events"));
+    server.await.unwrap();
+}

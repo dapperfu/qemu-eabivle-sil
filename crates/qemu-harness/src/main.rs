@@ -78,7 +78,7 @@ async fn cmd_up(path: &PathBuf) -> Result<()> {
     let sched_bg = sched.clone();
     let run = tokio::spawn(async move {
         loop {
-            {
+            let free = {
                 let mut o = orch_bg.lock().await;
                 let mut s = sched_bg.lock().await;
                 if s.paused {
@@ -89,8 +89,14 @@ async fn cmd_up(path: &PathBuf) -> Result<()> {
                     eprintln!("step: {e}");
                     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
                 }
+                o.cfg.simulation.mode == qsi_harness::SimulationMode::Free
+            };
+            if free {
+                // The machines run by themselves; only their events wait.
+                tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+            } else {
+                tokio::task::yield_now().await;
             }
-            tokio::task::yield_now().await;
         }
     });
     tokio::signal::ctrl_c().await?;
