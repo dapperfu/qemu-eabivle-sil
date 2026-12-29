@@ -16,6 +16,8 @@ were; those trees still carry crate version 0.1.0.
   `tcp:127.0.0.1:5744` for `--socket` and `tcp:127.0.0.1:5745` for `serve`.
 - `controllers.<id>.map_hash` in a harness file.
 - A Windows job in CI.
+- `can bridge` on Windows, through the socketcand server of vcan-rs
+  (`vcan-gateway`). A stopped interface is refused.
 
 ### Changed
 
