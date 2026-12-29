@@ -52,12 +52,15 @@ make            # release CLI -&gt; target/release/qemu-eabivle-sil
 make check      # unit tests
 </code></pre>
 <h2 id="start-qemu-with-the-sil-bridge">Start QEMU with the SIL bridge</h2>
-<p>Unix socket paths must be shorter than 108 bytes, so keep the sockets in a
-short directory such as <code>/tmp</code>.</p>
+<p>QEMU and the client take the same address. <code>tcp:127.0.0.1:PORT</code>
+works on Linux and Windows. It has no password: every user and program on the
+computer can connect, so keep it on <code>127.0.0.1</code>. On Linux,
+<code>unix:/tmp/sil.sock</code> works too and only you can open it; prefer it on
+a shared computer, for QMP above all. Its path must be shorter than 108
+bytes.</p>
 <pre><code class="language-bash">qemu-system-e200 \
-  -M devkit-mpc5744p,sil=sil \
-  -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
-  -qmp unix:/tmp/qmp.sock,server=on,wait=off \
+  -M devkit-mpc5744p,sil=tcp:127.0.0.1:5744 \
+  -qmp tcp:127.0.0.1:5746,server=on,wait=off \
   -icount shift=4,sleep=off \
   -display none -kernel firmware.elf
 </code></pre>
@@ -66,23 +69,23 @@ short directory such as <code>/tmp</code>.</p>
 only in lockstep. Strict mode checks the board's netlist hash, so pass it
 with the global <code>--map-hash</code> option. Read it once from a machine started
 without strict mode:</p>
-<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket /tmp/sil.sock info
+<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 info
 # DEVKIT-MPC5744P Rev. E1 (...), ..., map hash 5ba9b98e6deaec93
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock --map-hash 5ba9b98e6deaec93 \
+target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 --map-hash 5ba9b98e6deaec93 \
     capture --pins PA10 --duration 20ms --lockstep --output run.jsonl
 </code></pre>
 <h2 id="drive-it-from-the-host">Drive it from the host</h2>
-<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket /tmp/sil.sock info
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin list
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin get net:PB_SW1
+<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 info
+target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 pin list
+target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 pin get net:PB_SW1
 </code></pre>
 <p>Capture, measure, scenarios and QMP lifecycle:</p>
-<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
+<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 \
     capture --pins PA10,PA11 --duration 20ms --lockstep --output run.jsonl
 target/release/qemu-eabivle-sil measure pin --pin PA10 run.jsonl
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
+target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 \
     test run examples/flexpwm_duty.yaml --junit results.xml
-target/release/qemu-eabivle-sil --qmp /tmp/qmp.sock qmp quit
+target/release/qemu-eabivle-sil --qmp tcp:127.0.0.1:5746 qmp quit
 </code></pre>
 <p>Example scenarios live under <code>examples/</code>. Keep analog stimuli within the board
 I/O supply (3.3 V on DEVKIT-MPC5744P).</p>
@@ -91,9 +94,9 @@ I/O supply (3.3 V on DEVKIT-MPC5744P).</p>
 and multiplexes JSON-RPC <code>drive</code>, <code>get</code>, <code>capture</code>, <code>release</code>,
 <code>time</code> and <code>run</code>. CLI <code>--via</code> sends pin commands through serve.
 <code>--hold</code> keeps a drive after the CLI exits.</p>
-<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket /tmp/sil.sock serve --listen /tmp/sil-serve.sock
-target/release/qemu-eabivle-sil --via /tmp/sil-serve.sock pin set J1-2 high --hold
-PYTHONPATH=python python3 -c "from qemu_sil import ServeClient; print(ServeClient('/tmp/sil-serve.sock').get('J1-2'))"
+<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 serve --listen tcp:127.0.0.1:5745
+target/release/qemu-eabivle-sil --via tcp:127.0.0.1:5745 pin set J1-2 high --hold
+PYTHONPATH=python python3 -c "from qemu_sil import ServeClient; print(ServeClient('tcp:127.0.0.1:5745').get('J1-2'))"
 </code></pre>
 <h2 id="next-steps">Next steps</h2>
 <ul>
