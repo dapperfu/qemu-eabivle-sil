@@ -231,6 +231,22 @@ RELATIONS:
   VALUE: SSS024
 
 [REQUIREMENT]
+UID: SRS112
+STATUS: Draft
+TITLE: CAN frames cross between the host interface and the pads
+STATEMENT: >>>
+The CAN encoder shall pass frames both ways between a CAN interface of the host and a controller's TX and RX pads: a frame read from the interface shall be driven on the RX pad as its bit stream with timed DRIVEs, and a frame decoded from the TX pad with a good CRC shall be acknowledged in its ACK slot and written to the interface. The interface shall be a SocketCAN interface on Linux and a vcan-rs interface, joined over socketcand, on other hosts.
+<<<
+COMMENT: >>>
+Replaces SRS061, which named Linux SocketCAN only. Acceptance: every frame queued on the host side is received by the controller and every frame the controller sends reaches the host side, with no bus error; a vcan-rs interface that is stopped or does not exist is refused with an error that names it. socketcand has no text for a received remote frame, so on vcan-rs remote frames pass from the controller to the interface only.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS061
+- TYPE: Parent
+  VALUE: SSS024
+
+[REQUIREMENT]
 UID: SRS062
 STATUS: Draft
 TITLE: CAN arbitration and error signalling
