@@ -1365,6 +1365,20 @@ RELATIONS:
   VALUE: SRS061
 
 [REQUIREMENT]
+UID: STD112
+STATUS: Draft
+TITLE: CAN frames cross a socketcand connection
+STATEMENT: >>>
+Against a scripted socketcand server, standard, extended and empty frames shall cross in both directions, a bus quiet for longer than the opening timeout shall not end the connection, and a refused or stopped interface shall be named in the error.
+<<<
+COMMENT: >>>
+Level: component: ``cargo test -p qsi-can``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS112
+
+[REQUIREMENT]
 UID: STD062
 STATUS: Draft
 TITLE: Arbitration order and missing acknowledgement
