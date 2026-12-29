@@ -190,7 +190,7 @@ mod tests {
         let cap = crate::read_hdf5(&uniform).unwrap();
         assert_eq!(cap.time_mode, "uniform");
         assert_eq!(cap.t, cap.signals[0].t);
-        assert!(r.count(LossKind::Resampled) > 0 || cap.t.len() >= 1);
+        assert!(r.count(LossKind::Resampled) > 0 || !cap.t.is_empty());
     }
 
     /// Verifies: SRS088
