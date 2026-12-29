@@ -90,6 +90,13 @@ jobs:
         if: success() || failure()
         run: make check 2>&1 | tee logs/test.log
 
+      # An annotation, so that the failing test shows without the log.
+      - name: Name failing tests
+        if: failure()
+        run: |
+          { grep -E '^test .* FAILED$|panicked at' -A 1 logs/test.log || true; } |
+            head -20 | sed 's/^/::error title=make check::/'
+
       - name: make release
         if: success() || failure()
         run: make release 2>&1 | tee logs/release.log
