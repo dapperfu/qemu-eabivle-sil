@@ -17,8 +17,7 @@
 #               fccu:ncf:3 stuck high from 20 ms to 40 ms.
 #
 # Start QEMU with the image and the SIL chardev, then run this file:
-#   qemu-system-e200 -M devkit-mpc5744p,sil=sil \
-#     -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
+#   qemu-system-e200 -M devkit-mpc5744p,sil=tcp:127.0.0.1:5744 \
 #     -icount shift=4,sleep=off -display none \
 #     -kernel firmware/periph_selftest/build/periph_selftest.elf
 #   qemu-eabivle-sil test run examples/periph_selftest.yaml
