@@ -650,7 +650,7 @@ TITLE: System external interface requirements
 
 [TEXT]
 STATEMENT: >>>
-The client and QEMU interface is the SIL protocol of SSS007 on a Unix socket chardev. Machine lifecycle uses a separate QMP socket (SSS001). UART, CAN and network use QEMU's own backends (SSS019).
+The client and QEMU interface is the SIL protocol of SSS007 on a local TCP port or a Unix socket. Machine lifecycle uses a separate QMP socket (SSS001). UART, CAN and network use QEMU's own backends (SSS019).
 <<<
 
 [[/SECTION]]
@@ -700,7 +700,7 @@ TITLE: Security and privacy requirements
 
 [TEXT]
 STATEMENT: >>>
-None. The SIL socket and QMP socket are local Unix sockets protected by file permissions.
+The SIL and QMP have no authentication. As Unix sockets, the default on hosts that have them, they are protected by file permissions. As TCP ports of 127.0.0.1 they are open to every user and program on the computer, and QMP can open files with the rights of the user who started QEMU; the software never listens on another address.
 <<<
 
 [[/SECTION]]
