@@ -47,7 +47,7 @@
 </table>
 <p>Each repository builds on its own. A QEMU build does not need Rust, and
 this client does not need QEMU source. The only link between them is the
-protocol on a Unix socket. Integration tests take an explicit QEMU
+protocol on a local TCP port or a Unix socket. Integration tests take an explicit QEMU
 executable (<code>QEMU_BIN</code>), so no submodule is needed. See
 <a href="building.html">building.md</a>.</p>
 <h2 id="data-path">Data path</h2>
@@ -60,7 +60,7 @@ QEMU e200 fork
   Board nets (hw/misc/e200_board.c, netlist plans/devkit-*-nets.tsv)
       ↕
   e200-sil-bridge (hw/misc/e200_sil.c), JSON Lines v2
-      ↕  Unix socket chardev  (-M …,sil=&lt;id&gt;)
+      ↕  local socket  (-M …,sil=&lt;address&gt;)
     │
     ▼
 qemu-eabivle-sil (this repository)
