@@ -52,7 +52,10 @@ endif
 
 # Cargo package (crate) that owns the CLI, and the binary it produces.
 CLI_PACKAGE := qemu-sil
-BIN_NAME := qemu-eabivle-sil
+ifeq ($(OS),Windows_NT)
+EXE := .exe
+endif
+BIN_NAME := qemu-eabivle-sil$(EXE)
 SIL_BIN ?= $(CARGO_TARGET_DIR)/$(PROFILE)/$(BIN_NAME)
 BIN := $(SIL_BIN)
 
@@ -221,7 +224,8 @@ fmt-fix:
 #   unknown-name-rejected  a name READY does not list is an explicit error
 #   qmp-status, qmp-quit   QMP lifecycle; QEMU then exits with status 0
 # Sockets live in a short mktemp directory (Unix socket paths must be
-# under 108 bytes). Results: $(SIL_ARTIFACTS)/junit.xml plus logs.
+# under 108 bytes); on Windows they are two ports of 127.0.0.1. There, run
+# it from an MSYS2 or Git Bash shell. Results: $(SIL_ARTIFACTS)/junit.xml plus logs.
 # SIL_BIN given on the command line or environment is used as is;
 # otherwise the CLI is built first.
 check-sil: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
@@ -242,6 +246,7 @@ check-sil: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
 	  exit $(SIL_EXIT_MISSING); }; \
 	art='$(SIL_ARTIFACTS)'; rm -rf "$${art:?}"; mkdir -p "$$art"; \
 	run=$$(mktemp -d /tmp/qsil.XXXXXX); qpid=; \
+	. "$(SIL_SRC)/tools/sockets.sh"; sil_addresses "$$run"; \
 	trap 'if [ -n "$$qpid" ]; then kill $$qpid 2>/dev/null; fi; rm -rf "$${run:?}"' EXIT; \
 	pass=0; nfail=0; : >"$$art/cases.xml"; \
 	tc() { \
@@ -259,22 +264,21 @@ check-sil: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
 	  rm -f "$$art/cases.xml"; \
 	  echo "check-sil: $$pass passed, $$nfail failed; artifacts in $$art"; \
 	  [ "$$nfail" -eq 0 ]; exit $$?; }; \
-	sil() { timeout $(SIL_TIMEOUT) "$(SIL_BIN)" --socket "$$run/sil.sock" \
-	  --qmp "$$run/qmp.sock" "$$@"; }; \
+	sil() { timeout $(SIL_TIMEOUT) "$(SIL_BIN)" --socket "$$sil_addr" \
+	  --qmp "$$qmp_addr" "$$@"; }; \
 	"$(QEMU_BIN)" --version >"$$art/qemu-version.txt" 2>&1; \
 	timeout $$(($(SIL_TIMEOUT) * 4)) "$(QEMU_BIN)" \
-	  -M $(SIL_MACHINE),sil=sil \
-	  -chardev socket,id=sil,path="$$run/sil.sock",server=on,wait=off \
-	  -qmp unix:"$$run/qmp.sock",server=on,wait=off \
+	  -M $(SIL_MACHINE),sil="$$sil_addr" \
+	  -qmp "$$qmp_addr",server=on,wait=off \
 	  -icount shift=4,sleep=off -display none \
 	  </dev/null >"$$art/qemu.log" 2>&1 & qpid=$$!; \
 	n=0; up=0; \
 	while kill -0 $$qpid 2>/dev/null && [ $$n -lt $$(($(SIL_TIMEOUT) * 10)) ]; do \
-	  if [ -S "$$run/sil.sock" ] && [ -S "$$run/qmp.sock" ]; then up=1; break; fi; \
+	  if sil qmp status >/dev/null 2>&1; then up=1; break; fi; \
 	  n=$$((n + 1)); sleep 0.1; \
 	done; \
 	if [ $$up -ne 1 ]; then \
-	  tc qemu-start 1 "QEMU did not open its SIL and QMP sockets (qemu.log)"; \
+	  tc qemu-start 1 "QEMU did not answer on QMP (qemu.log)"; \
 	  finish; \
 	fi; \
 	tc qemu-start 0; \

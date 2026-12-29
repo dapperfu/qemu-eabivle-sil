@@ -40,12 +40,14 @@ command -v cmp >/dev/null 2>&1 || missing "cmp"
 rm -rf "${art:?}"
 mkdir -p "$art"
 run=$(mktemp -d /tmp/qdet.XXXXXX)
+. "$(dirname "$0")/sockets.sh"
+sil_addresses "$run"
 qpid=
 trap 'if [ -n "$qpid" ]; then kill "$qpid" 2>/dev/null; fi; rm -rf "${run:?}"' EXIT
 
 wait_sockets() {
 	i=0
-	while [ ! -S "$run/sil.sock" ] || [ ! -S "$run/qmp.sock" ]; do
+	while ! timeout "$limit" "$sil" --qmp "$qmp_addr" qmp status >/dev/null 2>&1; do
 		kill -0 "$qpid" 2>/dev/null || return 1
 		i=$((i + 1))
 		[ $i -lt $((limit * 10)) ] || return 1
@@ -57,15 +59,14 @@ wait_sockets() {
 probe_map_hash() {
 	rm -f "$run/sil.sock" "$run/qmp.sock"
 	timeout $((limit * 2)) "$qemu" \
-		-M "$machine",sil=sil \
-		-chardev socket,id=sil,path="$run/sil.sock",server=on,wait=off \
-		-qmp unix:"$run/qmp.sock",server=on,wait=off \
+		-M "$machine",sil="$sil_addr" \
+		-qmp "$qmp_addr",server=on,wait=off \
 		-display none </dev/null >"$art/qemu-probe.log" 2>&1 &
 	qpid=$!
-	wait_sockets || { echo "FAIL: probe: QEMU did not open its sockets (qemu-probe.log)"; return 1; }
-	map_hash=$(timeout "$limit" "$sil" --socket "$run/sil.sock" info 2>"$art/info.log" |
+	wait_sockets || { echo "FAIL: probe: QEMU did not answer on QMP (qemu-probe.log)"; return 1; }
+	map_hash=$(timeout "$limit" "$sil" --socket "$sil_addr" info 2>"$art/info.log" |
 		sed -n 's/.*map hash \([0-9a-f]\{16\}\).*/\1/p')
-	timeout "$limit" "$sil" --qmp "$run/qmp.sock" qmp quit >/dev/null 2>&1
+	timeout "$limit" "$sil" --qmp "$qmp_addr" qmp quit >/dev/null 2>&1
 	wait "$qpid" 2>/dev/null
 	qpid=
 	[ -n "$map_hash" ] || { echo "FAIL: probe: no map hash from info (info.log)"; return 1; }
@@ -76,18 +77,17 @@ one() {
 	n=$1
 	rm -f "$run/sil.sock" "$run/qmp.sock"
 	timeout $((limit * 2)) "$qemu" \
-		-M "$machine",sil=sil,sil-strict=on \
-		-chardev socket,id=sil,path="$run/sil.sock",server=on,wait=off \
-		-qmp unix:"$run/qmp.sock",server=on,wait=off \
+		-M "$machine",sil="$sil_addr",sil-strict=on \
+		-qmp "$qmp_addr",server=on,wait=off \
 		-icount shift=4,sleep=off -display none -kernel "$elf" \
 		</dev/null >"$art/qemu-$n.log" 2>&1 &
 	qpid=$!
-	wait_sockets || { echo "FAIL: run $n: QEMU did not open its sockets (qemu-$n.log)"; return 1; }
-	timeout "$limit" "$sil" --socket "$run/sil.sock" --qmp "$run/qmp.sock" \
+	wait_sockets || { echo "FAIL: run $n: QEMU did not answer on QMP (qemu-$n.log)"; return 1; }
+	timeout "$limit" "$sil" --socket "$sil_addr" --qmp "$qmp_addr" \
 		--map-hash "$map_hash" capture --pins "$pins" --duration "$duration" --lockstep \
 		--output "$art/run-$n.jsonl" >"$art/capture-$n.log" 2>&1 ||
 		{ echo "FAIL: run $n: capture failed (capture-$n.log)"; return 1; }
-	timeout "$limit" "$sil" --socket "$run/sil.sock" --qmp "$run/qmp.sock" \
+	timeout "$limit" "$sil" --socket "$sil_addr" --qmp "$qmp_addr" \
 		qmp quit >/dev/null 2>&1
 	wait "$qpid" 2>/dev/null
 	qpid=
