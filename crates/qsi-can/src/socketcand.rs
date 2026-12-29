@@ -294,6 +294,19 @@ mod tests {
         assert_eq!(String::from_utf8_lossy(&got), want);
     }
 
+    /// The server's side of opening `interface`. It reads every command: a
+    /// socket closed with unread input resets the connection, and the peer
+    /// loses what it has not read yet.
+    fn accept(listener: &TcpListener, interface: &str) -> TcpStream {
+        let (mut s, _) = listener.accept().unwrap();
+        s.write_all(b"< hi >").unwrap();
+        hear(&mut s, &format!("< open {interface} >"));
+        s.write_all(b"< ok >").unwrap();
+        hear(&mut s, "< rawmode >");
+        s.write_all(b"< ok >").unwrap();
+        s
+    }
+
     fn receive(port: &mut SocketcandPort) -> std::result::Result<CanFrame, String> {
         let deadline = Instant::now() + Duration::from_secs(5);
         loop {
@@ -387,8 +400,7 @@ mod tests {
     fn dropping_a_port_with_a_full_queue_ends() {
         let (listener, address) = listen();
         let server = std::thread::spawn(move || {
-            let (mut s, _) = listener.accept().unwrap();
-            s.write_all(b"< hi >< ok >< ok >").unwrap();
+            let mut s = accept(&listener, "vcan0");
             for _ in 0..3 * QUEUE {
                 if s.write_all(b"< frame 123 1.000000 00 >").is_err() {
                     break;
@@ -405,8 +417,7 @@ mod tests {
     fn a_quiet_bus_is_no_error() {
         let (listener, address) = listen();
         let server = std::thread::spawn(move || {
-            let (mut s, _) = listener.accept().unwrap();
-            s.write_all(b"< hi >< ok >< ok >").unwrap();
+            let mut s = accept(&listener, "vcan0");
             std::thread::sleep(TIMEOUT + Duration::from_millis(500));
             s.write_all(b"< frame 123 1.000000 00 >").unwrap();
             s
