@@ -91,7 +91,7 @@ keeps no error counters: it never goes error-passive or bus-off.</p>
 </code></pre>
 <pre><code class="language-bash">ip link set vcan0 up
 </code></pre>
-<pre><code class="language-bash">qemu-eabivle-sil --socket /tmp/sil.sock can bridge \
+<pre><code class="language-bash">qemu-eabivle-sil --socket tcp:127.0.0.1:5744 can bridge \
     --tx PB0 --rx PB1 --interface vcan0 --bitrate 500k
 </code></pre>
 <p><code>--tx</code> and <code>--rx</code> take any name the READY inventory resolves (pad, net,
@@ -213,8 +213,7 @@ and fills its message buffers, <code>IFLAG</code> and <code>ESR1</code> from wha
 sampled.</li>
 </ol>
 <p>So for a controller the encoder serves, leave <code>canbusN</code> off:</p>
-<pre><code class="language-bash">qemu-system-e200 -M devkit-mpc5744p,sil=sil \
-    -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
+<pre><code class="language-bash">qemu-system-e200 -M devkit-mpc5744p,sil=tcp:127.0.0.1:5744 \
     -icount shift=4,sleep=off -display none -kernel firmware.elf
 </code></pre>
 <p>With <code>canbusN</code> set, FlexCAN goes back to whole frames on QEMU's CAN
