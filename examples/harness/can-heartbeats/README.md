@@ -1,10 +1,12 @@
 # can-heartbeats
 
-Multiple controllers share host `vcan0` via QEMU SocketCAN backends.
+Multiple controllers share the host's `vcan0`: SocketCAN on Linux, vcan-rs on
+Windows.
 
 ## Host prep (outside the harness; requires privilege)
 
-The harness never creates or deletes SocketCAN interfaces.
+The harness never creates or deletes CAN interfaces. On Windows, `vcand` and
+`vcan-gateway` must be running. On Linux:
 
 ```bash
 # on the host, as needed:
