@@ -8,6 +8,34 @@ were; those trees still carry crate version 0.1.0.
 
 ## [Unreleased]
 
+### Added
+
+- Windows support. `--socket`, `--qmp`, `--via` and `serve --listen` take
+  `tcp:HOST:PORT` on every host, and `unix:PATH` or a path where the host
+  has Unix sockets. The Linux defaults are unchanged; on Windows they are
+  `tcp:127.0.0.1:5744` for `--socket` and `tcp:127.0.0.1:5745` for `serve`.
+- `controllers.<id>.map_hash` in a harness file.
+- A Windows job in CI.
+
+### Changed
+
+- `qemu-harness`, `make check-sil` and `make check-determinism` need a
+  `qemu-system-e200` whose machines take `sil=ADDRESS` and
+  `canbusN=INTERFACE` (branch `e200-vle-v3`, 2026-12-28 or later).
+- `qemu-harness` runs `qemu-system-e200` by default, keeps its files in the
+  temporary folder, and writes each QEMU's messages to `qemu.log`.
+- `serve` no longer replaces a file that is not a socket.
+- In Rust, connections take a `qsi_client::Address`. In Python,
+  `ServeClient.path` and `BridgeClient.path` are now `address`.
+
+### Fixed
+
+- `qemu-harness up` could not start a controller: QEMU refused strict mode
+  without the netlist hash, the `on_disconnect` values and the CAN
+  arguments.
+- `qemu-harness up` in free-running mode never read what QEMU sent, which
+  stopped each machine after a fraction of a second.
+
 ## [0.5.2] - 2026-12-25
 
 ### Added
