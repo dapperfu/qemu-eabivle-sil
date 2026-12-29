@@ -279,7 +279,11 @@ fn canon_conn(name: &str) -> Option<String> {
         return None;
     }
     let pin_digits = pin.trim_start_matches('0');
-    let pin_digits = if pin_digits.is_empty() { "0" } else { pin_digits };
+    let pin_digits = if pin_digits.is_empty() {
+        "0"
+    } else {
+        pin_digits
+    };
     if !pin.chars().all(|c| c.is_ascii_digit()) {
         return None;
     }
@@ -333,7 +337,12 @@ impl Inventory {
         if self.ready.nets.iter().any(|n| n == name) {
             hits.push(self.net_resolved(name));
         }
-        if let Some(c) = self.ready.conns.iter().find(|c| conn_ids_match(&c.id, name)) {
+        if let Some(c) = self
+            .ready
+            .conns
+            .iter()
+            .find(|c| conn_ids_match(&c.id, name))
+        {
             hits.push(self.conn_resolved(c));
         }
         hits.extend(
