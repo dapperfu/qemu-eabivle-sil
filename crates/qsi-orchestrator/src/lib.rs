@@ -8,6 +8,7 @@ mod error;
 mod spawn;
 mod status;
 
+#[cfg(target_os = "linux")]
 pub use can_iface::{check_socketcan_up, SocketCanStatus};
 pub use error::OrchestratorError;
 pub use spawn::{build_qemu_argv, qemu_bin, ControllerHandle, Orchestrator, RuntimePaths};

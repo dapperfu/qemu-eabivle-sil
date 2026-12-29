@@ -4,8 +4,7 @@
 
 use crate::cli::UartCmd;
 use anyhow::{bail, Result};
-use qsi_client::{Client, DigitalState, Hello};
-use std::path::Path;
+use qsi_client::{Address, Client, DigitalState, Hello};
 
 /// Nanoseconds per UART bit at `baud`.
 pub fn bit_ns(baud: u32) -> Result<i64> {
@@ -26,7 +25,7 @@ pub fn frame_bits(byte: u8) -> [u8; 10] {
     bits
 }
 
-pub(crate) async fn run(socket: &Path, cmd: UartCmd) -> Result<()> {
+pub(crate) async fn run(socket: &Address, cmd: UartCmd) -> Result<()> {
     match cmd {
         UartCmd::Send {
             tx,
@@ -60,7 +59,7 @@ pub(crate) async fn run(socket: &Path, cmd: UartCmd) -> Result<()> {
     Ok(())
 }
 
-async fn connect(socket: &Path, lockstep: bool) -> Result<Client> {
+async fn connect(socket: &Address, lockstep: bool) -> Result<Client> {
     let hello = if lockstep {
         Hello::lockstep(1_000_000)
     } else {

@@ -22,9 +22,8 @@ use anyhow::{bail, Context, Result};
 use clap::Parser;
 use cli::{Cli, Command, WireCmd};
 use qsi_backend_sil::{SilBackend, SilConfig};
-use qsi_client::{Client, DigitalState, Event, Hello, Microvolts, Qmp};
+use qsi_client::{Address, Client, DigitalState, Event, Hello, Microvolts, Qmp};
 use qsi_hal::{AnalogIo, DigitalDrive, DigitalIo, DigitalLevel, LabBackend, SignalName, When};
-use std::path::Path;
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -54,10 +53,10 @@ pub(crate) fn map_hash() -> Option<String> {
 
 /// Connect to the harness socket with the expected netlist hash set.
 // Implements: SRS027
-pub(crate) async fn connect_client(socket: &Path) -> Result<Client> {
+pub(crate) async fn connect_client(socket: &Address) -> Result<Client> {
     let mut client = Client::connect(socket)
         .await
-        .with_context(|| format!("connect {}", socket.display()))?;
+        .with_context(|| format!("connect {}", socket))?;
     client.set_map_hash(map_hash());
     Ok(client)
 }
@@ -80,8 +79,8 @@ async fn run() -> Result<i32> {
         .init();
 
     match cli.cmd {
-        Command::Pin(cmd) => pin_cmd(&cli.socket, cli.via.as_deref(), cmd).await?,
-        Command::Analog(cmd) => analog_cmd(&cli.socket, cli.via.as_deref(), cmd).await?,
+        Command::Pin(cmd) => pin_cmd(&cli.socket, cli.via.as_ref(), cmd).await?,
+        Command::Analog(cmd) => analog_cmd(&cli.socket, cli.via.as_ref(), cmd).await?,
         Command::Fault(cmd) => fault::run(&cli.socket, cmd).await?,
         Command::Capture(cmd) => capture::run(&cli.socket, cmd).await?,
         Command::Generate(cmd) => generate::run(&cli.socket, cmd).await?,
@@ -91,7 +90,7 @@ async fn run() -> Result<i32> {
         Command::Trigger(cmd) => decode::trigger_cmd(cmd)?,
         Command::Test(cmd) => return test_cmd::test_cmd(&cli.socket, cmd).await,
         Command::Replay(cmd) => replay::replay_cmd(&cli.socket, cmd).await?,
-        Command::Qmp(cmd) => qmp_cmd(cli.qmp.as_deref(), cmd).await?,
+        Command::Qmp(cmd) => qmp_cmd(cli.qmp.as_ref(), cmd).await?,
         Command::Can(cmd) => can_cmd(&cli.socket, cmd).await?,
         Command::I2c(cmd) => i2c::run(&cli.socket, cmd).await?,
         Command::Spi(cmd) => spi::run(&cli.socket, cmd).await?,
@@ -104,7 +103,7 @@ async fn run() -> Result<i32> {
             lockstep,
             quantum,
         } => run_cmd(&cli.socket, &duration, lockstep, quantum.as_deref()).await?,
-        Command::Speed { spec } => speed_cmd(cli.qmp.as_deref(), &spec).await?,
+        Command::Speed { spec } => speed_cmd(cli.qmp.as_ref(), &spec).await?,
         Command::Info => {
             let c = connect_hello(&cli.socket, Hello::default()).await?;
             print_info(c.ready().unwrap());
@@ -115,17 +114,18 @@ async fn run() -> Result<i32> {
 
 /// Install, list or remove a pad jumper on the bridge.
 // Implements: SRS097
-async fn wire_cmd(socket: &Path, cmd: WireCmd) -> Result<()> {
-    let mut hello = Hello::default();
-    hello.on_disconnect = Some("hold".into());
+async fn wire_cmd(socket: &Address, cmd: WireCmd) -> Result<()> {
+    let hello = Hello {
+        on_disconnect: Some("hold".into()),
+        ..Hello::default()
+    };
     let mut client = connect_hello(socket, hello).await?;
     match cmd {
         WireCmd::Add { from, to, delay } => {
             let delay_ns = match delay {
-                Some(text) => Some(
-                    qsi_protocol::parse_duration_ns(&text)
-                        .map_err(|e| anyhow::anyhow!(e))?,
-                ),
+                Some(text) => {
+                    Some(qsi_protocol::parse_duration_ns(&text).map_err(|e| anyhow::anyhow!(e))?)
+                }
                 None => None,
             };
             client.wire_add(&from, &to, delay_ns).await?;
@@ -149,7 +149,7 @@ async fn wire_cmd(socket: &Path, cmd: WireCmd) -> Result<()> {
 
 /// Print `simulation_time_ns` from a SAMPLE of the first READY net.
 // Implements: SRS101
-async fn time_cmd(socket: &Path) -> Result<()> {
+async fn time_cmd(socket: &Address) -> Result<()> {
     let mut client = connect_hello(socket, Hello::default()).await?;
     let probe = client
         .ready()
@@ -168,7 +168,7 @@ async fn time_cmd(socket: &Path) -> Result<()> {
 /// Advance virtual time by `duration`.
 // Implements: SRS101
 async fn run_cmd(
-    socket: &Path,
+    socket: &Address,
     duration: &str,
     lockstep: bool,
     quantum: Option<&str>,
@@ -200,7 +200,7 @@ async fn run_cmd(
 
 /// Set machine pacing through QMP `qom-set` of the SIL bridge `speed`.
 // Implements: SRS103
-async fn speed_cmd(qmp: Option<&Path>, spec: &str) -> Result<()> {
+async fn speed_cmd(qmp: Option<&Address>, spec: &str) -> Result<()> {
     let path = qmp.ok_or_else(|| anyhow::anyhow!("speed needs --qmp"))?;
     let mut qmp = Qmp::connect(path).await?;
     qmp.execute(
@@ -216,7 +216,7 @@ async fn speed_cmd(qmp: Option<&Path>, spec: &str) -> Result<()> {
     Ok(())
 }
 
-async fn connect_hello(socket: &Path, hello: Hello) -> Result<Client> {
+async fn connect_hello(socket: &Address, hello: Hello) -> Result<Client> {
     let mut client = connect_client(socket).await?;
     client.hello(hello).await?;
     Ok(client)
@@ -273,7 +273,7 @@ fn digital_drive(state: DigitalState) -> DigitalDrive {
 // Implements: SRS002
 // Implements: SRS003
 // Implements: SRS006
-async fn pin_cmd(socket: &Path, via: Option<&Path>, cmd: cli::PinCmd) -> Result<()> {
+async fn pin_cmd(socket: &Address, via: Option<&Address>, cmd: cli::PinCmd) -> Result<()> {
     if let Some(via) = via {
         return pin_via(via, cmd).await;
     }
@@ -425,7 +425,7 @@ async fn pin_cmd(socket: &Path, via: Option<&Path>, cmd: cli::PinCmd) -> Result<
     Ok(())
 }
 
-async fn pin_via(via: &Path, cmd: cli::PinCmd) -> Result<()> {
+async fn pin_via(via: &Address, cmd: cli::PinCmd) -> Result<()> {
     match cmd {
         cli::PinCmd::Get { pin } => {
             let reply = serve::call(via, serde_json::json!({"op": "get", "pin": pin})).await?;
@@ -466,7 +466,7 @@ async fn pin_via(via: &Path, cmd: cli::PinCmd) -> Result<()> {
 
 /// Analog set/get through the laboratory HAL.
 // Implements: SRS038
-async fn analog_cmd(socket: &Path, via: Option<&Path>, cmd: cli::AnalogCmd) -> Result<()> {
+async fn analog_cmd(socket: &Address, via: Option<&Address>, cmd: cli::AnalogCmd) -> Result<()> {
     if let Some(via) = via {
         match cmd {
             cli::AnalogCmd::Get { pin } => {
@@ -544,8 +544,8 @@ fn convert_cmd(cmd: cli::ConvertCmd) -> Result<()> {
     Ok(())
 }
 
-async fn qmp_cmd(qmp: Option<&Path>, cmd: cli::QmpCmd) -> Result<()> {
-    let path = qmp.ok_or_else(|| anyhow::anyhow!("--qmp PATH is required for qmp commands"))?;
+async fn qmp_cmd(qmp: Option<&Address>, cmd: cli::QmpCmd) -> Result<()> {
+    let path = qmp.ok_or_else(|| anyhow::anyhow!("--qmp ADDRESS is required for qmp commands"))?;
     let mut q = Qmp::connect(path).await?;
     match cmd {
         cli::QmpCmd::Status => println!("{}", q.query_status().await?),
@@ -574,7 +574,7 @@ pub(crate) fn parse_bitrate(text: &str) -> Result<u32> {
     Ok(rate as u32)
 }
 
-async fn can_cmd(socket: &Path, cmd: cli::CanCmd) -> Result<()> {
+async fn can_cmd(socket: &Address, cmd: cli::CanCmd) -> Result<()> {
     match cmd {
         cli::CanCmd::Encode { frame, bitrate } => {
             let frame = qsi_can::CanFrame::parse(&frame)?;
@@ -603,6 +603,7 @@ async fn can_cmd(socket: &Path, cmd: cli::CanCmd) -> Result<()> {
 /// One `candump -l` line with the virtual time, the interface and the
 /// direction seen from the controller: `T` it sent, `R` it received.
 // Implements: SRS065
+#[cfg(any(target_os = "linux", test))]
 fn write_can_log(
     out: &mut dyn std::io::Write,
     iface: &str,
@@ -623,12 +624,12 @@ fn write_can_log(
 }
 
 #[cfg(not(target_os = "linux"))]
-async fn can_bridge_cmd(_socket: &Path, _cmd: cli::CanBridgeCmd) -> Result<()> {
+async fn can_bridge_cmd(_socket: &Address, _cmd: cli::CanBridgeCmd) -> Result<()> {
     bail!("can bridge binds SocketCAN, which only Linux has")
 }
 
 #[cfg(target_os = "linux")]
-async fn can_bridge_cmd(socket: &Path, cmd: cli::CanBridgeCmd) -> Result<()> {
+async fn can_bridge_cmd(socket: &Address, cmd: cli::CanBridgeCmd) -> Result<()> {
     let timing = qsi_can::Timing::new(
         parse_bitrate(&cmd.bitrate)?,
         (cmd.sample_point * 10.0).round() as u32,

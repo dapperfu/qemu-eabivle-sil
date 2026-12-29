@@ -12,12 +12,11 @@
 use crate::cli::FaultCmd;
 use crate::timing;
 use anyhow::{bail, Result};
-use qsi_client::FaultKind;
+use qsi_client::{Address, FaultKind};
 use qsi_protocol::parse_duration_ns;
 use qsi_signal::plan_fault;
-use std::path::Path;
 
-pub(crate) async fn run(socket: &Path, cmd: FaultCmd) -> Result<()> {
+pub(crate) async fn run(socket: &Address, cmd: FaultCmd) -> Result<()> {
     match cmd {
         FaultCmd::Types => {
             // Implements: SRS104

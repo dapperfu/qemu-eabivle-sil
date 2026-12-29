@@ -8,6 +8,7 @@
 
 use anyhow::{bail, Context, Result};
 use clap::Subcommand;
+use qsi_client::Address;
 use qsi_test::{
     load_scenario_with, run_scenario, write_junit, LoadedScenario, Outcome, RunOptions,
     ScenarioReport, Step,
@@ -44,7 +45,7 @@ pub enum TestCmd {
 }
 
 /// Run a `test` subcommand; returns the process exit status.
-pub async fn test_cmd(socket: &Path, cmd: TestCmd) -> Result<i32> {
+pub async fn test_cmd(socket: &Address, cmd: TestCmd) -> Result<i32> {
     match cmd {
         TestCmd::Run {
             path,
@@ -102,7 +103,7 @@ pub async fn test_cmd(socket: &Path, cmd: TestCmd) -> Result<i32> {
 }
 
 async fn run_file(
-    socket: &Path,
+    socket: &Address,
     sc: &LoadedScenario,
     out_dir: Option<PathBuf>,
 ) -> Vec<ScenarioReport> {
@@ -121,7 +122,7 @@ async fn run_file(
                     sc,
                     rep,
                     Outcome::Error,
-                    &format!("harness connection: {}: {e}", socket.display()),
+                    &format!("harness connection: {}: {e}", socket),
                 )
             })
             .collect(),

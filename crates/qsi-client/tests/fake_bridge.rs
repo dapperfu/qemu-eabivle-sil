@@ -1,6 +1,6 @@
 // e200 fork only. Not an upstream QEMU file.
 
-//! The client against a simulated bridge on a Unix socket.
+//! The client against a simulated bridge on a local TCP port.
 //!
 //! `Bridge` below is a test peer, not a model of the board: it plays the
 //! parts of `hw/misc/e200_sil.c` (QEMU commit 76697269af) that decide
@@ -20,15 +20,12 @@
 //! - In free mode the virtual clock moves on its own; here it moves only
 //!   when a timed SAMPLE asks for a time, by running to that time.
 
-use qsi_client::{Action, Client, Drive, Event, FaultKind, Hello, Schedule};
+use qsi_client::{Action, Address, Client, Drive, Event, FaultKind, Hello, Listener, Schedule};
 use qsi_signal::{plan_fault, plan_pulse, PulseTrain};
 use serde_json::{json, Value};
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::UnixListener;
 
 const T0: i64 = 7_000_000;
 const QUANTUM: i64 = 1_000_000;
@@ -277,27 +274,17 @@ impl Bridge {
     }
 }
 
-static NEXT: AtomicUsize = AtomicUsize::new(0);
-
-fn socket_path() -> PathBuf {
-    std::env::temp_dir().join(format!(
-        "qsi-fake-{}-{}.sock",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::SeqCst)
-    ))
-}
-
-/// Serve one connection with `Bridge`; returns the socket path and the
+/// Serve one connection with `Bridge`; returns the address and the
 /// lines the client sent.
-async fn spawn_bridge(max_deferred: usize) -> (PathBuf, Arc<Mutex<Vec<String>>>) {
-    let path = socket_path();
-    let _ = std::fs::remove_file(&path);
-    let listener = UnixListener::bind(&path).unwrap();
+async fn spawn_bridge(max_deferred: usize) -> (Address, Arc<Mutex<Vec<String>>>) {
+    let listener = Listener::bind(&"tcp:127.0.0.1:0".parse().unwrap())
+        .await
+        .unwrap();
+    let address = listener.address().unwrap();
     let log = Arc::new(Mutex::new(Vec::new()));
     let seen = log.clone();
     tokio::spawn(async move {
-        let (stream, _) = listener.accept().await.unwrap();
-        let (read, mut write) = stream.into_split();
+        let (read, mut write) = listener.accept().await.unwrap();
         let mut lines = BufReader::new(read).lines();
         let mut bridge = Bridge::new(max_deferred);
         while let Ok(Some(line)) = lines.next_line().await {
@@ -311,17 +298,17 @@ async fn spawn_bridge(max_deferred: usize) -> (PathBuf, Arc<Mutex<Vec<String>>>)
             }
         }
     });
-    (path, log)
+    (address, log)
 }
 
 /// Serve one connection by answering each line with canned bytes.
-async fn spawn_scripted(replies: Vec<Vec<u8>>) -> PathBuf {
-    let path = socket_path();
-    let _ = std::fs::remove_file(&path);
-    let listener = UnixListener::bind(&path).unwrap();
+async fn spawn_scripted(replies: Vec<Vec<u8>>) -> Address {
+    let listener = Listener::bind(&"tcp:127.0.0.1:0".parse().unwrap())
+        .await
+        .unwrap();
+    let address = listener.address().unwrap();
     tokio::spawn(async move {
-        let (stream, _) = listener.accept().await.unwrap();
-        let (read, mut write) = stream.into_split();
+        let (read, mut write) = listener.accept().await.unwrap();
         let mut lines = BufReader::new(read).lines();
         for reply in replies {
             if lines.next_line().await.ok().flatten().is_none() {
@@ -333,11 +320,11 @@ async fn spawn_scripted(replies: Vec<Vec<u8>>) -> PathBuf {
         }
         // Close after the script.
     });
-    path
+    address
 }
 
-async fn connect(path: &PathBuf) -> Client {
-    Client::connect_timeout(path, Duration::from_secs(5), Duration::from_secs(10))
+async fn connect(address: &Address) -> Client {
+    Client::connect_timeout(address, Duration::from_secs(5), Duration::from_secs(10))
         .await
         .unwrap()
 }
@@ -352,8 +339,8 @@ fn requests(log: &Arc<Mutex<Vec<String>>>) -> Vec<Value> {
 
 /// A lockstep batch session: an immediate drive at the boundary, a pulse
 /// train and a fault with a duration, all relative to the first SYNC.
-async fn lockstep_session(path: &PathBuf) -> (Vec<Event>, i64) {
-    let mut client = connect(path).await;
+async fn lockstep_session(address: &Address) -> (Vec<Event>, i64) {
+    let mut client = connect(address).await;
     client
         .hello(Hello {
             observe: Some("batch".into()),
@@ -392,8 +379,8 @@ async fn lockstep_session(path: &PathBuf) -> (Vec<Event>, i64) {
 
 #[tokio::test]
 async fn lockstep_schedules_carry_virtual_time_and_batches_expand() {
-    let (path, log) = spawn_bridge(4096).await;
-    let (events, end) = lockstep_session(&path).await;
+    let (address, log) = spawn_bridge(4096).await;
+    let (events, end) = lockstep_session(&address).await;
 
     // What the bridge received: every stimulus has t = SYNC + offset.
     let reqs = requests(&log);
@@ -500,8 +487,8 @@ async fn same_schedule_same_request_stream() {
 
 #[tokio::test]
 async fn compact_wave_when_the_queue_is_small() {
-    let (path, log) = spawn_bridge(4).await;
-    let mut client = connect(&path).await;
+    let (address, log) = spawn_bridge(4).await;
+    let mut client = connect(&address).await;
     client.hello(Hello::lockstep(QUANTUM)).await.unwrap();
     let id = client.resolve_drivable("J1-2").unwrap().id;
     let train = PulseTrain {
@@ -549,8 +536,8 @@ async fn compact_wave_when_the_queue_is_small() {
 
 #[tokio::test]
 async fn free_mode_bases_offsets_on_the_ack_time() {
-    let (path, log) = spawn_bridge(4096).await;
-    let mut client = connect(&path).await;
+    let (address, log) = spawn_bridge(4096).await;
+    let mut client = connect(&address).await;
     client.hello(Hello::default()).await.unwrap();
     let id = client.resolve_drivable("J1-2").unwrap().id;
     let plan = plan_pulse(&id, &PulseTrain::single(0, 40_000), 4096).unwrap();
@@ -604,8 +591,8 @@ fn ready_line(seq: i64) -> Vec<u8> {
 }
 
 async fn hello_then(reply: &[u8]) -> qsi_client::Error {
-    let path = spawn_scripted(vec![ready_line(0), reply.to_vec()]).await;
-    let mut client = connect(&path).await;
+    let address = spawn_scripted(vec![ready_line(0), reply.to_vec()]).await;
+    let mut client = connect(&address).await;
     client.hello(Hello::default()).await.unwrap();
     client.sample("J1-2").await.unwrap_err()
 }
@@ -686,12 +673,12 @@ async fn malformed_traffic_is_reported() {
     assert_eq!(refusal.rejected, Some(1));
 
     // An unknown message type is surfaced, not an error.
-    let path = spawn_scripted(vec![
+    let address = spawn_scripted(vec![
         ready_line(0),
         b"{\"v\":2,\"type\":\"BUS_RESULT\",\"seq\":1,\"t\":4}\n{\"v\":2,\"type\":\"SAMPLE_RESULT\",\"seq\":2,\"t\":5,\"ref\":1,\"id\":\"J1-2\",\"value\":\"low\"}\n".to_vec(),
     ])
     .await;
-    let mut client = connect(&path).await;
+    let mut client = connect(&address).await;
     client.hello(Hello::default()).await.unwrap();
     assert_eq!(client.sample("J1-2").await.unwrap().value, "low");
     match client.drain_pending().as_slice() {
@@ -705,8 +692,8 @@ async fn malformed_traffic_is_reported() {
 // Verifies: SRS027
 #[tokio::test]
 async fn expected_map_hash_goes_out_in_hello() {
-    let (path, log) = spawn_bridge(4096).await;
-    let mut client = connect(&path).await;
+    let (address, log) = spawn_bridge(4096).await;
+    let mut client = connect(&address).await;
     client.set_map_hash(Some("5ba9b98e6deaec93".into()));
     assert_eq!(client.map_hash(), Some("5ba9b98e6deaec93"));
     client.hello(Hello::default()).await.unwrap();
@@ -714,8 +701,8 @@ async fn expected_map_hash_goes_out_in_hello() {
     assert_eq!(hello["type"], "HELLO");
     assert_eq!(hello["map_hash"], "5ba9b98e6deaec93");
 
-    let (path, log) = spawn_bridge(4096).await;
-    let mut client = connect(&path).await;
+    let (address, log) = spawn_bridge(4096).await;
+    let mut client = connect(&address).await;
     client.set_map_hash(Some("5ba9b98e6deaec93".into()));
     client
         .hello(Hello {
@@ -726,8 +713,8 @@ async fn expected_map_hash_goes_out_in_hello() {
         .unwrap();
     assert_eq!(requests(&log)[0]["map_hash"], "0123456789abcdef");
 
-    let (path, log) = spawn_bridge(4096).await;
-    let mut client = connect(&path).await;
+    let (address, log) = spawn_bridge(4096).await;
+    let mut client = connect(&address).await;
     client.hello(Hello::default()).await.unwrap();
     assert!(requests(&log)[0].get("map_hash").is_none());
 }

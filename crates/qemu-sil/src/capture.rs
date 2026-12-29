@@ -15,11 +15,11 @@ use crate::cli::{CaptureCmd, TimingArgs};
 use crate::timing;
 use anyhow::{bail, Result};
 use qsi_capture::{export_capture, measure_channel, CaptureEvent, ExportOptions, NativeHeader};
-use qsi_client::{Client, Event};
+use qsi_client::{Address, Client, Event};
 use qsi_protocol::{parse_duration_ns, parse_period_ns};
 use std::path::Path;
 
-pub(crate) async fn run(socket: &Path, cmd: CaptureCmd) -> Result<()> {
+pub(crate) async fn run(socket: &Address, cmd: CaptureCmd) -> Result<()> {
     let timing_args = TimingArgs {
         lockstep: cmd.lockstep,
         quantum: cmd.quantum.clone(),

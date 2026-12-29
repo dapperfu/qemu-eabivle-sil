@@ -6,6 +6,7 @@
 use anyhow::{bail, Context, Result};
 use clap::Parser;
 use qsi_capture::CaptureEvent;
+use qsi_client::Address;
 use qsi_protocol::parse_duration_ns;
 use qsi_test::{
     build_schedule, load_trace, run_replay, Interpolation, Lockstep, Op, ReplayMapping, Timebase,
@@ -47,7 +48,7 @@ pub struct ReplayCmd {
 }
 
 /// Run `replay`.
-pub async fn replay_cmd(socket: &Path, cmd: ReplayCmd) -> Result<()> {
+pub async fn replay_cmd(socket: &Address, cmd: ReplayCmd) -> Result<()> {
     let timebase = match cmd.timebase.as_str() {
         "simulation" => Timebase::Simulation,
         "wall" => Timebase::Wall,

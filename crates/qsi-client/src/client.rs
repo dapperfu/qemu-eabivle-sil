@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // e200 fork only. Not an upstream QEMU file.
 
-//! Unix-socket client for protocol version 2.
+//! Client for protocol version 2, on TCP or a Unix socket ([`Address`]).
 //!
 //! Every stimulus is placed in QEMU's virtual time. Host timers bound
 //! only how long the client waits for the socket (a watchdog); they never
 //! decide when anything happens on the board.
 
+use crate::address::{Address, ReadHalf, WriteHalf};
 use crate::inventory::{Inventory, Ready, ReadyError, ResolveError, Resolved};
 use qsi_protocol::{
     hello_line, reset_line, sample_line, wire_line, Continue, Drive, FaultKind, Frame, Hello,
@@ -14,11 +15,9 @@ use qsi_protocol::{
 };
 use serde_json::Value;
 use std::collections::VecDeque;
-use std::path::{Path, PathBuf};
 use std::time::Duration;
 use thiserror::Error;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::UnixStream;
 use tracing::debug;
 
 /// `E200_SIL_MAX_DEFERRED` (`include/hw/misc/e200_sil.h:32` in QEMU at
@@ -140,15 +139,15 @@ pub struct Submitted {
 }
 
 pub struct Client {
-    write: tokio::net::unix::OwnedWriteHalf,
-    read: tokio::net::unix::OwnedReadHalf,
+    write: WriteHalf,
+    read: ReadHalf,
     decoder: LineDecoder,
     decoded: VecDeque<Result<Frame, ProtocolError>>,
     seqs: SeqTracker,
     seq: i64,
     latest_t: Option<i64>,
     pending: VecDeque<Event>,
-    path: PathBuf,
+    address: Address,
     timeout: Duration,
     inventory: Option<Inventory>,
     sync: Option<Event>,
@@ -156,22 +155,21 @@ pub struct Client {
 }
 
 impl Client {
-    pub async fn connect(path: impl AsRef<Path>) -> Result<Self, Error> {
-        Self::connect_timeout(path, Duration::from_secs(5), Duration::from_secs(30)).await
+    pub async fn connect(address: &Address) -> Result<Self, Error> {
+        Self::connect_timeout(address, Duration::from_secs(5), Duration::from_secs(30)).await
     }
 
     /// `connect` bounds the wait for the socket to appear; `timeout` is
     /// the watchdog on a silent harness. Both are host time and neither
     /// times a stimulus.
     pub async fn connect_timeout(
-        path: impl AsRef<Path>,
+        address: &Address,
         connect: Duration,
         timeout: Duration,
     ) -> Result<Self, Error> {
-        let path = path.as_ref().to_path_buf();
         let deadline = tokio::time::Instant::now() + connect;
-        let stream = loop {
-            match UnixStream::connect(&path).await {
+        let (read, write) = loop {
+            match address.connect().await {
                 Ok(s) => break s,
                 Err(e) if tokio::time::Instant::now() < deadline => {
                     debug!(error = %e, "waiting for harness socket");
@@ -180,7 +178,6 @@ impl Client {
                 Err(e) => return Err(e.into()),
             }
         };
-        let (read, write) = stream.into_split();
         Ok(Self {
             write,
             read,
@@ -190,7 +187,7 @@ impl Client {
             seq: 0,
             latest_t: None,
             pending: VecDeque::new(),
-            path,
+            address: address.clone(),
             timeout,
             inventory: None,
             sync: None,
@@ -198,8 +195,8 @@ impl Client {
         })
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
+    pub fn address(&self) -> &Address {
+        &self.address
     }
 
     pub fn inventory(&self) -> Option<&Inventory> {

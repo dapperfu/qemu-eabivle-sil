@@ -4,7 +4,7 @@
 //!
 //! It is a test peer, not an implementation of the board: it speaks
 //! enough of protocol v2 (HELLO, DRIVE, SAMPLE, FAULT, WAVE square,
-//! CONTINUE, RESET) on a real Unix socket, keeps virtual time that only
+//! CONTINUE, RESET) on a real socket, keeps virtual time that only
 //! moves on CONTINUE, applies timed requests in (t, seq) order, resolves
 //! nets from strong drivers, analog drives and pull-ups, and emits
 //! OBSERVE for every change. Optional peers (an I2C target, an SPI
@@ -13,13 +13,11 @@
 // Each integration test binary uses a different subset of this module.
 #![allow(dead_code)]
 
+use qsi_client::{Address, Listener};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::UnixListener;
 use tokio::task::JoinHandle;
 
 pub const IO_UV: i64 = 3_300_000;
@@ -506,33 +504,25 @@ impl Board {
 
 /// A running fake bridge.
 pub struct Fake {
-    pub path: PathBuf,
+    pub address: Address,
     task: JoinHandle<Vec<Value>>,
 }
 
 impl Fake {
     /// Wait for the client to disconnect; every request it sent.
     pub async fn finish(self) -> Vec<Value> {
-        let log = self.task.await.unwrap();
-        let _ = std::fs::remove_file(&self.path);
-        log
+        self.task.await.unwrap()
     }
 }
 
-static NEXT: AtomicUsize = AtomicUsize::new(0);
-
-/// Start a fake bridge with these peers on a fresh socket.
+/// Start a fake bridge with these peers on a fresh port.
 pub async fn spawn(peers: Vec<Box<dyn Peer>>) -> Fake {
-    let path = std::env::temp_dir().join(format!(
-        "qsi-backend-sil-{}-{}.sock",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::SeqCst)
-    ));
-    let _ = std::fs::remove_file(&path);
-    let listener = UnixListener::bind(&path).unwrap();
+    let listener = Listener::bind(&"tcp:127.0.0.1:0".parse().unwrap())
+        .await
+        .unwrap();
+    let address = listener.address().unwrap();
     let task = tokio::spawn(async move {
-        let (stream, _) = listener.accept().await.unwrap();
-        let (read, mut write) = stream.into_split();
+        let (read, mut write) = listener.accept().await.unwrap();
         let mut lines = BufReader::new(read).lines();
         let mut board = Board::new(peers);
         let mut log = Vec::new();
@@ -552,7 +542,7 @@ pub async fn spawn(peers: Vec<Box<dyn Peer>>) -> Fake {
         }
         log
     });
-    Fake { path, task }
+    Fake { address, task }
 }
 
 /// An open-drain I2C target with 256 byte registers: the first byte of

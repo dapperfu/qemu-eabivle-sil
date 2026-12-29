@@ -25,7 +25,7 @@ fn cfg() -> SpiConfig {
 async fn setup(with_miso: bool) -> (common::Fake, SilBackend, SilSpi, Arc<Mutex<Vec<u8>>>) {
     let got = Arc::new(Mutex::new(Vec::new()));
     let fake = common::spawn(vec![Box::new(common::SpiShift::new(0xA5, got.clone()))]).await;
-    let mut lab = SilBackend::connect(SilConfig::lockstep(&fake.path, Nanos::from_ms(1)))
+    let mut lab = SilBackend::connect(SilConfig::lockstep(&fake.address, Nanos::from_ms(1)))
         .await
         .unwrap();
     let r = |lab: &SilBackend, n: &str| lab.resolve(&SignalName::parse(n).unwrap()).unwrap();

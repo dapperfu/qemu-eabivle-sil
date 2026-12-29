@@ -38,9 +38,9 @@ fn out_dir(tag: &str) -> PathBuf {
 }
 
 async fn run_file(profile: Profile, path: PathBuf, tag: &str) -> Vec<ScenarioReport> {
-    let bridge = FakeBridge::spawn(profile);
+    let bridge = FakeBridge::spawn(profile).await;
     let sc = load_scenario(&path).unwrap();
-    let mut client = Client::connect(&bridge.path).await.unwrap();
+    let mut client = Client::connect(&bridge.address).await.unwrap();
     let opts = RunOptions {
         out_dir: Some(out_dir(tag)),
     };
@@ -48,9 +48,9 @@ async fn run_file(profile: Profile, path: PathBuf, tag: &str) -> Vec<ScenarioRep
 }
 
 async fn run_text(profile: Profile, text: &str) -> Vec<ScenarioReport> {
-    let bridge = FakeBridge::spawn(profile);
+    let bridge = FakeBridge::spawn(profile).await;
     let sc = parse_scenario(text, &BTreeMap::new()).unwrap();
-    let mut client = Client::connect(&bridge.path).await.unwrap();
+    let mut client = Client::connect(&bridge.address).await.unwrap();
     run_scenario(&mut client, &sc, &RunOptions { out_dir: None }).await
 }
 
@@ -266,8 +266,8 @@ async fn junit_keeps_outcomes_apart() {
 
 #[tokio::test]
 async fn replay_plays_the_pot_sweep_in_virtual_time() {
-    let bridge = FakeBridge::spawn(Profile::default());
-    let mut client = Client::connect(&bridge.path).await.unwrap();
+    let bridge = FakeBridge::spawn(Profile::default()).await;
+    let mut client = Client::connect(&bridge.address).await.unwrap();
     let map = ReplayMapping::load(repo("examples/replay/pot_sweep_map.yaml")).unwrap();
     let trace = load_trace(repo("examples/replay/pot_sweep.csv"), &map).unwrap();
     let schedule = build_schedule(&trace, &map, None, 1_000_000).unwrap();
@@ -305,8 +305,8 @@ async fn replay_plays_the_pot_sweep_in_virtual_time() {
 
 #[tokio::test]
 async fn plant_cosimulates_a_heater_loop() {
-    let bridge = FakeBridge::spawn(Profile::default());
-    let mut client = Client::connect(&bridge.path).await.unwrap();
+    let bridge = FakeBridge::spawn(Profile::default()).await;
+    let mut client = Client::connect(&bridge.address).await.unwrap();
     let mut plant = Plant::start(&mut client, 1_000_000, &["pad:PC12", "J1-2"])
         .await
         .unwrap();

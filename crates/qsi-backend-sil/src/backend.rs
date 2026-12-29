@@ -22,7 +22,7 @@
 use crate::convert::{client_error, observations, pad_state};
 use crate::inventory;
 use qsi_capture::{measure_channel, CaptureEvent};
-use qsi_client::{Client, Event, FaultKind, Hello, Observe};
+use qsi_client::{Address, Client, Event, FaultKind, Hello, Observe};
 use qsi_hal::{
     AnalogIo, AnalogMeasurement, BackendInfo, Capability, CapabilitySet, DigitalDrive, DigitalIo,
     DigitalLevel, Edge, EndpointKind, HalError, LabBackend, Microvolts, Nanos, Observation, Owner,
@@ -31,14 +31,13 @@ use qsi_hal::{
 };
 use qsi_protocol::{Drive, Wave, WaveShape};
 use std::collections::VecDeque;
-use std::path::PathBuf;
 use std::time::Duration;
 
 /// How to reach the bridge and what to say in `HELLO`.
 #[derive(Clone, Debug)]
 pub struct SilConfig {
-    /// The harness chardev's Unix socket.
-    pub socket: PathBuf,
+    /// Where QEMU listens for the harness.
+    pub socket: Address,
     /// The `HELLO` to send.
     pub hello: Hello,
     /// Host time to wait for the socket to appear (a connection timeout,
@@ -54,10 +53,12 @@ impl SilConfig {
     /// ```
     /// use qsi_backend_sil::SilConfig;
     /// use qsi_hal::Nanos;
-    /// let c = SilConfig::lockstep("/tmp/sil.sock", Nanos::from_ms(1));
+    /// use qsi_client::Address;
+    /// let qemu: Address = "tcp:127.0.0.1:5744".parse().unwrap();
+    /// let c = SilConfig::lockstep(qemu, Nanos::from_ms(1));
     /// assert_eq!(c.hello.quantum_ns, Some(1_000_000));
     /// ```
-    pub fn lockstep(socket: impl Into<PathBuf>, quantum: Nanos) -> Self {
+    pub fn lockstep(socket: impl Into<Address>, quantum: Nanos) -> Self {
         Self {
             socket: socket.into(),
             hello: Hello::lockstep(quantum.as_ns()),
@@ -69,10 +70,11 @@ impl SilConfig {
     /// A free-running session.
     ///
     /// ```
-    /// let c = qsi_backend_sil::SilConfig::free("/tmp/sil.sock");
+    /// let qemu: qsi_client::Address = "tcp:127.0.0.1:5744".parse().unwrap();
+    /// let c = qsi_backend_sil::SilConfig::free(qemu);
     /// assert_eq!(c.hello.mode.as_deref(), Some("free"));
     /// ```
-    pub fn free(socket: impl Into<PathBuf>) -> Self {
+    pub fn free(socket: impl Into<Address>) -> Self {
         Self {
             socket: socket.into(),
             hello: Hello::default(),

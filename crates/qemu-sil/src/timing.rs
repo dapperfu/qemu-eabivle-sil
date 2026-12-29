@@ -12,9 +12,8 @@
 
 use crate::cli::TimingArgs;
 use anyhow::{Context, Result};
-use qsi_client::{Action, Client, Hello, Schedule, Submitted};
+use qsi_client::{Action, Address, Client, Hello, Schedule, Submitted};
 use qsi_protocol::parse_duration_ns;
-use std::path::Path;
 
 /// Default lockstep quantum, as the bridge's own default (1 ms).
 const DEFAULT_QUANTUM_NS: i64 = 1_000_000;
@@ -48,7 +47,7 @@ pub(crate) fn hello(timing: &TimingArgs, batch: bool) -> Result<Hello> {
     Ok(hello)
 }
 
-pub(crate) async fn connect(socket: &Path, hello: Hello) -> Result<Client> {
+pub(crate) async fn connect(socket: &Address, hello: Hello) -> Result<Client> {
     let mut client = crate::connect_client(socket).await?;
     client.hello(hello).await?;
     Ok(client)
@@ -67,7 +66,7 @@ pub(crate) async fn play(
         Err(qsi_client::Error::Timeout) if !client.is_lockstep() => Err(anyhow::anyhow!(
             "virtual time did not reach {} ns: the machine is not running. A lockstep \
              session leaves it paused when it disconnects (e200-sil.rst, Disconnecting); \
-             use --lockstep, or resume it with `qemu-sil --qmp PATH qmp cont`",
+             use --lockstep, or resume it with `qemu-sil --qmp ADDRESS qmp cont`",
             submitted.end_ns
         )),
         Err(e) => Err(e).context("waiting in virtual time for the schedule to finish"),

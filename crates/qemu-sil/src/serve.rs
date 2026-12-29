@@ -6,48 +6,54 @@
 //! session and multiplexes drive, get, capture, release, time and run.
 
 use anyhow::{bail, Context, Result};
-use qsi_client::{Client, DigitalState, Hello};
+use qsi_client::{Address, Client, DigitalState, Hello, Listener, ReadHalf, WriteHalf};
 use qsi_protocol::parse_duration_ns;
 use serde_json::{json, Value};
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::Mutex;
+
+#[cfg(unix)]
+const DEFAULT_LISTEN: &str = "/tmp/sil-serve.sock";
+#[cfg(not(unix))]
+const DEFAULT_LISTEN: &str = "tcp:127.0.0.1:5745";
 
 /// Serve arguments.
 #[derive(Debug, clap::Parser)]
 pub struct ServeCmd {
-    /// Unix socket clients connect to.
-    #[arg(long, default_value = "/tmp/sil-serve.sock")]
-    pub listen: PathBuf,
+    /// Where clients connect: tcp:127.0.0.1:PORT (0 picks a free port),
+    /// or a Unix socket as unix:PATH or PATH.
+    #[arg(long, value_name = "ADDRESS", default_value = DEFAULT_LISTEN)]
+    pub listen: Address,
 }
 
 /// Run the multiplexer until the process is killed.
-pub async fn run(qemu_socket: &Path, cmd: ServeCmd) -> Result<()> {
-    let mut hello = Hello::default();
-    hello.map_hash = crate::map_hash();
-    hello.on_disconnect = Some("hold".into());
+// Implements: SRS110
+pub async fn run(qemu_socket: &Address, cmd: ServeCmd) -> Result<()> {
+    let hello = Hello {
+        map_hash: crate::map_hash(),
+        on_disconnect: Some("hold".into()),
+        ..Hello::default()
+    };
     let mut client = crate::connect_client(qemu_socket).await?;
     client.hello(hello).await?;
     let client = Arc::new(Mutex::new(client));
-    let _ = std::fs::remove_file(&cmd.listen);
-    let listener = UnixListener::bind(&cmd.listen)
-        .with_context(|| format!("bind {}", cmd.listen.display()))?;
-    eprintln!("serve listening on {}", cmd.listen.display());
+    let listener = Listener::bind(&cmd.listen)
+        .await
+        .with_context(|| format!("bind {}", cmd.listen))?;
+    eprintln!("serve listening on {}", listener.address()?);
     loop {
-        let (stream, _) = listener.accept().await?;
+        let (reader, writer) = listener.accept().await?;
         let client = Arc::clone(&client);
         tokio::spawn(async move {
-            if let Err(err) = handle(stream, client).await {
+            if let Err(err) = handle(reader, writer, client).await {
                 eprintln!("serve client: {err:#}");
             }
         });
     }
 }
 
-async fn handle(stream: UnixStream, client: Arc<Mutex<Client>>) -> Result<()> {
-    let (reader, mut writer) = stream.into_split();
+async fn handle(reader: ReadHalf, mut writer: WriteHalf, client: Arc<Mutex<Client>>) -> Result<()> {
     let mut lines = BufReader::new(reader).lines();
     while let Some(line) = lines.next_line().await? {
         if line.trim().is_empty() {
@@ -160,11 +166,11 @@ fn first_net(client: &Client) -> Result<String> {
 }
 
 /// Send one JSON-RPC line to serve and return the reply.
-pub async fn call(path: &Path, req: Value) -> Result<Value> {
-    let stream = UnixStream::connect(path)
+pub async fn call(serve: &Address, req: Value) -> Result<Value> {
+    let (reader, mut writer) = serve
+        .connect()
         .await
-        .with_context(|| format!("connect serve {}", path.display()))?;
-    let (reader, mut writer) = stream.into_split();
+        .with_context(|| format!("connect serve {serve}"))?;
     writer.write_all(req.to_string().as_bytes()).await?;
     writer.write_all(b"\n").await?;
     let mut lines = BufReader::new(reader).lines();
@@ -189,7 +195,7 @@ pub async fn call(path: &Path, req: Value) -> Result<Value> {
 mod tests {
     use super::*;
 
-    /// Verifies: SRS094
+    /// Verifies: SRS110
     #[test]
     fn unknown_op_is_named() {
         let err = tokio::runtime::Builder::new_current_thread()

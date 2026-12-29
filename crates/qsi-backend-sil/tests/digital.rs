@@ -15,7 +15,7 @@ use qsi_hal::{
 
 async fn lockstep() -> (common::Fake, SilBackend) {
     let fake = common::spawn(Vec::new()).await;
-    let lab = SilBackend::connect(SilConfig::lockstep(&fake.path, Nanos::from_ms(1)))
+    let lab = SilBackend::connect(SilConfig::lockstep(&fake.address, Nanos::from_ms(1)))
         .await
         .unwrap();
     (fake, lab)
@@ -267,7 +267,7 @@ async fn button_press_and_reset() {
 #[tokio::test]
 async fn free_session_gates_lockstep_only_operations() {
     let fake = common::spawn(Vec::new()).await;
-    let mut lab = SilBackend::connect(SilConfig::free(&fake.path))
+    let mut lab = SilBackend::connect(SilConfig::free(&fake.address))
         .await
         .unwrap();
     let caps = lab.capabilities().clone();

@@ -4,24 +4,22 @@
 //! A small QMP client for machine lifecycle. Pin traffic does not use it.
 
 use serde_json::{json, Value};
-use std::path::Path;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::UnixStream;
 
+use crate::address::{Address, ReadHalf, WriteHalf};
 use crate::Error;
 
 pub struct Qmp {
-    write: tokio::net::unix::OwnedWriteHalf,
-    read: BufReader<tokio::net::unix::OwnedReadHalf>,
+    write: WriteHalf,
+    read: BufReader<ReadHalf>,
     id: u64,
     timeout: Duration,
 }
 
 impl Qmp {
-    pub async fn connect(path: &Path) -> Result<Self, Error> {
-        let stream = UnixStream::connect(path).await?;
-        let (read, write) = stream.into_split();
+    pub async fn connect(address: &Address) -> Result<Self, Error> {
+        let (read, write) = address.connect().await?;
         let mut qmp = Self {
             write,
             read: BufReader::new(read),
@@ -82,10 +80,18 @@ impl Qmp {
     }
 
     pub async fn quit(&mut self) -> Result<(), Error> {
-        // QEMU closes the socket as it exits; either a return or EOF is success.
+        // QEMU closes the socket as it exits: a return, EOF or, on Windows, a
+        // reset is success.
         match self.execute("quit", None).await {
             Ok(_) => Ok(()),
-            Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => Ok(()),
+            Err(Error::Io(e))
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::UnexpectedEof | std::io::ErrorKind::ConnectionReset
+                ) =>
+            {
+                Ok(())
+            }
             Err(Error::Closed) => Ok(()),
             Err(e) => Err(e),
         }

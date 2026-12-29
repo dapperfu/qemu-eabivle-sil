@@ -5,10 +5,12 @@
 //! Not an upstream QEMU file. Pin traffic uses the harness chardev;
 //! [`qmp::Qmp`] is only for machine lifecycle.
 
+mod address;
 mod client;
 mod inventory;
 mod qmp;
 
+pub use address::{Address, Listener, ReadHalf, WriteHalf};
 pub use client::{Client, DigitalState, Error, Event, Submitted, DEFAULT_MAX_DEFERRED};
 pub use inventory::{
     Conn, Endpoint, Inventory, Pad, Part, Ready, ReadyError, ResolveError, Resolved, Unsupported,

@@ -8,12 +8,10 @@ use qsi_can::{
     run_bridge, BridgeConfig, CanFrame, Direction, FramePort, Node, NodeConfig, NodeEvent, Timing,
     Waveform,
 };
-use qsi_client::{Client, Hello};
+use qsi_client::{Client, Hello, Listener};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
-use std::path::PathBuf;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::UnixListener;
 
 const TX: &str = "net:PB0";
 const RX: &str = "net:PB1";
@@ -54,12 +52,11 @@ fn ready(seq: i64, reference: i64, quantum: i64) -> Value {
 
 /// Serve one harness session. Returns what the controller saw.
 async fn machine(
-    listener: UnixListener,
+    listener: Listener,
     mut controller: Node,
     to_send: Vec<CanFrame>,
 ) -> Vec<NodeEvent> {
-    let (stream, _) = listener.accept().await.unwrap();
-    let (read, mut write) = stream.into_split();
+    let (read, mut write) = listener.accept().await.unwrap();
     let mut lines = BufReader::new(read).lines();
     let mut rx_pad = Waveform::new(true);
     let mut tx_level = true;
@@ -126,10 +123,6 @@ async fn machine(
     events
 }
 
-fn socket_path(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("qsi-can-{name}-{}.sock", std::process::id()))
-}
-
 fn frames(texts: &[&str]) -> Vec<CanFrame> {
     texts.iter().map(|t| CanFrame::parse(t).unwrap()).collect()
 }
@@ -140,9 +133,10 @@ fn frames(texts: &[&str]) -> Vec<CanFrame> {
 async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {
     let timing = Timing::new(500_000, 750).unwrap();
     let quantum = timing.bit_ns / 8;
-    let path = socket_path("duplex");
-    let _ = std::fs::remove_file(&path);
-    let listener = UnixListener::bind(&path).unwrap();
+    let listener = Listener::bind(&"tcp:127.0.0.1:0".parse().unwrap())
+        .await
+        .unwrap();
+    let address = listener.address().unwrap();
     let from_controller = frames(&["100#C0FFEE", "1ABCDEF0#0102030405060708"]);
     let from_host = frames(&["123#DEADBEEF", "7FF#", "200#R3"]);
     let server = tokio::spawn(machine(
@@ -151,7 +145,7 @@ async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {
         from_controller.clone(),
     ));
 
-    let mut client = Client::connect(&path).await.unwrap();
+    let mut client = Client::connect(&address).await.unwrap();
     client.hello(Hello::lockstep(quantum)).await.unwrap();
     let mut port = Port {
         inbound: from_host.iter().copied().collect(),
@@ -173,7 +167,6 @@ async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {
     .unwrap();
     drop(client);
     let events = server.await.unwrap();
-    let _ = std::fs::remove_file(&path);
 
     let mut got: Vec<CanFrame> = events
         .iter()
@@ -212,15 +205,16 @@ async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {
 #[tokio::test]
 async fn a_loop_delay_shorter_than_the_quantum_is_refused() {
     let timing = Timing::new(500_000, 750).unwrap();
-    let path = socket_path("refuse");
-    let _ = std::fs::remove_file(&path);
-    let listener = UnixListener::bind(&path).unwrap();
+    let listener = Listener::bind(&"tcp:127.0.0.1:0".parse().unwrap())
+        .await
+        .unwrap();
+    let address = listener.address().unwrap();
     let server = tokio::spawn(machine(
         listener,
         Node::new(NodeConfig::new(timing), 0),
         Vec::new(),
     ));
-    let mut client = Client::connect(&path).await.unwrap();
+    let mut client = Client::connect(&address).await.unwrap();
     client.hello(Hello::lockstep(500)).await.unwrap();
     let mut port = Port {
         inbound: VecDeque::new(),
@@ -242,5 +236,4 @@ async fn a_loop_delay_shorter_than_the_quantum_is_refused() {
         .contains("shorter than the lockstep quantum"));
     drop(client);
     server.await.unwrap();
-    let _ = std::fs::remove_file(&path);
 }

@@ -1,7 +1,7 @@
 // e200 fork only. Not an upstream QEMU file.
 
 //! A simulated peer for end-to-end tests: a fake `e200-sil-bridge` on a
-//! Unix socket that speaks protocol version 2 in lockstep mode
+//! local TCP port that speaks protocol version 2 in lockstep mode
 //! (`docs/system/ppc/e200-sil.rst`) and plays a small firmware model in
 //! virtual time. It is a test peer only, never a substitute for QEMU.
 //!
@@ -19,12 +19,10 @@
 
 #![allow(dead_code)]
 
+use qsi_client::{Address, Listener};
 use serde_json::{json, Map, Value};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::UnixListener;
 
 pub const PWM_PERIOD_NS: i64 = 10_000_000;
 pub const BLINK_NS: i64 = 50_000_000;
@@ -550,23 +548,20 @@ impl Peer {
     }
 }
 
-static COUNTER: AtomicUsize = AtomicUsize::new(0);
-
-/// A fake bridge listening on a fresh socket. Serves one connection.
+/// A fake bridge listening on a fresh port. Serves one connection.
 pub struct FakeBridge {
-    pub path: PathBuf,
+    pub address: Address,
     pub handle: tokio::task::JoinHandle<Vec<String>>,
 }
 
 impl FakeBridge {
-    pub fn spawn(profile: Profile) -> Self {
-        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-        let path = std::env::temp_dir().join(format!("qsi-fake-{}-{n}.sock", std::process::id()));
-        let _ = std::fs::remove_file(&path);
-        let listener = UnixListener::bind(&path).expect("bind fake bridge");
+    pub async fn spawn(profile: Profile) -> Self {
+        let listener = Listener::bind(&"tcp:127.0.0.1:0".parse().unwrap())
+            .await
+            .expect("bind fake bridge");
+        let address = listener.address().unwrap();
         let handle = tokio::spawn(async move {
-            let (stream, _) = listener.accept().await.expect("accept");
-            let (r, mut w) = stream.into_split();
+            let (r, mut w) = listener.accept().await.expect("accept");
             let mut lines = BufReader::new(r).lines();
             let mut peer = Peer::new(profile);
             while let Ok(Some(line)) = lines.next_line().await {
@@ -581,12 +576,6 @@ impl FakeBridge {
             }
             peer.log
         });
-        Self { path, handle }
-    }
-}
-
-impl Drop for FakeBridge {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
+        Self { address, handle }
     }
 }

@@ -3,6 +3,7 @@
 
 use crate::endpoint::parse_endpoint;
 use crate::HarnessError;
+use qsi_client::Address;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -28,8 +29,11 @@ pub enum OnContention {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum OnDisconnect {
+    /// Let go of the pins. A lockstep machine also stops, by itself.
     Halt,
+    /// Let go of the pins.
     Release,
+    /// Leave the pins driven as they are.
     Ignore,
 }
 
@@ -93,11 +97,18 @@ impl Default for SimulationConfig {
 pub struct ControllerConfig {
     pub machine: String,
     pub firmware: PathBuf,
-    /// Attach to an already-running QEMU SIL socket instead of spawning.
+    /// Attach to a QEMU that already listens here (`tcp:HOST:PORT` or a
+    /// Unix socket) instead of starting one.
     #[serde(default)]
-    pub socket: Option<PathBuf>,
+    pub socket: Option<Address>,
+    /// QMP of the attached QEMU. Without it there is no reset or quit.
     #[serde(default)]
-    pub qmp: Option<PathBuf>,
+    pub qmp: Option<Address>,
+    /// The board's netlist hash, READY's `map_hash`. QEMU refuses the
+    /// session when the board has another one. With `mode: fixed_step` it
+    /// also starts QEMU in strict mode.
+    #[serde(default)]
+    pub map_hash: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

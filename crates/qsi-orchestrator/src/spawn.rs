@@ -4,15 +4,22 @@
 use crate::can_iface::require_socketcan_up;
 use crate::status::{ControllerState, ControllerStatus};
 use crate::OrchestratorError;
-use qsi_client::{Client, Qmp};
+use qsi_client::{Address, Client, Qmp};
 use qsi_harness::{BusType, HarnessConfig, SimulationMode};
 use qsi_protocol::Hello;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::time::sleep;
 use tracing::{info, warn};
+
+/// How long a QEMU may take to listen.
+const START: Duration = Duration::from_secs(15);
+/// The watchdog on a harness that has gone silent.
+const REPLY: Duration = Duration::from_secs(30);
+/// Another program can take a free port before QEMU does.
+const PORT_ATTEMPTS: usize = 3;
 
 /// Runtime directory layout for one harness instance.
 #[derive(Clone, Debug)]
@@ -33,7 +40,7 @@ impl RuntimePaths {
             })
             .collect();
         Self {
-            root: PathBuf::from(format!("/tmp/qemu-harness/{safe}")),
+            root: std::env::temp_dir().join("qemu-harness").join(safe),
         }
     }
 
@@ -41,87 +48,73 @@ impl RuntimePaths {
         self.root.join(id)
     }
 
-    pub fn sil_socket(&self, id: &str) -> PathBuf {
-        self.controller_dir(id).join("sil.sock")
-    }
-
-    pub fn qmp_socket(&self, id: &str) -> PathBuf {
-        self.controller_dir(id).join("qmp.sock")
+    /// What QEMU prints: why it did not start, above all.
+    pub fn qemu_log(&self, id: &str) -> PathBuf {
+        self.controller_dir(id).join("qemu.log")
     }
 }
 
-/// QEMU executable: `QEMU_BIN` or `qemu-system-ppc`.
+/// QEMU executable: `QEMU_BIN` or `qemu-system-e200`, the one with the boards.
 pub fn qemu_bin() -> PathBuf {
     std::env::var_os("QEMU_BIN")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("qemu-system-ppc"))
+        .unwrap_or_else(|| PathBuf::from("qemu-system-e200"))
+}
+
+/// QEMU can hold the machine until a harness names the right board, but
+/// only in lockstep, and only for a harness that knows the netlist hash.
+fn strict(cfg: &HarnessConfig, map_hash: Option<&String>) -> bool {
+    cfg.simulation.mode == SimulationMode::FixedStep && map_hash.is_some()
 }
 
 /// Build argv for one owned QEMU controller.
 // Implements: SRS067
+// Implements: SRS111
 pub fn build_qemu_argv(
     cfg: &HarnessConfig,
     controller_id: &str,
-    sil: &Path,
-    qmp: &Path,
+    sil: &Address,
+    qmp: &Address,
 ) -> Result<Vec<String>, OrchestratorError> {
     let c = cfg.controllers.get(controller_id).ok_or_else(|| {
         OrchestratorError::Message(format!("unknown controller `{controller_id}`"))
     })?;
     let firmware = c.firmware.to_string_lossy().into_owned();
-    let machine = &c.machine;
-    let sil_id = "sil";
-    let mut args = vec![
+    let mut machine = format!("{},sil={}", c.machine, sil.qemu_value());
+    if strict(cfg, c.map_hash.as_ref()) {
+        machine.push_str(",sil-strict=on");
+    }
+    // QEMU joins the interface by its name: SocketCAN on Linux, vcan-rs on
+    // Windows.
+    for bus in cfg.buses.values() {
+        if bus.bus_type != BusType::Socketcan {
+            continue;
+        }
+        for ep in &bus.endpoints {
+            let parsed = qsi_harness::parse_endpoint(ep)?;
+            if parsed.controller != controller_id {
+                continue;
+            }
+            if let qsi_harness::EndpointKind::Can { index } = parsed.kind {
+                machine.push_str(&format!(
+                    ",canbus{index}={}",
+                    bus.interface.replace(',', ",,")
+                ));
+            }
+        }
+    }
+    Ok(vec![
         "-M".into(),
-        format!("{machine},sil={sil_id},sil-strict=on"),
-        "-chardev".into(),
-        format!(
-            "socket,id={sil_id},path={},server=on,wait=off",
-            sil.display()
-        ),
+        machine,
         "-qmp".into(),
-        format!("unix:{},server=on,wait=off", qmp.display()),
+        format!("{},server=on,wait=off", qmp.qemu_value()),
         "-icount".into(),
         "shift=4,sleep=off".into(),
         "-display".into(),
         "none".into(),
         "-kernel".into(),
         firmware,
-    ];
-
-    // Attach SocketCAN objects for buses that list this controller.
-    for (bus_id, bus) in &cfg.buses {
-        if bus.bus_type != BusType::Socketcan {
-            continue;
-        }
-        let mut attached = false;
-        for ep in &bus.endpoints {
-            let parsed = qsi_harness::parse_endpoint(ep)?;
-            if parsed.controller == controller_id {
-                if let qsi_harness::EndpointKind::Can { index } = parsed.kind {
-                    let canbus = format!("canbus_{bus_id}");
-                    let host = format!("hostcan_{bus_id}_{controller_id}");
-                    args.push("-object".into());
-                    args.push(format!("can-bus,id={canbus}"));
-                    args.push("-object".into());
-                    args.push(format!(
-                        "can-host-socketcan,id={host},if={},canbus={canbus}",
-                        bus.interface
-                    ));
-                    // Machine-specific FlexCAN attach: common e200 fork pattern.
-                    args.push("-global".into());
-                    args.push(format!("mpc57xx-flexcan.canbus{index}={canbus}"));
-                    attached = true;
-                    break;
-                }
-            }
-        }
-        if !attached {
-            continue;
-        }
-    }
-
-    Ok(args)
+    ])
 }
 
 pub struct ControllerHandle {
@@ -130,8 +123,9 @@ pub struct ControllerHandle {
     pub child: Option<Child>,
     pub client: Option<Client>,
     pub qmp: Option<Qmp>,
-    pub sil_socket: PathBuf,
-    pub qmp_socket: PathBuf,
+    /// Unknown when QEMU never listened.
+    pub sil: Option<Address>,
+    pub qmp_address: Option<Address>,
     pub state: ControllerState,
     pub detail: Option<String>,
 }
@@ -143,8 +137,8 @@ impl ControllerHandle {
             id: self.id.clone(),
             state: self.state,
             pid,
-            sil_socket: self.sil_socket.clone(),
-            qmp_socket: self.qmp_socket.clone(),
+            sil: self.sil.clone(),
+            qmp: self.qmp_address.clone(),
             owned: self.owned,
             detail: self.detail.clone(),
         }
@@ -190,33 +184,32 @@ impl Orchestrator {
         std::fs::create_dir_all(&self.paths.root)?;
 
         let ids: Vec<String> = self.cfg.controllers.keys().cloned().collect();
+        let mut failed = Vec::new();
         for id in ids {
             match self.start_one(&id).await {
                 Ok(()) => {}
                 Err(e) => {
                     warn!(controller = %id, error = %e, "controller failed to start");
-                    if let Some(h) = self.controllers.get_mut(&id) {
-                        h.mark_failed(e.to_string());
-                    } else {
-                        let sil = self.paths.sil_socket(&id);
-                        let qmp = self.paths.qmp_socket(&id);
-                        self.controllers.insert(
-                            id.clone(),
-                            ControllerHandle {
-                                id: id.clone(),
-                                owned: true,
-                                child: None,
-                                client: None,
-                                qmp: None,
-                                sil_socket: sil,
-                                qmp_socket: qmp,
-                                state: ControllerState::Failed,
-                                detail: Some(e.to_string()),
-                            },
-                        );
-                    }
+                    failed.push((id, e.to_string()));
                 }
             }
+        }
+        for (id, detail) in failed {
+            let c = &self.cfg.controllers[&id];
+            self.controllers.insert(
+                id.clone(),
+                ControllerHandle {
+                    id,
+                    owned: c.socket.is_none(),
+                    child: None,
+                    client: None,
+                    qmp: None,
+                    sil: c.socket.clone(),
+                    qmp_address: c.qmp.clone(),
+                    state: ControllerState::Failed,
+                    detail: Some(detail),
+                },
+            );
         }
         Ok(())
     }
@@ -228,59 +221,87 @@ impl Orchestrator {
             .get(id)
             .cloned()
             .ok_or_else(|| OrchestratorError::Message(format!("unknown controller `{id}`")))?;
-        let dir = self.paths.controller_dir(id);
-        std::fs::create_dir_all(&dir)?;
+        if let Some(sil) = c.socket {
+            let client = wait_connect_sil(&sil, None).await?;
+            let handle = self.session(id, client, sil, c.qmp).await?;
+            self.controllers.insert(id.to_string(), handle);
+            return Ok(());
+        }
 
-        let (sil, qmp, owned, child) = if let Some(sock) = &c.socket {
-            let qmp_path = c.qmp.clone().unwrap_or_else(|| self.paths.qmp_socket(id));
-            (sock.clone(), qmp_path, false, None)
-        } else {
-            let sil = self.paths.sil_socket(id);
-            let qmp = self.paths.qmp_socket(id);
-            let _ = std::fs::remove_file(&sil);
-            let _ = std::fs::remove_file(&qmp);
-            let argv = build_qemu_argv(&self.cfg, id, &sil, &qmp)?;
-            let bin = qemu_bin();
-            info!(controller = %id, ?bin, ?argv, "spawning QEMU");
-            let mut cmd = Command::new(&bin);
-            cmd.args(&argv)
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null());
-            let child = cmd.spawn().map_err(|e| {
+        std::fs::create_dir_all(self.paths.controller_dir(id))?;
+        let mut attempt = 1;
+        loop {
+            let [sil, qmp] = Address::free_tcp()?;
+            let mut child = self.spawn(id, &sil, &qmp)?;
+            let started = match wait_connect_sil(&sil, Some(&mut child)).await {
+                Ok(client) => self.session(id, client, sil, Some(qmp)).await,
+                Err(e) => Err(e),
+            };
+            match started {
+                Ok(mut handle) => {
+                    handle.owned = true;
+                    handle.child = Some(child);
+                    self.controllers.insert(id.to_string(), handle);
+                    return Ok(());
+                }
+                Err(e) => {
+                    // Nobody else would stop it.
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    let said = last_line(&self.paths.qemu_log(id));
+                    if attempt < PORT_ATTEMPTS && port_taken(&said) {
+                        warn!(controller = %id, said, "port taken; trying others");
+                        attempt += 1;
+                        continue;
+                    }
+                    return Err(if said.is_empty() {
+                        e
+                    } else {
+                        OrchestratorError::Message(format!("{e}; QEMU: {said}"))
+                    });
+                }
+            }
+        }
+    }
+
+    fn spawn(&self, id: &str, sil: &Address, qmp: &Address) -> Result<Child, OrchestratorError> {
+        let argv = build_qemu_argv(&self.cfg, id, sil, qmp)?;
+        let bin = qemu_bin();
+        info!(controller = %id, ?bin, ?argv, "spawning QEMU");
+        let log = std::fs::File::create(self.paths.qemu_log(id))?;
+        Command::new(&bin)
+            .args(&argv)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(log)
+            .spawn()
+            .map_err(|e| {
                 OrchestratorError::Message(format!(
-                    "failed to spawn {}: {e} (set QEMU_BIN to the e200 qemu-system-ppc)",
+                    "failed to spawn {}: {e} (set QEMU_BIN to the e200 fork's qemu-system-e200)",
                     bin.display()
                 ))
-            })?;
-            (sil, qmp, true, Some(child))
-        };
+            })
+    }
 
-        let mut handle = ControllerHandle {
-            id: id.to_string(),
-            owned,
-            child,
-            client: None,
-            qmp: None,
-            sil_socket: sil.clone(),
-            qmp_socket: qmp.clone(),
-            state: ControllerState::Starting,
-            detail: None,
-        };
-
-        // Wait for the SIL socket to appear, then HELLO.
-        let client = wait_connect_sil(&sil, Duration::from_secs(15)).await?;
-        let mut client = client;
+    /// HELLO and QMP on a connection to a QEMU, whoever started it.
+    async fn session(
+        &self,
+        id: &str,
+        mut client: Client,
+        sil: Address,
+        qmp_address: Option<Address>,
+    ) -> Result<ControllerHandle, OrchestratorError> {
+        let on_disconnect = Some(on_disconnect_wire(&self.cfg));
         let hello = match self.cfg.simulation.mode {
             SimulationMode::FixedStep => Hello {
                 mode: Some("lockstep".into()),
                 quantum_ns: Some(self.cfg.simulation.quantum_ns),
-                on_disconnect: Some(on_disconnect_wire(&self.cfg)),
+                on_disconnect,
                 ..Hello::default()
             },
             SimulationMode::Free => Hello {
                 mode: Some("free".into()),
-                on_disconnect: Some(on_disconnect_wire(&self.cfg)),
+                on_disconnect,
                 ..Hello::default()
             },
             SimulationMode::Event => {
@@ -289,20 +310,29 @@ impl Orchestrator {
                 ));
             }
         };
+        client.set_map_hash(self.cfg.controllers[id].map_hash.clone());
         client.hello(hello).await?;
-        let qmp_client = match Qmp::connect(&qmp).await {
-            Ok(q) => Some(q),
-            Err(e) => {
-                warn!(controller = %id, error = %e, "QMP connect failed; lifecycle limited");
-                None
-            }
+        let qmp = match &qmp_address {
+            None => None,
+            Some(address) => match Qmp::connect(address).await {
+                Ok(q) => Some(q),
+                Err(e) => {
+                    warn!(controller = %id, error = %e, "QMP connect failed; lifecycle limited");
+                    None
+                }
+            },
         };
-
-        handle.client = Some(client);
-        handle.qmp = qmp_client;
-        handle.state = ControllerState::Running;
-        self.controllers.insert(id.to_string(), handle);
-        Ok(())
+        Ok(ControllerHandle {
+            id: id.to_string(),
+            owned: false,
+            child: None,
+            client: Some(client),
+            qmp,
+            sil: Some(sil),
+            qmp_address,
+            state: ControllerState::Running,
+            detail: None,
+        })
     }
 
     pub fn ps(&self) -> Vec<ControllerStatus> {
@@ -392,36 +422,128 @@ impl Orchestrator {
     }
 }
 
+/// QEMU knows `release` and `hold`. A lockstep machine stops by itself when
+/// the harness goes, which is what `halt` adds to `release`.
 fn on_disconnect_wire(cfg: &HarnessConfig) -> String {
     match cfg.simulation.on_disconnect {
-        qsi_harness::OnDisconnect::Halt => "halt".into(),
-        qsi_harness::OnDisconnect::Release => "release".into(),
-        qsi_harness::OnDisconnect::Ignore => "ignore".into(),
+        qsi_harness::OnDisconnect::Halt | qsi_harness::OnDisconnect::Release => "release".into(),
+        qsi_harness::OnDisconnect::Ignore => "hold".into(),
     }
 }
 
-async fn wait_connect_sil(path: &Path, budget: Duration) -> Result<Client, OrchestratorError> {
-    let start = std::time::Instant::now();
+/// Connect once QEMU listens. Gives up at once when @child has exited: then
+/// whoever answers on the port is not our QEMU.
+async fn wait_connect_sil(
+    sil: &Address,
+    mut child: Option<&mut Child>,
+) -> Result<Client, OrchestratorError> {
+    let start = Instant::now();
     loop {
-        match Client::connect(path).await {
-            Ok(c) => return Ok(c),
-            Err(e) => {
-                if start.elapsed() >= budget {
-                    return Err(OrchestratorError::Message(format!(
-                        "timed out waiting for SIL socket {}: {e}",
-                        path.display()
-                    )));
-                }
-                sleep(Duration::from_millis(50)).await;
+        let connected = Client::connect_timeout(sil, Duration::ZERO, REPLY).await;
+        if let Some(child) = child.as_mut() {
+            if let Some(status) = child.try_wait()? {
+                return Err(OrchestratorError::Message(format!(
+                    "QEMU exited with {status} before it listened on {sil}"
+                )));
             }
         }
+        match connected {
+            Ok(c) => return Ok(c),
+            Err(e) if start.elapsed() >= START => {
+                return Err(OrchestratorError::Message(format!(
+                    "timed out waiting for the SIL at {sil}: {e}"
+                )));
+            }
+            Err(_) => sleep(Duration::from_millis(50)).await,
+        }
     }
+}
+
+/// The last thing QEMU printed, or nothing.
+fn last_line(log: &Path) -> String {
+    std::fs::read(log)
+        .map(|text| {
+            String::from_utf8_lossy(&text)
+                .lines()
+                .map(str::trim)
+                .rfind(|line| !line.is_empty())
+                .unwrap_or_default()
+                .to_string()
+        })
+        .unwrap_or_default()
+}
+
+/// QEMU says `cannot listen on` for the SIL and `Failed to find an available
+/// port` for QMP.
+fn port_taken(said: &str) -> bool {
+    said.contains("cannot listen on") || said.contains("available port")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use qsi_harness::validate_harness;
+
+    fn addresses() -> [Address; 2] {
+        ["tcp:127.0.0.1:5744", "tcp:127.0.0.1:5746"].map(|a| a.parse().unwrap())
+    }
+
+    /// The value of -M for `ecu_a` of a config with these parts.
+    fn machine(simulation: &str, controller: &str, rest: &str) -> String {
+        let yaml = format!(
+            "version: 1\nname: demo\nsimulation:\n  {simulation}\ncontrollers:\n  ecu_a:\n    \
+             machine: devkit-mpc5744p\n    firmware: a.elf\n{controller}{rest}"
+        );
+        let cfg: HarnessConfig = serde_yaml::from_str(&yaml).unwrap();
+        validate_harness(&cfg).unwrap();
+        let [sil, qmp] = addresses();
+        let argv = build_qemu_argv(&cfg, "ecu_a", &sil, &qmp).unwrap();
+        assert_eq!(argv[0], "-M");
+        argv[1].clone()
+    }
+
+    #[test]
+    fn strict_needs_lockstep_and_the_hash() {
+        let hash = "    map_hash: 5ba9b98e6deaec93\n";
+        assert_eq!(
+            machine("mode: fixed_step", hash, ""),
+            "devkit-mpc5744p,sil=tcp:127.0.0.1:5744,sil-strict=on"
+        );
+        // QEMU refuses these in strict mode.
+        for (mode, hash) in [("fixed_step", ""), ("free", hash), ("free", "")] {
+            assert_eq!(
+                machine(&format!("mode: {mode}"), hash, ""),
+                "devkit-mpc5744p,sil=tcp:127.0.0.1:5744"
+            );
+        }
+    }
+
+    // Verifies: SRS111
+    // Verifies: STD111
+    #[test]
+    fn a_bus_joins_its_interface_by_name() {
+        let buses = "buses:\n  b:\n    type: socketcan\n    interface: vcan0\n    \
+                     endpoints: [\"ecu_a:can1\"]\n";
+        assert_eq!(
+            machine("mode: free", "", buses),
+            "devkit-mpc5744p,sil=tcp:127.0.0.1:5744,canbus1=vcan0"
+        );
+    }
+
+    #[test]
+    fn on_disconnect_uses_the_words_qemu_knows() {
+        for (ours, qemu) in [
+            ("halt", "release"),
+            ("release", "release"),
+            ("ignore", "hold"),
+        ] {
+            let cfg: HarnessConfig = serde_yaml::from_str(&format!(
+                "version: 1\nname: demo\nsimulation:\n  mode: free\n  on_disconnect: {ours}\ncontrollers: {{}}\n"
+            ))
+            .unwrap();
+            assert_eq!(on_disconnect_wire(&cfg), qemu);
+        }
+    }
 
     // Verifies: SRS067
     // Verifies: STD067
@@ -437,8 +559,7 @@ controllers:
 "#;
         let cfg: HarnessConfig = serde_yaml::from_str(yaml).unwrap();
         validate_harness(&cfg).unwrap();
-        let sil = PathBuf::from("/tmp/sil.sock");
-        let qmp = PathBuf::from("/tmp/qmp.sock");
+        let [sil, qmp] = addresses();
         let argv = build_qemu_argv(&cfg, "ecu_a", &sil, &qmp).unwrap();
         let kernel = argv.iter().position(|a| a == "-kernel").unwrap();
         assert_eq!(argv[kernel + 1], "firmware/controller_a.elf");
@@ -454,8 +575,8 @@ controllers:
             child: None,
             client: None,
             qmp: None,
-            sil_socket: PathBuf::from("/tmp/a"),
-            qmp_socket: PathBuf::from("/tmp/aq"),
+            sil: None,
+            qmp_address: None,
             state: ControllerState::Running,
             detail: None,
         };
@@ -489,8 +610,8 @@ controllers:
                 child: None,
                 client: None,
                 qmp: None,
-                sil_socket: PathBuf::from("/tmp/a"),
-                qmp_socket: PathBuf::from("/tmp/aq"),
+                sil: None,
+                qmp_address: None,
                 state: ControllerState::Running,
                 detail: None,
             },
@@ -503,8 +624,8 @@ controllers:
                 child: None,
                 client: None,
                 qmp: None,
-                sil_socket: PathBuf::from("/tmp/b"),
-                qmp_socket: PathBuf::from("/tmp/bq"),
+                sil: None,
+                qmp_address: None,
                 state: ControllerState::Running,
                 detail: None,
             },

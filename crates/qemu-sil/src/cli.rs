@@ -2,7 +2,15 @@
 // e200 fork only. Not an upstream QEMU file.
 
 use clap::{Args, Parser, Subcommand};
+use qsi_client::Address;
 use std::path::PathBuf;
+
+/// Unix sockets are private to the user, so they stay the default where the
+/// host has them.
+#[cfg(unix)]
+const DEFAULT_SOCKET: &str = "/tmp/sil.sock";
+#[cfg(not(unix))]
+const DEFAULT_SOCKET: &str = "tcp:127.0.0.1:5744";
 
 #[derive(Debug, Parser)]
 #[command(
@@ -12,13 +20,15 @@ use std::path::PathBuf;
 chardev. Pin names come from QEMU's READY inventory. e200 fork only."
 )]
 pub struct Cli {
-    /// Unix socket of the harness chardev (pins.sock).
-    #[arg(long, global = true, default_value = "/tmp/sil.sock")]
-    pub socket: PathBuf,
+    /// Where QEMU listens for the harness, its sil= machine property:
+    /// tcp:HOST:PORT, or a Unix socket as unix:PATH or PATH.
+    #[arg(long, global = true, value_name = "ADDRESS", default_value = DEFAULT_SOCKET)]
+    pub socket: Address,
 
-    /// Optional QMP Unix socket for machine lifecycle.
-    #[arg(long, global = true)]
-    pub qmp: Option<PathBuf>,
+    /// Where QEMU listens for QMP, for machine lifecycle: tcp:HOST:PORT,
+    /// unix:PATH or PATH.
+    #[arg(long, global = true, value_name = "ADDRESS")]
+    pub qmp: Option<Address>,
 
     /// Netlist hash the board must have: 16 hex digits, READY's map_hash
     /// (`info` prints it). Sent in every HELLO. Needed for a machine
@@ -27,9 +37,9 @@ pub struct Cli {
     #[arg(long, global = true, value_parser = parse_map_hash)]
     pub map_hash: Option<String>,
 
-    /// Talk to `serve` on this Unix socket instead of opening QEMU.
-    #[arg(long, global = true)]
-    pub via: Option<PathBuf>,
+    /// Talk to `serve` at this address instead of opening QEMU.
+    #[arg(long, global = true, value_name = "ADDRESS")]
+    pub via: Option<Address>,
 
     /// Print one JSON value instead of text.
     #[arg(long, global = true)]
@@ -150,10 +160,7 @@ pub enum WireCmd {
     /// Print the jumpers the bridge holds.
     List,
     /// Stop copying FROM onto TO.
-    Rm {
-        from: String,
-        to: String,
-    },
+    Rm { from: String, to: String },
 }
 
 /// Pin-level CAN: a path beside QEMU's own `canbusN` frame backends.
@@ -273,7 +280,10 @@ pub enum FaultCmd {
     /// virtual duration.
     Inject {
         pin: String,
-        #[arg(long = "type", long_help = "stuck_low, stuck_high, short_gnd, short_supply, open, contention, analog_out_of_range")]
+        #[arg(
+            long = "type",
+            long_help = "stuck_low, stuck_high, short_gnd, short_supply, open, contention, analog_out_of_range"
+        )]
         type_: String,
         /// Virtual time from now to the activation.
         #[arg(long)]
@@ -556,8 +566,7 @@ mod map_hash_tests {
         ));
         let cli = Cli::try_parse_from(["qemu-eabivle-sil", "wire", "list"]).unwrap();
         assert!(matches!(cli.cmd, Command::Wire(WireCmd::List)));
-        let cli =
-            Cli::try_parse_from(["qemu-eabivle-sil", "wire", "rm", "J1-2", "J1-1"]).unwrap();
+        let cli = Cli::try_parse_from(["qemu-eabivle-sil", "wire", "rm", "J1-2", "J1-1"]).unwrap();
         assert!(matches!(cli.cmd, Command::Wire(WireCmd::Rm { .. })));
     }
 
@@ -573,14 +582,8 @@ mod map_hash_tests {
     fn time_and_run_parse() {
         let cli = Cli::try_parse_from(["qemu-eabivle-sil", "time"]).unwrap();
         assert!(matches!(cli.cmd, Command::Time));
-        let cli = Cli::try_parse_from([
-            "qemu-eabivle-sil",
-            "run",
-            "--for",
-            "10ms",
-            "--lockstep",
-        ])
-        .unwrap();
+        let cli = Cli::try_parse_from(["qemu-eabivle-sil", "run", "--for", "10ms", "--lockstep"])
+            .unwrap();
         assert!(matches!(cli.cmd, Command::Run { lockstep: true, .. }));
     }
 
