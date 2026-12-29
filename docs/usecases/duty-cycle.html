@@ -66,9 +66,8 @@ unchanged. Its <code>main.c</code> sets FlexPWM_0 submodule 0 to:</p>
 carries the signal.</p>
 <h2 id="1-start-qemu">1. Start QEMU</h2>
 <pre><code class="language-bash">qemu-system-e200 \
-  -M devkit-mpc5744p,sil=sil \
-  -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
-  -qmp unix:/tmp/qmp.sock,server=on,wait=off \
+  -M devkit-mpc5744p,sil=tcp:127.0.0.1:5744 \
+  -qmp tcp:127.0.0.1:5746,server=on,wait=off \
   -icount shift=4,sleep=off \
   -display none -kernel SGEN_FlexPWM_MPC5744P.elf
 </code></pre>
@@ -82,7 +81,7 @@ was also run that way and passed.</p>
 <h2 id="2-find-the-pin">2. Find the pin</h2>
 <p>If you do not know the pin, capture everything for a few milliseconds and see
 what moves:</p>
-<pre><code class="language-bash">qemu-eabivle-sil --socket /tmp/sil.sock \
+<pre><code class="language-bash">qemu-eabivle-sil --socket tcp:127.0.0.1:5744 \
     capture --all-pins --duration 5ms --lockstep --output all.jsonl
 </code></pre>
 <p>Each event names the pad and the peripheral function driving it:</p>
@@ -95,7 +94,7 @@ connector pins:</p>
 PA11     net PA11             lqfp 120 ball D10
 </code></pre>
 <h2 id="3-capture-the-signal">3. Capture the signal</h2>
-<pre><code class="language-bash">qemu-eabivle-sil --socket /tmp/sil.sock \
+<pre><code class="language-bash">qemu-eabivle-sil --socket tcp:127.0.0.1:5744 \
     capture --pins PA10,PA11 --duration 20ms --lockstep --output pwm.jsonl
 </code></pre>
 <pre><code class="language-text">wrote 196 events from t=1119511888 ns to t=1139511888 ns to pwm.jsonl
@@ -160,7 +159,7 @@ assertions:
 </code></pre>
 <p>The window starts after the firmware's clock setup. Run it against a freshly
 started QEMU (step 1):</p>
-<pre><code class="language-bash">qemu-eabivle-sil --socket /tmp/sil.sock \
+<pre><code class="language-bash">qemu-eabivle-sil --socket tcp:127.0.0.1:5744 \
     test run examples/flexpwm_duty.yaml --junit results.xml
 </code></pre>
 <pre><code class="language-text">PASS flexpwm_duty
@@ -168,7 +167,7 @@ started QEMU (step 1):</p>
   PASS a0_frequency (pwm pad:PA11): duty 33.526%, 2441.4062 Hz, period 0.410 ms, 121 periods
 </code></pre>
 <p>The exit status is 0 on a pass, and <code>results.xml</code> is JUnit for CI. Stop the
-machine with <code>qemu-eabivle-sil --qmp /tmp/qmp.sock qmp quit</code>.</p>
+machine with <code>qemu-eabivle-sil --qmp tcp:127.0.0.1:5746 qmp quit</code>.</p>
 <h2 id="what-this-does-and-does-not-show">What this does and does not show</h2>
 <ul>
 <li>It shows that the firmware programs FlexPWM so that the pad carries the
