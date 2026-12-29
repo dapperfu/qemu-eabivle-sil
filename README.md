@@ -224,6 +224,10 @@ There are two paths:
    sil can bridge --tx PB0 --rx PB1 --interface vcan0 --bitrate 500k
    ```
 
+On Windows both paths use the interfaces of vcan-rs, so `vcand` and
+`vcan-gateway` must be running. `vcanctl send vcan0 123#DEADBEEF` and
+`vcanctl dump vcan0` stand in for `cansend` and `candump`.
+
 #### SPI (DSPI)
 
 Attach a programmable SPI peripheral to the board nets when QEMU starts,
