@@ -8,7 +8,8 @@ boots the image on ``-M devkit-mpc5744p`` and records, in virtual time:
   strict lockstep with a fixed quantum;
 - the bytes written to ``serial0`` (LINFlexD_0) and ``serial1``
   (LINFlexD_1, the UART of the examples);
-- the CAN frames on a SocketCAN interface, when one is given;
+- the CAN frames on a SocketCAN interface, when one is given (Linux only:
+  elsewhere such a test is skipped);
 - the QEMU log of unmodelled accesses and guest errors.
 
 A test module builds a :class:`Run`, calls :meth:`Run.execute`, checks
@@ -123,19 +124,10 @@ def sha256(path: Path) -> str:
 class Bridge:
     """A client of the SIL bridge (JSON Lines, protocol version 2)."""
 
-    def __init__(self, path: Path, timeout: float = 120.0) -> None:
-        self.sock = socket.socket(socket.AF_UNIX)
-        deadline = time.monotonic() + 10
-        while True:
-            try:
-                self.sock.connect(str(path))
-                break
-            except OSError:
-                if time.monotonic() > deadline:
-                    raise
-                time.sleep(0.05)
+    def __init__(self, port: int, timeout: float = 120.0) -> None:
+        self.sock = connect_port(port)
         self.sock.settimeout(timeout)
-        self.file = self.sock.makefile("rw")
+        self.file = self.sock.makefile("rw", encoding="utf-8", newline="\n")
         self.seq = 0
         self.sync: dict[str, Any] = {}
         self.ready: dict[str, Any] = {}
@@ -362,25 +354,22 @@ class Run:
     count: list[str] = field(default_factory=list)
     on_step: Callable[["Run", Bridge, float], None] | None = None
 
-    def command(self, qemu: str, elf: Path, d: Path) -> list[str]:
-        """The QEMU command line for this run."""
+    def command(self, qemu: str, elf: Path, d: Path, sil: int,
+                uart: int) -> list[str]:
+        """The QEMU command line for this run; the ports of the SIL and serial1."""
         machine = f"{MACHINE},sil=sil,sil-strict=on"
         if self.uart_header:
             machine += ",jumpers=J175=3-5+4-6"
         if self.machine_opts:
             machine += "," + self.machine_opts
-        can_args: list[str] = []
         if self.can:
-            machine += ",canbus0=canbus0"
-            can_args = ["-object", "can-bus,id=canbus0",
-                        "-object", "can-host-socketcan,id=canhost0,"
-                        f"if={can_interface()},canbus=canbus0"]
-        return [qemu, "-M", machine, *can_args,
-                "-chardev", f"socket,id=sil,path={d / 'sil'},server=on,wait=off",
+            machine += f",canbus0={can_interface()}"
+        return [qemu, "-M", machine,
+                "-chardev", chardev("sil", sil),
                 "-icount", "shift=4,sleep=off",
                 "-display", "none", "-monitor", "none",
                 "-serial", self.serial0 or f"file:{d / 'serial0.bin'}",
-                *self.serial1_args(d),
+                *self.serial1_args(d, uart),
                 "-d", "unimp,guest_errors", "-D", str(d / "qemu.log"),
                 *self.extra,
                 "-kernel", str(elf)]
@@ -389,11 +378,10 @@ class Run:
         """Whether the stimulus types keys on LINFlexD_1."""
         return any("key" in s for s in self.steps)
 
-    def serial1_args(self, d: Path) -> list[str]:
+    def serial1_args(self, d: Path, uart: int) -> list[str]:
         """serial1: a socket the runner types into, or a capture file."""
         if self.typed():
-            return ["-chardev", f"socket,id=uart1,path={d / 'uart1'},"
-                    "server=on,wait=off", "-serial", "chardev:uart1"]
+            return ["-chardev", chardev("uart1", uart), "-serial", "chardev:uart1"]
         return ["-serial", f"file:{d / 'serial1.bin'}"]
 
     def execute(self) -> Result:
@@ -404,14 +392,15 @@ class Run:
         steps = sorted(self.steps, key=lambda s: s["t_ms"])
         with tempfile.TemporaryDirectory(prefix="silrun-") as tmp:
             d = Path(tmp)
-            cmd = self.command(qemu, elf, d)
+            sil, uart = free_ports(2)
+            cmd = self.command(qemu, elf, d, sil, uart)
             res = Result(command=cmd, qemu=qemu, qemu_version=qemu_version(qemu),
                          elf=str(elf.relative_to(examples_dir())),
                          elf_sha256=sha256(elf), ms=self.ms, stimulus=steps)
             with open(d / "stderr.txt", "wb") as err:
                 proc = subprocess.Popen(cmd, stderr=err)
                 try:
-                    self._drive(d, res, steps, can)
+                    self._drive(sil, uart, res, steps, can)
                 except Exception as exc:  # pylint: disable=broad-except
                     res.error = f"{type(exc).__name__}: {exc}"
                 finally:
@@ -430,10 +419,10 @@ class Run:
                 res.log += [f"stderr: {x}" for x in stderr.splitlines()]
         return res
 
-    def _drive(self, d: Path, res: Result, steps: list[dict[str, Any]],
-               can: socket.socket | None) -> None:
-        bridge = Bridge(d / "sil")
-        uart = connect_unix(d / "uart1") if self.typed() else None
+    def _drive(self, sil: int, uart_port: int, res: Result,
+               steps: list[dict[str, Any]], can: socket.socket | None) -> None:
+        bridge = Bridge(sil)
+        uart = connect_port(uart_port) if self.typed() else None
         try:
             bridge.hello_lockstep(self.quantum_ms * MS, count=self.count)
             res.inventory = len(bridge.ready.get("signals", []) or [])
@@ -526,13 +515,27 @@ def _add_count(res: Result, e: dict[str, Any]) -> None:
 Run._add_count = staticmethod(_add_count)  # type: ignore[attr-defined]
 
 
-def connect_unix(path: Path) -> socket.socket:
-    """Connect to a QEMU chardev socket, waiting for it to appear."""
-    sock = socket.socket(socket.AF_UNIX)
+def free_ports(count: int) -> list[int]:
+    """TCP ports of 127.0.0.1 that nothing uses at the moment."""
+    socks = [socket.create_server(("127.0.0.1", 0)) for _ in range(count)]
+    ports = [s.getsockname()[1] for s in socks]
+    for s in socks:
+        s.close()
+    return ports
+
+
+def chardev(ident: str, port: int) -> str:
+    """The -chardev value of a local port that QEMU listens on."""
+    return f"socket,id={ident},host=127.0.0.1,port={port},server=on,wait=off"
+
+
+def connect_port(port: int) -> socket.socket:
+    """Connect to a port of QEMU, waiting for it to listen."""
     deadline = time.monotonic() + 10
     while True:
         try:
-            sock.connect(str(path))
+            sock = socket.create_connection(("127.0.0.1", port))
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             return sock
         except OSError:
             if time.monotonic() > deadline:
@@ -550,7 +553,9 @@ _CAN_CLAIM: list[Any] = []
 def can_interface() -> str:
     """The SocketCAN interface for this process: $CAN_IF, else the first
     of vcan0..vcan9 no other test holds (a lock file per interface)."""
-    import fcntl
+    if sys.platform != "linux":
+        raise Skip("the CAN tests need SocketCAN, which only Linux has")
+    import fcntl  # pylint: disable=import-outside-toplevel
     if os.environ.get("CAN_IF"):
         return os.environ["CAN_IF"]
     if _CAN_CLAIM:
