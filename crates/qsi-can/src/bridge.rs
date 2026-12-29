@@ -105,7 +105,7 @@ pub enum Direction {
 
 /// Run the duplexer on a client that has said HELLO in lockstep mode.
 /// `log` is told of every frame that crossed, with its virtual time.
-// Implements: SRS061
+// Implements: SRS112
 // Implements: SRS063
 pub async fn run_bridge(
     client: &mut Client,

@@ -603,7 +603,6 @@ async fn can_cmd(socket: &Address, cmd: cli::CanCmd) -> Result<()> {
 /// One `candump -l` line with the virtual time, the interface and the
 /// direction seen from the controller: `T` it sent, `R` it received.
 // Implements: SRS065
-#[cfg(any(target_os = "linux", test))]
 fn write_can_log(
     out: &mut dyn std::io::Write,
     iface: &str,
@@ -623,12 +622,6 @@ fn write_can_log(
     )
 }
 
-#[cfg(not(target_os = "linux"))]
-async fn can_bridge_cmd(_socket: &Address, _cmd: cli::CanBridgeCmd) -> Result<()> {
-    bail!("can bridge binds SocketCAN, which only Linux has")
-}
-
-#[cfg(target_os = "linux")]
 async fn can_bridge_cmd(socket: &Address, cmd: cli::CanBridgeCmd) -> Result<()> {
     let timing = qsi_can::Timing::new(
         parse_bitrate(&cmd.bitrate)?,
@@ -660,8 +653,8 @@ async fn can_bridge_cmd(socket: &Address, cmd: cli::CanBridgeCmd) -> Result<()> 
         duration_ns: duration(&cmd.duration)?,
     };
 
-    let mut port = qsi_can::SocketCanPort::open(&cmd.interface)
-        .with_context(|| format!("bind SocketCAN interface {}", cmd.interface))?;
+    let mut port = qsi_can::HostPort::open(&cmd.interface)
+        .with_context(|| format!("join CAN interface {}", cmd.interface))?;
     let mut client = connect_hello(socket, Hello::lockstep(quantum)).await?;
     let mut log = cmd
         .log

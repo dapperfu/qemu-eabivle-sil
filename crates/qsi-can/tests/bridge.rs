@@ -127,7 +127,7 @@ fn frames(texts: &[&str]) -> Vec<CanFrame> {
     texts.iter().map(|t| CanFrame::parse(t).unwrap()).collect()
 }
 
-// Verifies: SRS061
+// Verifies: SRS112
 // Verifies: STD061
 #[tokio::test]
 async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {

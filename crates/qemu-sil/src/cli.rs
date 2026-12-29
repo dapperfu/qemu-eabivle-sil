@@ -166,7 +166,7 @@ pub enum WireCmd {
 /// Pin-level CAN: a path beside QEMU's own `canbusN` frame backends.
 #[derive(Debug, Subcommand)]
 pub enum CanCmd {
-    /// Pass frames both ways between a SocketCAN interface and the TX and
+    /// Pass frames both ways between a CAN interface and the TX and
     /// RX pads of a CAN controller, as bit streams in lockstep.
     Bridge(CanBridgeCmd),
     /// Print the bit stream of one frame (candump spelling, 123#DEADBEEF).
@@ -185,7 +185,8 @@ pub struct CanBridgeCmd {
     /// The controller's RX pad: the encoder drives it.
     #[arg(long)]
     pub rx: String,
-    /// SocketCAN interface to bind (can0, vcan0). It must be up.
+    /// CAN interface of the host (can0, vcan0): SocketCAN on Linux,
+    /// vcan-rs on Windows. It must be up.
     #[arg(long, default_value = "vcan0")]
     pub interface: String,
     /// Nominal bit rate: 500k, 125000, 1M.
