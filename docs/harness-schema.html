@@ -54,7 +54,7 @@ that page.</p>
 <td><code>name</code></td>
 <td>string</td>
 <td>yes</td>
-<td>Runtime dir under <code>/tmp/qemu-harness/&lt;name&gt;/</code></td>
+<td>Runtime dir <code>qemu-harness/&lt;name&gt;/</code> in the temporary folder, with each controller's <code>qemu.log</code></td>
 </tr>
 <tr>
 <td><code>simulation</code></td>
@@ -121,7 +121,7 @@ that page.</p>
 <tr>
 <td><code>on_disconnect</code></td>
 <td><code>halt</code>, <code>release</code>, <code>ignore</code></td>
-<td>Passed through HELLO</td>
+<td><code>halt</code> and <code>release</code> let go of the pins, <code>ignore</code> leaves them driven. A lockstep machine also stops by itself; a free one keeps running</td>
 </tr>
 </tbody>
 </table>
@@ -144,11 +144,15 @@ that page.</p>
 </tr>
 <tr>
 <td><code>socket</code></td>
-<td>Optional: attach to existing SIL Unix socket</td>
+<td>Optional: attach to a QEMU that listens here, <code>tcp:HOST:PORT</code> or a Unix socket</td>
 </tr>
 <tr>
 <td><code>qmp</code></td>
-<td>Optional QMP socket when attaching</td>
+<td>Optional QMP address when attaching</td>
+</tr>
+<tr>
+<td><code>map_hash</code></td>
+<td>Optional netlist hash (<code>info</code> prints it). Another board is refused; in lockstep QEMU also starts in strict mode</td>
 </tr>
 </tbody>
 </table>
