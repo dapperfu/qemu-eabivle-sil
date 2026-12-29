@@ -37,7 +37,7 @@
 <p>No capability is reference-validated or hardware-correlated yet.
 See <a href="gaps.html">gaps.md</a> for open work and QEMU-side blockers.</p>
 <h2 id="cli-commands">CLI commands</h2>
-<p>Global options: <code>--socket</code> (default <code>/tmp/sil.sock</code>), <code>--qmp</code>, and <code>--map-hash</code> (the netlist hash every HELLO carries; required by <code>sil-strict=on</code>).</p>
+<p>Global options: <code>--socket</code> (<code>tcp:HOST:PORT</code> or a Unix socket; default <code>/tmp/sil.sock</code>, on Windows <code>tcp:127.0.0.1:5744</code>), <code>--qmp</code>, and <code>--map-hash</code> (the netlist hash every HELLO carries; required by <code>sil-strict=on</code>).</p>
 <table>
 <thead>
 <tr>
