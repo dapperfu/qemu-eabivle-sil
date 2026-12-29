@@ -73,9 +73,8 @@ in `READY` is the only authority.
 
 ```bash
 qemu-system-e200 \
-  -M devkit-mpc5744p,sil=sil,canbus0=vcan0 \
-  -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
-  -qmp unix:/tmp/qmp.sock,server=on,wait=off \
+  -M devkit-mpc5744p,sil=tcp:127.0.0.1:5744,canbus0=vcan0 \
+  -qmp tcp:127.0.0.1:5746,server=on,wait=off \
   -serial file:uart.log \
   -icount shift=4,sleep=off \
   -display none -kernel firmware.elf
@@ -86,7 +85,7 @@ and `canbus0` carry UART and CAN data, which travel on QEMU's own backends
 and not on the SIL socket (see below).
 
 ```bash
-alias sil='target/release/qemu-eabivle-sil --socket /tmp/sil.sock'
+alias sil='target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744'
 sil info          # machine, SoC, capabilities, unsupported messages
 sil pin list      # pads, connectors, nets and parts from READY
 ```
@@ -277,7 +276,7 @@ Run them headless and collect JUnit:
 
 ```bash
 sil test run my_scenario.yaml --junit results.xml --out-dir artifacts/
-target/release/qemu-eabivle-sil --qmp /tmp/qmp.sock qmp quit
+target/release/qemu-eabivle-sil --qmp tcp:127.0.0.1:5746 qmp quit
 ```
 
 A scenario whose pins or capabilities are missing is skipped
@@ -305,13 +304,13 @@ make            # release CLI -> target/release/qemu-eabivle-sil
 make check      # unit tests
 ```
 
-Start QEMU with the SIL bridge on a Unix socket:
+Start QEMU with the SIL bridge on a local port (the same on Linux and
+Windows; on Linux `unix:/tmp/sil.sock` works too and is private to you):
 
 ```bash
 qemu-system-e200 \
-  -M devkit-mpc5744p,sil=sil \
-  -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
-  -qmp unix:/tmp/qmp.sock,server=on,wait=off \
+  -M devkit-mpc5744p,sil=tcp:127.0.0.1:5744 \
+  -qmp tcp:127.0.0.1:5746,server=on,wait=off \
   -icount shift=4,sleep=off \
   -display none -kernel firmware.elf
 ```
@@ -319,15 +318,15 @@ qemu-system-e200 \
 Then drive it from the host:
 
 ```bash
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock info
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin list
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin get net:PB_SW1
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
+target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 info
+target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 pin list
+target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 pin get net:PB_SW1
+target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 \
     capture --pins net:LED_RED,net:LED_GREEN --duration 2s \
     --output run.vcd --lockstep
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
+target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 \
     test run my_scenario.yaml --junit results.xml
-target/release/qemu-eabivle-sil --qmp /tmp/qmp.sock qmp quit
+target/release/qemu-eabivle-sil --qmp tcp:127.0.0.1:5746 qmp quit
 ```
 
 `examples/analog_control.yaml` shows the scenario format. Keep analog
