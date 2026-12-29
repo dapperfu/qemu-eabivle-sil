@@ -1330,6 +1330,36 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SSS051
 
+[REQUIREMENT]
+UID: SRS109
+STATUS: Draft
+TITLE: Same connection on Linux and Windows
+STATEMENT: >>>
+The client shall reach the SIL and QMP at an address given as ``tcp:HOST:PORT`` on every host, and as ``unix:PATH`` or a bare path on hosts that have Unix sockets.
+<<<
+COMMENT: >>>
+Acceptance: a session runs over ``tcp:127.0.0.1:PORT`` on Linux and Windows, and over a Unix socket on Linux; a Unix path given on Windows is refused with an error that names ``tcp:HOST:PORT``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS007
+
+[REQUIREMENT]
+UID: SRS110
+STATUS: Draft
+TITLE: Serve on a local address
+STATEMENT: >>>
+``qemu-eabivle-sil serve`` shall keep one HELLO session to QEMU and accept JSON-RPC ``drive``, ``get``, ``capture``, ``release``, ``time`` and ``run`` from more than one client at the address of ``--listen``; it shall refuse a TCP address that is not a loopback address; CLI ``--via`` shall send those operations through serve.
+<<<
+COMMENT: >>>
+Replaces SRS094, which named Unix clients. Acceptance: while serve holds a drive, a second client ``get`` succeeds; ``--listen tcp:0.0.0.0:0`` fails with an error.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS094
+- TYPE: Parent
+  VALUE: SSS046
+
 [[/SECTION]]
 
 [[SECTION]]
@@ -1444,6 +1474,22 @@ COMMENT: >>>
 Acceptance: missing or down interface fails ``up`` with a clear error; existing up ``vcan0`` is accepted without ``ip link add``.
 <<<
 RELATIONS:
+- TYPE: Parent
+  VALUE: SSS032
+
+[REQUIREMENT]
+UID: SRS111
+STATUS: Draft
+TITLE: CAN by the name of the host interface
+STATEMENT: >>>
+When a harness bus is ``type: socketcan``, the orchestrator shall start QEMU with the machine property ``canbusN`` set to the named host interface, and shall not create or delete the interface. On Linux it shall first require the interface to exist and be up; elsewhere it shall report the error QEMU gives for an interface it cannot join.
+<<<
+COMMENT: >>>
+Replaces SRS073, which required SocketCAN backend arguments. Acceptance: on Linux a missing or down interface fails ``up`` with a clear error; on Windows ``up`` joins a vcan-rs channel, and a channel that does not exist fails with an error that names it.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS073
 - TYPE: Parent
   VALUE: SSS032
 
