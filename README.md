@@ -1,35 +1,34 @@
 # qemu-eabivle-sil
 
-`qemu-sil` is a host-side laboratory client for the e200
-software-in-the-loop (SIL) bridge in the
-[e200 QEMU fork](https://github.com/dapperfu/qemu-powerpc-e200-eabi/tree/e200-vle-v3).
-It treats an emulated NXP DEVKIT-MPC5744P like bench equipment. You can
+`qemu-eabivle-sil` is a host-side laboratory client for software-in-the-loop
+(SIL) testing on `e200-sim`, the simulator of [e200-rs](https://github.com/dapperfu/e200-rs).
+It treats a simulated NXP DEVKIT-MPC5744P like bench equipment. You can
 list the board's pins, drive and sample nets, inject faults, generate
-stimuli, capture signals and run YAML test scenarios. QEMU runs the
+stimuli, capture signals and run YAML test scenarios. The simulator runs the
 firmware ELF you would flash to the board.
 
-The client talks JSON Lines protocol version 2 to the bridge over a Unix
+The client speaks the simulator's SIL protocol, version 1, over a Unix
 socket. It never reads or writes guest memory or registers: stimuli go
-through the board nets and the MCU pads, as a fixture would. Pin names
-come only from the `READY` inventory that QEMU sends. There is no pin
-database in this repository. QMP is used for machine lifecycle only.
+through the board and the MCU pads, as a fixture would. Pin names come only
+from the board description that the simulator sends.
 
-`qemu-harness` extends the same stack to multiple QEMU instances: a YAML
+`qemu-harness` extends the same stack to several simulators: a YAML
 netlist wires controllers together (digital/analog nets, SocketCAN), with
 fixed-step or free-running coordination. See
 [docs/harness.html](docs/harness.html).
 
-This is fork-adjacent laboratory software. It is not part of upstream QEMU
-and must not be submitted there.
+Until 2026-12-31 the backend was a QEMU fork. The names of the repository and
+of the binaries are from that time. [Moving from
+QEMU](docs/compatibility.html#moving-from-qemu) lists what changed.
 
 
 ## Sister projects
 
 | Repository | Role | Docs |
 |---|---|---|
-| [qemu-powerpc-e200-eabi](https://github.com/dapperfu/qemu-powerpc-e200-eabi) | The emulator that drives the stack: e200z4/VLE, `devkit-mpc5744p`, SIL bridge, FlexCAN bound to SocketCAN | [site](https://dapperfu.github.io/qemu-powerpc-e200-eabi/) |
+| [e200-rs](https://github.com/dapperfu/e200-rs) | The simulator that drives the stack: e200z4/VLE, MPC5744P, the DEVKIT board, the SIL protocol | [protocol](https://github.com/dapperfu/e200-rs/blob/main/docs/protocol.md) |
 | **qemu-eabivle-sil** (this repo) | Abstract HIL in software: CAN, ADC, GPIO, PIT, PWM, UART/LIN; benchmarks the stack by running all of the Examples | [site](https://dapperfu.github.io/qemu-eabivle-sil/) |
-| [DEVKIT-MPC5744P-SIL](https://github.com/dapperfu/DEVKIT-MPC5744P-SIL) | Rust board GUI: pot slider, 2 buttons, 3 LEDs, SocketCAN with a candump-style view | [site](https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/) |
+| [DEVKIT-MPC5744P-SIL](https://github.com/dapperfu/DEVKIT-MPC5744P-SIL) | Rust board GUI: pot slider, 2 buttons, 3 LEDs, SocketCAN with a candump-style view. Made for the former QEMU bridge | [site](https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/) |
 
 ## Purpose: software-in-the-loop for embedded firmware
 
@@ -39,7 +38,7 @@ alongside) bench or hardware-in-the-loop (HIL) testing. Most SIL setups
 recompile the application for the host and stub the drivers. This project
 takes a different route:
 
-- **Same binary.** QEMU executes the ELF you would flash to the MPC5744P.
+- **Same binary.** The simulator executes the ELF you would flash to the MPC5744P.
   Startup code, pad muxing, peripheral drivers, interrupts and the
   scheduler all run as they would on the part.
 - **Black-box access, like a fixture.** The harness drives and samples
@@ -55,76 +54,60 @@ takes a different route:
   JSONL, `.qsi`, Sigrok) that GTKWave or PulseView can open.
 
 SIL here is a checkout instrument, not a substitute for silicon. Results
-inherit the QEMU models' limits: ideal drivers, approximate logic
+inherit the simulator's limits: ideal drivers, assumed logic
 thresholds, an ideal ADC and no rise or fall times. See
 [docs/fidelity.html](docs/fidelity.html) before using a SIL result as
 evidence, and correlate timing-critical results on hardware.
 
 ## How-to: SIL testing the MPC5744P, peripheral by peripheral
 
-This walk-through uses the NXP DEVKIT-MPC5744P as modelled by the
-[e200 QEMU fork](https://github.com/dapperfu/qemu-powerpc-e200-eabi/tree/e200-vle-v3)
-(`-M devkit-mpc5744p`). Pin names below come from that board's netlist
-(for example `net:PB_SW1`, `net:LED_RED`, `pad:PA4`, `J1-4`). Always
-check the names your build reports with `pin list`, because the inventory
-in `READY` is the only authority.
+This walk-through uses the NXP DEVKIT-MPC5744P as modelled by [e200-rs](https://github.com/dapperfu/e200-rs).
+Pin names below come from that board (for example `net:SW1`, `led:LED_RED`,
+`pad:PA4`, `J1-4`). `pin list` prints the names of your simulator, which are
+the only authority.
 
-### 1. Boot the firmware with the bridge
+### 1. Start the simulator
 
 ```bash
-qemu-system-e200 \
-  -M devkit-mpc5744p,sil=sil,canbus0=vcan0 \
-  -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
-  -qmp unix:/tmp/qmp.sock,server=on,wait=off \
-  -serial file:uart.log \
-  -icount shift=4,sleep=off \
-  -display none -kernel firmware.elf
+e200-sim serve firmware.elf --board DEVKIT-MPC5744P --unix /tmp/sil.sock
 ```
 
-`-icount` gives QEMU a virtual clock that the harness can step. `-serial`
-and `canbus0` carry UART and CAN data, which travel on QEMU's own backends
-and not on the SIL socket (see below).
+Add `--can dut.CAN0=vcan0` to join a CAN controller to a host interface.
 
 ```bash
 alias sil='target/release/qemu-eabivle-sil --socket /tmp/sil.sock'
-sil info          # machine, SoC, capabilities, unsupported messages
-sil pin list      # pads, connectors, nets and parts from READY
+sil info          # board, session, map hash, features
+sil pin list      # pads, connectors, nets and parts
 ```
 
 ### 2. Test each peripheral
 
-The table states what can be tested from outside the chip today. "Pads"
-means the peripheral's pins appear as levels the harness can drive or
-observe.
-
-| MPC5744P peripheral | QEMU model | How to test it in SIL |
-| --- | --- | --- |
-| SIUL2 (GPIO, pad mux) | Modelled, pads on board nets | `pin set/get/watch`, `capture`, scenario `digital` assertions |
-| SAR ADC_1 (pot RV1 on `ADC1_AN6`) | Modelled, ideal converter | `analog set`, `generate sine/ramp/noise`, `replay` |
-| ADC_0, ADC_2, ADC_3, CTU | Unimplemented slots | Not testable yet |
-| PIT | Modelled | Indirectly: timing of the outputs it paces (`measure pin`, `pwm` assertions) |
-| FlexPWM_0/1 | Modelled, outputs reach pads | `capture` + `decode pwm` / `measure pin`; harness cannot configure it (`PWM_CONFIG` is refused) |
-| eTimer, STM, FCCU, CRC, DMA | Unimplemented slots | Not testable yet |
-| SWT (watchdog) | Modelled | Starve it from firmware, observe the reset through pins and `qmp status` |
-| INTC / external interrupts | Modelled | Edges driven with `generate pulse` / `pin set`, latency with `measure latency` |
-| LINFlexD (UART / LIN) | Modelled, data on `-serial` | Read the serial backend; pads read `periph` |
-| FlexCAN | Modelled, frames on `canbusN` | `candump vcan0` + `decode can`, or pin-level `can bridge` |
-| DSPI | Modelled | Attach an `e200-lab-spi` device on board nets, or drive the bus from the host with `spi transfer` |
-| I2C | The MPC5744P has no I2C module | Bit-banged GPIO buses against an `e200-lab-i2c` target, or `i2c transfer` from the host |
+| MPC5744P peripheral | How to test it in SIL |
+| --- | --- |
+| SIUL2 (GPIO, pad mux) | `pin set/get/watch`, `capture`, scenario `digital` assertions |
+| SAR ADC (potentiometer `RV1`) | `analog set`, `generate sine/ramp/noise`, `replay` |
+| PIT, STM | Indirectly: timing of the outputs they pace (`measure pin`, `pwm` assertions) |
+| FlexPWM, eTimer | `capture` + `decode pwm` / `measure pin` |
+| SWT (watchdog) | Starve it from firmware; observe the reset through pins and `sim status` |
+| INTC / external interrupts | Edges driven with `generate pulse` / `pin set`, latency with `measure latency` |
+| LINFlexD (UART / LIN) | `capture` + `decode uart`; `uart send` drives the RX pad |
+| FlexCAN | `e200-sim serve --can`, then `candump` + `decode can` |
+| DSPI | `capture` + `decode spi`; `spi transfer` drives the bus from the host |
+| I2C (no such module; bit-banged) | `decode i2c`, `i2c transfer` |
 
 The status of each client command is in
-[docs/capabilities.html](docs/capabilities.html). Open QEMU gaps are in
-[docs/gaps.html](docs/gaps.html). What the QEMU model does for each
-MPC5744P module is in [docs/peripherals/](docs/peripherals/index.html).
+[docs/capabilities.html](docs/capabilities.html), open work in
+[docs/gaps.html](docs/gaps.html), and what the simulator models of each module
+in [docs/peripherals/](docs/peripherals/index.html).
 
 #### GPIO inputs and outputs (SIUL2)
 
 Press a button and check that the firmware reacts on an LED:
 
 ```bash
-sil pin set net:PB_SW1 high
-sil pin get net:LED_RED
-sil pin watch net:LED_RED net:LED_GREEN --seconds 2
+sil pin set net:SW1 high
+sil pin get led:LED_RED
+sil pin watch led:LED_RED led:LED_GREEN --seconds 2
 ```
 
 A command releases its drives when it exits. To hold a stimulus while
@@ -139,17 +122,17 @@ sil test run examples/gpio_loopback.yaml --junit gpio.xml
 #### Analog inputs (SAR ADC)
 
 Set the potentiometer net and check the firmware's response. Keep
-voltages within the 3.3 V I/O supply. QEMU refuses values outside it.
+voltages within the 3.3 V I/O supply. Values outside it are refused.
 
 ```bash
-sil analog set net:ADC1_AN6 2.5V
-sil generate ramp net:ADC1_AN6 --from 0V --to 3.3V --duration 100ms --lockstep
-sil generate noise net:ADC1_AN6 --offset 1.65V --amplitude 0.1V \
+sil analog set net:RV1 2.5V
+sil generate ramp net:RV1 --from 0V --to 3.3V --duration 100ms --lockstep
+sil generate noise net:RV1 --offset 1.65V --amplitude 0.1V \
     --duration 200ms --seed 7 --lockstep
 ```
 
 [examples/analog_control.yaml](examples/analog_control.yaml) steps
-`ADC1_AN6` through 1.0 V, 2.5 V and 3.0 V and asserts the duty of the LED
+`RV1` through 1.0 V, 2.5 V and 3.0 V and asserts the duty of the LED
 PWM that the firmware derives from the ADC code. For a recorded plant
 trace, `replay` plays a CSV, JSONL, VCD or `.qsi` file onto nets in
 lockstep (see [examples/replay/](examples/replay/)).
@@ -169,8 +152,7 @@ target/release/qemu-eabivle-sil decode pwm --pin pad:PC12 --active-low pwm.vcd
 In a scenario, the `pwm` assertion checks duty and frequency inside a
 window. [examples/gpio_blink.yaml](examples/gpio_blink.yaml) checks the
 FreeRTOS tick-driven blink rates this way. FlexPWM output edges reach the
-pads in virtual time. Its input capture, DMA and CTU triggers are not
-modelled.
+pads in virtual time.
 
 #### Interrupt latency
 
@@ -189,53 +171,40 @@ cycle-accurate measurement of the silicon.
 
 #### Watchdog (SWT)
 
-The boot code in the QEMU model stops the SWT with the same register
-writes a program would use. Firmware that enables it and then stops
-servicing it should reset. Make the firmware stall (for example with a
-held input or a fault), then check for the reset with `qmp status` and
-for the firmware's start-up signature on its pins (a scenario `setup`
-with `wait_until`).
+Firmware that enables the SWT and then stops servicing it should reset. Make
+the firmware stall (for example with a held input or a fault), then check for
+the firmware's start-up signature on its pins (a scenario `setup` with
+`wait_until`). `sim status` shows the state of the device.
 
 #### UART (LINFlexD)
 
-UART bytes travel on QEMU's `-serial` backend, not on the SIL socket. The
-pads of a peripheral-owned pin read `periph`. Check console output from
-the serial backend (`-serial file:uart.log`, `-serial stdio`, or a socket),
-alongside a pin-level scenario. `decode uart` decodes a captured line from
-a GPIO bit-banged UART.
+The UART is on the pads. Capture the TX pad and decode it, and drive the RX
+pad with `uart send`:
+
+```bash
+sil capture --pins pad:PD9 --duration 100ms --output uart.jsonl --lockstep
+target/release/qemu-eabivle-sil decode uart --help
+```
 
 #### CAN (FlexCAN)
 
-There are two paths:
+The simulator carries CAN as frames. Join a controller to a host interface when
+you start it, and use the usual tools there:
 
-1. **Frame level** (`-M ...,canbus0=vcan0`): QEMU hands whole frames to
-   the FlexCAN model. Send with `cansend vcan0 123#DEADBEEF`, log with
-   `candump -l vcan0`, then decode:
+```bash
+e200-sim serve firmware.elf --board DEVKIT-MPC5744P --unix /tmp/sil.sock --can dut.CAN0=vcan0
+candump -l vcan0
+target/release/qemu-eabivle-sil decode can candump-*.log --pcap can.pcap
+```
 
-   ```bash
-   target/release/qemu-eabivle-sil decode can candump-*.log --pcap can.pcap
-   ```
-
-2. **Pin level** (`can bridge`): the client codes frames as bit streams on
-   the controller's TX and RX pads, in lockstep. Use it to test pad mux
-   and bit timing as well as message buffers. Do not use both paths on the
-   same controller at once. See [docs/can-encoder.html](docs/can-encoder.html).
-
-   ```bash
-   sil can bridge --tx PB0 --rx PB1 --interface vcan0 --bitrate 500k
-   ```
+A run with a live interface is not repeatable. `--can-record` and
+`--can-replay` of `e200-sim` make it so. `can bridge` codes CAN on two pads for
+firmware that bit-bangs it; FlexCAN frames are not on the pads. See
+[docs/can-encoder.html](docs/can-encoder.html).
 
 #### SPI (DSPI)
 
-Attach a programmable SPI peripheral to the board nets when QEMU starts,
-so the firmware's DSPI talks to it through the routed pads:
-
-```text
--device e200-lab-spi,sck=<net>,mosi=<net>,miso=<net>,cs=<net>,mode=1,bits=16,regs=0x00=0x1234/0x0000
-```
-
-Then capture and decode the bus, or inject a line fault during a
-transfer:
+Capture and decode the bus, or inject a line fault during a transfer:
 
 ```bash
 target/release/qemu-eabivle-sil decode spi --sclk <net> --mosi <net> \
@@ -250,7 +219,6 @@ testing firmware that acts as an SPI target.
 #### I2C (bit-banged)
 
 The MPC5744P has no I2C module, so I2C on this board is GPIO bit-banging.
-Attach a target with `-device e200-lab-i2c,sda=<net>,scl=<net>,address=0x48,...`.
 Decode captures with `decode i2c --scl <net> --sda <net> --timing standard`
 and inject faults with `i2c fault --kind sda-stuck-low`. `i2c transfer` is a
 host-side controller for firmware that acts as an I2C target.
@@ -277,7 +245,6 @@ Run them headless and collect JUnit:
 
 ```bash
 sil test run my_scenario.yaml --junit results.xml --out-dir artifacts/
-target/release/qemu-eabivle-sil --qmp /tmp/qmp.sock qmp quit
 ```
 
 A scenario whose pins or capabilities are missing is skipped
@@ -286,34 +253,31 @@ model that does not yet cover a peripheral.
 
 ## Protocol authority
 
-The wire protocol is defined in the QEMU fork, in
-[`docs/system/ppc/e200-sil.rst` at commit a68ac77cbb](https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/docs/system/ppc/e200-sil.rst).
+The wire protocol is defined in [e200-rs](https://github.com/dapperfu/e200-rs),
+in [`docs/protocol.md`](https://github.com/dapperfu/e200-rs/blob/c6587749390f79b8f04b73c652a6d8c667915d4e/docs/protocol.md).
 [docs/protocol.html](docs/protocol.html) summarises the parts the client uses.
-[docs/compatibility.html](docs/compatibility.html) lists the QEMU commits it
-has been checked against.
+[docs/compatibility.html](docs/compatibility.html) lists the revisions it has
+been checked against.
 
 ## Quick start
 
-Requirements: Rust 1.83 or later with Cargo, and GNU make. To run against
-QEMU, you also need a `qemu-system-e200` (`--target-list=e200-softmmu`) built from the fork's
-`e200-vle-mpc5744p` branch (see [docs/building.html](docs/building.html)).
+Requirements: Rust 1.83 or later with Cargo, GNU make, and an `e200-sim` built
+from [e200-rs](https://github.com/dapperfu/e200-rs) (which may ask for a newer Rust).
 
 ```bash
+git clone https://github.com/dapperfu/e200-rs
+(cd e200-rs && cargo build --release)   # simulator -> target/release/e200-sim
+
 git clone https://github.com/dapperfu/qemu-eabivle-sil
 cd qemu-eabivle-sil
 make            # release CLI -> target/release/qemu-eabivle-sil
 make check      # unit tests
 ```
 
-Start QEMU with the SIL bridge on a Unix socket:
+Start the simulator:
 
 ```bash
-qemu-system-e200 \
-  -M devkit-mpc5744p,sil=sil \
-  -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
-  -qmp unix:/tmp/qmp.sock,server=on,wait=off \
-  -icount shift=4,sleep=off \
-  -display none -kernel firmware.elf
+e200-sim serve firmware.elf --board DEVKIT-MPC5744P --unix /tmp/sil.sock
 ```
 
 Then drive it from the host:
@@ -321,26 +285,24 @@ Then drive it from the host:
 ```bash
 target/release/qemu-eabivle-sil --socket /tmp/sil.sock info
 target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin list
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin get net:PB_SW1
+target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin get net:SW1
 target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
-    capture --pins net:LED_RED,net:LED_GREEN --duration 2s \
+    capture --pins led:LED_RED,led:LED_GREEN --duration 2s \
     --output run.vcd --lockstep
 target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
     test run my_scenario.yaml --junit results.xml
-target/release/qemu-eabivle-sil --qmp /tmp/qmp.sock qmp quit
 ```
 
 `examples/analog_control.yaml` shows the scenario format. Keep analog
 stimuli within the board I/O supply (3.3 V on DEVKIT-MPC5744P). See
 [docs/capabilities.html](docs/capabilities.html#known-limits).
 
-The default `on_disconnect` behaviour is `release`. Drives made by one
-`qemu-eabivle-sil` process are released when that process exits. To hold a
-stimulus while checking a response, use a single command (`pin set-many`,
-`generate`, `capture`, `test run`).
+Drives made by one `qemu-eabivle-sil` process are released when that process
+exits, unless it has `--hold`. To hold a stimulus while checking a response,
+use a single command (`pin set-many`, `generate`, `capture`, `test run`).
 
-`make check-sil QEMU_BIN=/path/to/qemu-system-e200` runs an automated smoke
-test against a real QEMU binary (see [docs/building.html](docs/building.html)).
+`make check-sil E200_SIM=/path/to/e200-sim` runs an automated smoke
+test against the real simulator (see [docs/building.html](docs/building.html)).
 
 ## Documentation
 
@@ -351,14 +313,14 @@ Published site (GitHub Pages):
 | --- | --- |
 | [docs/index.html](docs/index.html) | What qemu-sil is and what it aims to do |
 | [docs/what-it-supports.html](docs/what-it-supports.html) | Boards, lab actions, formats, and stack |
-| [docs/status.html](docs/status.html) | Where the client and the QEMU models stand today |
+| [docs/status.html](docs/status.html) | Where the client stands today |
 | [docs/getting-started.html](docs/getting-started.html) | Short path to a first SIL session |
 | [docs/usecases/duty-cycle.html](docs/usecases/duty-cycle.html) | Measure a signal's duty cycle with a real firmware |
 | [docs/usecases/](docs/usecases/index.html) | Use cases |
-| [docs/gaps.html](docs/gaps.html) | Open gaps in both repositories |
+| [docs/gaps.html](docs/gaps.html) | Open gaps |
 | [docs/architecture.html](docs/architecture.html) | The two repositories, the crates, and the data path |
-| [docs/building.html](docs/building.html) | Building, make targets and path overrides, using the client from a QEMU tree |
-| [docs/compatibility.html](docs/compatibility.html) | QEMU commits and protocol version |
+| [docs/building.html](docs/building.html) | Building, make targets and path overrides, using the client from another tree |
+| [docs/compatibility.html](docs/compatibility.html) | Simulator revisions, protocol version, moving from QEMU |
 | [docs/capabilities.html](docs/capabilities.html) | Status of each CLI command: implemented, verified, partial, planned |
 | [docs/fidelity.html](docs/fidelity.html) | Model limits that results inherit |
 | [docs/protocol.html](docs/protocol.html) | The protocol as the client uses it |
