@@ -1,5 +1,5 @@
-"""Python binding for qemu-eabivle-sil serve JSON-RPC."""
+"""Python binding for qemu-eabivle-sil serve and for e200-sim."""
 
-from qemu_sil.client import BridgeClient, ServeClient, ServeError
+from qemu_sil.client import ServeClient, ServeError, SimClient
 
-__all__ = ["BridgeClient", "ServeClient", "ServeError"]
+__all__ = ["ServeClient", "ServeError", "SimClient"]
