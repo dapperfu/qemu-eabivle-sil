@@ -41,16 +41,13 @@ Nothing here was compared with hardware.</p>
 <tr><td><code>examples/periph_selftest.yaml</code></td><td>Skipped: an FCCU fault input cannot be driven</td></tr>
 <tr><td><code>examples/gpio_blink.yaml</code></td><td>Pass with <code>Blink5.elf</code>, whose pins and rates are the ones the scenario checks. <code>Blink6.elf</code> is not in the tree</td></tr>
 <tr><td>CAN through <code>--can</code></td><td>Frames of Buttons_Pot_CAN arrive on a <code>vcan</code> interface</td></tr>
-<tr><td>DEVKIT example programs, one test each</td><td>19 of 34 programs pass; the rest is below</td></tr>
+<tr><td>DEVKIT example programs, one test each</td><td>23 of 34 programs pass with e200-rs <code>d34a96b</code> (branch <code>fix/smpu-local-ram</code>); the rest is below. Without that fix, eDMA, SPI and SPI_DMA stop with a machine check</td></tr>
 </tbody>
 </table>
 <h2 id="example-programs">Example programs that fail</h2>
 <table>
 <thead><tr><th>Program</th><th>What happens</th><th>Where it lies</th></tr></thead>
 <tbody>
-<tr><td>eDMA, SPI, SPI_DMA</td><td>Machine check at the first stack access after <code>smpu_config</code> turns the SMPU on. The stack is in the core's own data RAM (<code>0x5080_0000</code>), which no region covers. The simulator applies the SMPU there too. The manual puts the SMPU on the slave side of the crossbar (Rev. 6, 7.4.4), and the core reaches this RAM through its own port</td><td>Simulator. With that one check left out in a trial copy, eDMA passes and both SPI programs go on</td></tr>
-<tr><td>SPI, SPI_DMA, second cause</td><td>The tests leave out the four jumper wires between DSPI_1 and DSPI_2 (PA7–PA2, PA1–PA8, PA6–PA0, PA5–PA3), so they failed on QEMU too. With the wires, in the trial copy, SPI passes. SPI_DMA then moves all 256 words, but needs 6 s, and its test compares them with transmit words that still hold the command half</td><td>Tests</td></tr>
-<tr><td>20Square</td><td>The test watches 20 ms. The waves start at 32.9 ms, after 29.95 ms of ADC calibration. The manual gives about 12 ms at 40 MHz; the firmware calibrates at 16 MHz, which makes 30 ms. Over 60 ms, all eleven checks pass</td><td>Test: window too short</td></tr>
 <tr><td>eTimer_Freq_Measurement</td><td>Frequency right; one pulse width wraps to 4294967296 at 5 kHz</td><td>Firmware or simulator</td></tr>
 <tr><td>SIUL_RegisterProtection</td><td>The program ends at the write to a locked register</td><td>Firmware or simulator</td></tr>
 <tr><td>XBIC_DMA</td><td>Reports bus master 2 where the test expects 5</td><td>Simulator or test</td></tr>
@@ -60,7 +57,17 @@ Nothing here was compared with hardware.</p>
 <tr><td>LP_STOP, FLASH_ECC, Hello_World_PLL_Interrupt, TSENS, SGEN_FlexPWM</td><td>Failed on QEMU too. SGEN stops a strict run: its output voltage is not modelled</td><td>Not caused by the change of backend</td></tr>
 </tbody>
 </table>
-<p>No expected result was changed to get a pass.</p>
+<h3 id="example-programs-fixed">Fixed on 2026-12-31</h3>
+<ul>
+<li>eDMA, SPI, SPI_DMA: the simulator applied the SMPU to the core's own data RAM, where these
+programs keep their stack. The manual puts the SMPU at the slave ports of the crossbar (Rev. 6,
+7.4.4), which such an access does not cross.</li>
+<li>SPI, SPI_DMA: the tests now connect the four wires between DSPI_1 and DSPI_2.</li>
+<li>SPI_DMA: the test runs 6 s and compares the received words with the data half of the transmit
+words. The other half is the command, which is not sent.</li>
+<li>20Square: the test watches 60 ms. The waves start at 33 ms, after the ADC calibration.</li>
+</ul>
+<p>The comparison in SPI_DMA is the only expected result that changed.</p>
 <h2 id="client">Client</h2>
 <table>
 <thead><tr><th>Area</th><th>State</th></tr></thead>
