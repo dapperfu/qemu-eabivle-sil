@@ -26,18 +26,18 @@
 </div></nav>
 <main class="wrap">
 <h1>Capabilities</h1>
-<p>State of the <strong>client</strong> on <code>main</code>, 2026-12-19. Status words:</p>
+<p>State of the <strong>client</strong>, 2026-12-31, with <code>e200-sim</code> as the backend. Status words:</p>
 <ul>
 <li><strong>Implemented</strong>: the code exists.</li>
 <li><strong>Verified</strong>: a passing automated test covers it (<code>unit</code> = <code>make check</code> /
-<code>check-*</code>; <code>check-sil</code> = QEMU smoke test).</li>
+<code>check-*</code>; <code>check-sil</code> = smoke test on <code>e200-sim</code>; <code>live</code> = run by hand on <code>e200-sim</code>).</li>
 <li><strong>Reference-validated</strong>: checked against governing documentation.</li>
 <li><strong>Hardware-correlated</strong>: compared with measurements on a real board.</li>
 </ul>
 <p>No capability is reference-validated or hardware-correlated yet.
-See <a href="gaps.html">gaps.md</a> for open work and QEMU-side blockers.</p>
+See <a href="gaps.html">Gaps</a> for open work.</p>
 <h2 id="cli-commands">CLI commands</h2>
-<p>Global options: <code>--socket</code> (default <code>/tmp/sil.sock</code>), <code>--qmp</code>, and <code>--map-hash</code> (the netlist hash every HELLO carries; required by <code>sil-strict=on</code>).</p>
+<p>Global options: <code>--socket</code> (default <code>/tmp/sil.sock</code>), <code>--map-hash</code> (refuse a board with another <a href="protocol.html#map-hash">configuration hash</a>), <code>--via</code> (go through <code>serve</code>) and <code>--json</code>.</p>
 <table>
 <thead>
 <tr>
@@ -52,25 +52,25 @@ See <a href="gaps.html">gaps.md</a> for open work and QEMU-side blockers.</p>
 <td><code>info</code></td>
 <td>yes</td>
 <td>check-sil</td>
-<td><code>HELLO</code> → <code>READY</code></td>
+<td>Board, session, map hash, features</td>
 </tr>
 <tr>
 <td><code>pin list/get/set/release/set-many/watch</code></td>
 <td>yes</td>
 <td>check-sil / unit</td>
-<td>Inventory from READY only</td>
+<td>Names from the board description only. <code>watch --seconds</code> is virtual time</td>
 </tr>
 <tr>
 <td><code>analog set/get</code></td>
 <td>yes</td>
 <td>unit</td>
-<td>Outside <code>io_mv</code> refused by QEMU</td>
+<td>Outside the I/O supply refused</td>
 </tr>
 <tr>
 <td><code>fault inject</code></td>
 <td>yes</td>
 <td>unit</td>
-<td>Virtual-time <code>--at</code> / <code>--duration</code></td>
+<td>Virtual-time <code>--at</code> / <code>--duration</code>. Five kinds, see <code>fault types</code>; contention, analog out of range and FCCU inputs are refused</td>
 </tr>
 <tr>
 <td><code>capture</code></td>
@@ -100,7 +100,7 @@ See <a href="gaps.html">gaps.md</a> for open work and QEMU-side blockers.</p>
 <td><code>test run/validate</code></td>
 <td>yes</td>
 <td>unit / e2e / live run</td>
-<td>Scenario v2; wall/hil need HIL; with <code>sil-strict=on</code>, pass <code>--map-hash</code></td>
+<td>Scenario v2; wall/hil need HIL</td>
 </tr>
 <tr>
 <td><code>replay</code></td>
@@ -111,26 +111,44 @@ See <a href="gaps.html">gaps.md</a> for open work and QEMU-side blockers.</p>
 <tr>
 <td><code>i2c transfer/fault</code></td>
 <td>yes</td>
-<td>unit + fake bridge</td>
+<td>unit + fake simulator</td>
 <td>HAL <code>SilI2c</code> lockstep bit-bang</td>
 </tr>
 <tr>
 <td><code>spi transfer/fault</code></td>
 <td>yes</td>
-<td>unit + fake bridge</td>
+<td>unit + fake simulator</td>
 <td>HAL <code>SilSpi</code> lockstep bit-bang</td>
 </tr>
 <tr>
 <td><code>can encode/bridge</code></td>
 <td>yes</td>
 <td>unit</td>
-<td>SocketCAN path; Linux only for bridge</td>
+<td>For CAN that firmware makes on the pads. FlexCAN is not on the pads of <code>e200-sim</code>: use <code>serve --can</code> (<a href="can-encoder.html">CAN encoder</a>)</td>
 </tr>
 <tr>
-<td><code>qmp status/reset/cont/quit</code></td>
+<td><code>sim status/reset</code></td>
 <td>yes</td>
 <td>check-sil</td>
-<td>Lifecycle only</td>
+<td>A reset lets go of drives and faults; virtual time goes on</td>
+</tr>
+<tr>
+<td><code>time</code>, <code>run --for</code></td>
+<td>yes</td>
+<td>check-sil</td>
+<td>Advances by exactly the given time</td>
+</tr>
+<tr>
+<td><code>wire add/list/rm</code></td>
+<td>yes</td>
+<td>unit</td>
+<td>Joins two pads into one net; a delay is refused</td>
+</tr>
+<tr>
+<td><code>serve</code></td>
+<td>yes</td>
+<td>unit</td>
+<td>Shares one session between several clients</td>
 </tr>
 </tbody>
 </table>
@@ -149,11 +167,11 @@ See <a href="gaps.html">gaps.md</a> for open work and QEMU-side blockers.</p>
 </tr>
 <tr>
 <td><code>qsi-client</code></td>
-<td>Async socket client; expands <code>EDGE_BATCH</code></td>
+<td>Async socket client; reads <code>EDGE_BATCH</code></td>
 </tr>
 <tr>
 <td><code>qsi-signal</code></td>
-<td>Waveform expansion / WAVE preference</td>
+<td>Waveform expansion into points</td>
 </tr>
 <tr>
 <td><code>qsi-capture</code></td>
@@ -173,7 +191,7 @@ See <a href="gaps.html">gaps.md</a> for open work and QEMU-side blockers.</p>
 </tr>
 <tr>
 <td><code>qsi-backend-sil</code></td>
-<td>HAL on the QEMU SIL socket (<code>SilI2c</code>, <code>SilSpi</code>)</td>
+<td>HAL on the SIL socket (<code>SilI2c</code>, <code>SilSpi</code>)</td>
 </tr>
 <tr>
 <td><code>qemu-sil</code></td>
@@ -195,26 +213,20 @@ wide when <code>--interval</code> or <code>--sample-rate</code> is set. An <code
 emits a CSV companion on the same grid.</p>
 <pre><code>import h5py
 f = h5py.File("run.h5")
-t = f["signals/net_ADC1_AN6/t"][:]
-y = f["signals/net_ADC1_AN6/y"][:]
+t = f["signals/net_RV1/t"][:]
+y = f["signals/net_RV1/y"][:]
 </code></pre>
-<pre><code>t = h5read("run.h5", "/signals/net_ADC1_AN6/t");
-y = h5read("run.h5", "/signals/net_ADC1_AN6/y");
+<pre><code>t = h5read("run.h5", "/signals/net_RV1/t");
+y = h5read("run.h5", "/signals/net_RV1/y");
 </code></pre>
 <h2 id="known-limits">Known limits</h2>
 <ul>
-<li>A machine started with <code>sil-strict=on</code> needs the global
-<code>--map-hash HASH</code> (16 hex digits; <code>info</code> prints it as
-&ldquo;map hash&rdquo;). Without it QEMU refuses the session with
-<code>map_mismatch</code>.</li>
-<li>Host I2C/SPI devices attach and serve controller transfers;
-routed-transaction fidelity (pad mux to an on-SoC I2C module) is still
-missing on some paths.</li>
+<li>A stop of the simulator, for example at a register without a model, ends the command with
+an error. After it, only a reset or a new simulator helps.</li>
 <li>HIL / <code>timebase: wall|hil</code> parse but refuse to run (Phase 15 deferred).</li>
-<li>Results inherit the QEMU model limits in <a href="fidelity.html">Fidelity</a>. The
-QEMU-side state is on <a href="status.html">Status</a>; open items on <a href="gaps.html">Gaps</a>.</li>
+<li>Results inherit the limits of the simulator: see <a href="fidelity.html">Fidelity</a>.</li>
 </ul>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>
