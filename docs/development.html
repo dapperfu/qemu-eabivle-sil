@@ -43,8 +43,7 @@ Rust style, errors, logging and testing (submodule).</li>
 <p>Principles that bind every change:</p>
 <ul>
 <li>The host never touches guest memory or registers.</li>
-<li>QEMU's <code>READY</code> is the only pin inventory.</li>
-<li>QMP is lifecycle only.</li>
+<li>The simulator's <code>DESCRIBE</code> is the only pin inventory.</li>
 <li>Nothing timed uses host sleeps. Use virtual time.</li>
 <li>An unsupported operation returns an explicit error, never a silent
 success.</li>
@@ -52,17 +51,15 @@ success.</li>
 <li>Mocks are allowed only as test peers, never in place of an
 implementation.</li>
 </ul>
-<p>This is fork-only software. QEMU does not accept AI-generated
-contributions (<code>docs/devel/code-provenance.rst</code> in QEMU), so nothing here
-is prepared for upstream.</p>
 <h2 id="before-each-commit">Before each commit</h2>
 <pre><code class="language-bash">make fmt
 make clippy
 make check
 </code></pre>
-<p>When the change touches protocol behaviour, also run this against a
-QEMU build (see <a href="building.html">building.md</a>):</p>
-<pre><code class="language-bash">make check-sil QEMU_BIN=/path/to/qemu-system-e200
+<p>When the change touches protocol behaviour, also run this against an
+<code>e200-sim</code> (see <a href="building.html">building.md</a>):</p>
+<pre><code class="language-bash">make check-sil E200_SIM=/path/to/e200-sim
+make check-determinism E200_SIM=/path/to/e200-sim
 </code></pre>
 <p>Keep MSRV 1.83: do not use newer std APIs. The CI MSRV job builds with
 1.83 against an MSRV-resolved lockfile.</p>
@@ -81,11 +78,11 @@ QEMU build (see <a href="building.html">building.md</a>):</p>
 <td><code>make fmt</code>, <code>make clippy</code>, <code>make check</code>, <code>make release</code>; each gate reports even if an earlier one failed. The stable job also produces JUnit with cargo-nextest (<code>.github/nextest.toml</code>). Artifacts: <code>logs/</code>, JUnit, the <code>Cargo.lock</code> used</td>
 </tr>
 <tr>
-<td><code>QEMU smoke (check-sil)</code></td>
-<td><code>make check-sil</code> with a provided QEMU binary. It runs only when the repository variable <code>QEMU_BIN</code> is set (with <code>QEMU_SMOKE_RUNNER</code> naming a runner that has that binary, usually self-hosted), or when a manual run gives the <code>qemu_bin</code> input. Artifacts: <code>target/check-sil/</code></td>
+<td><code>e200-sim smoke (check-sil)</code></td>
+<td><code>make check-sil</code> and <code>make check-determinism</code> with a provided <code>e200-sim</code>. It runs only when the repository variable <code>E200_SIM</code> is set (with <code>SIM_SMOKE_RUNNER</code> naming a runner that has that binary, usually self-hosted), or when a manual run gives the <code>e200_sim</code> input. Artifacts: <code>target/check-sil/</code>, <code>target/check-determinism/</code></td>
 </tr>
 <tr>
-<td><code>QEMU smoke (skipped, no QEMU binary)</code></td>
+<td><code>e200-sim smoke (skipped, no binary)</code></td>
 <td>Runs instead when no binary is provided. It writes the skip to the run summary, so a skipped smoke test never reads as a pass</td>
 </tr>
 </tbody>
@@ -146,7 +143,7 @@ shared machine, paths and push access. If they are different people, the
 owner of the <code>jed</code> commits has to confirm GPL-2.0-or-later. The copyright
 status of AI-generated portions is not settled law; the license is
 applied to the extent that copyright subsists.</p>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>
