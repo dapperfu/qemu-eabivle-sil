@@ -26,28 +26,24 @@
 <main class="wrap">
 <p class="crumb"><a href="index.html">Peripherals</a> / Networks</p>
 <h1>FLEXRAY_0 — FlexRay</h1>
-<p><span class="badge warn">Partial</span> As of <strong>2026-12-20</strong>, QEMU fork branch <code>e200-vle-mpc5744p</code>
-at <a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/a68ac77cbb204632378cef2e5157a70c08fe256a"><code>a68ac77cbb</code></a>.
-Checked by the fork's own tests, not against a board.</p>
+<p><span class="badge warn">Not modelled</span> As of <strong>2026-12-31</strong>, <a href="https://github.com/dapperfu/e200-rs"><code>e200-sim</code></a> built from <code>c658774939</code>.
+From <code>e200-sim capabilities --device MPC5744P</code>. Not compared with a board.</p>
 <table>
 <tbody>
 <tr><th>Base address</th><td><code>0xFFE50000</code></td></tr>
 <tr><th>MPC5744PRM Rev. 6</th><td>chapter 50</td></tr>
-<tr><th>QOM path</th><td><code>/machine/soc/flexray_0</code></td></tr>
-<tr><th>Model source</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/hw/net/mpc5744p_flexray.c"><code>hw/net/mpc5744p_flexray.c</code></a></td></tr>
-<tr><th>qtest</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/tests/qtest/mpc5744p-flexray-test.c"><code>mpc5744p-flexray-test.c</code></a></td></tr>
 </tbody>
 </table>
 <h2 id="modelled">Modelled</h2>
 <ul>
-<li>POC states, coldstart with another node, static and dynamic segments</li>
-<li>Message buffers in system memory, receive FIFOs, interrupts; <code>flexray-bus</code> and host socket</li>
+<li>Nothing</li>
 </ul>
-<h2 id="not-modelled">Not modelled or open</h2>
+<h2 id="not-modelled">Not modelled</h2>
 <ul>
-<li>Symbol windows, electrical wakeup</li>
-<li>A lone coldstarter fails unless <code>coldstart-alone</code> is set</li>
+<li><code>FLEXRAY_0</code>: no model exists for this block</li>
 </ul>
+<p>In a strict run, which is the default, the use of something that is not modelled
+stops the simulation and names it.</p>
 <p class="pager"><a href="enet.html">&larr; ENET_0</a>
 <a href="sent.html">SRX_0, SRX_1 &rarr;</a></p>
 

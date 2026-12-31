@@ -26,27 +26,26 @@
 <main class="wrap">
 <p class="crumb"><a href="index.html">Peripherals</a> / Clocks, modes and reset</p>
 <h1>CMU_0 to CMU_4 — Clock monitor units</h1>
-<p><span class="badge ok">Modelled</span> As of <strong>2026-12-20</strong>, QEMU fork branch <code>e200-vle-mpc5744p</code>
-at <a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/a68ac77cbb204632378cef2e5157a70c08fe256a"><code>a68ac77cbb</code></a>.
-Checked by the fork's own tests, not against a board.</p>
+<p><span class="badge ok">Modelled</span> As of <strong>2026-12-31</strong>, <a href="https://github.com/dapperfu/e200-rs"><code>e200-sim</code></a> built from <code>c658774939</code>.
+From <code>e200-sim capabilities --device MPC5744P</code>. Not compared with a board.</p>
 <table>
 <tbody>
 <tr><th>Base address</th><td><code>see Table 13-6</code></td></tr>
 <tr><th>MPC5744PRM Rev. 6</th><td>chapter 26</td></tr>
-<tr><th>QOM path</th><td><code>/machine/soc/cmu_0 ... cmu_4</code></td></tr>
-<tr><th>Model source</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/hw/misc/mpc5744p_cmu.c"><code>hw/misc/mpc5744p_cmu.c</code></a></td></tr>
-<tr><th>qtest</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/tests/qtest/mpc5744p-cmu-test.c"><code>mpc5744p-cmu-test.c</code></a></td></tr>
 </tbody>
 </table>
 <h2 id="modelled">Modelled</h2>
 <ul>
-<li>CMU_0 frequency meter, the high/low frequency supervisors, the XOSC supervisor</li>
-<li>FHH, FLL, OLR events as lines to the FCCU</li>
+<li><code>CMU_0, CMU_1, CMU_2, CMU_3, CMU_4</code>: frequency limits and crystal monitor (RM 26.5.2 and 26.5.3)</li>
+<li><code>CMU_0, CMU_1, CMU_2, CMU_3, CMU_4</code>: detection time (A violation shows at once; the manual gives no comparison interval) — partial</li>
+<li><code>CMU_0, CMU_1, CMU_2, CMU_3, CMU_4</code>: frequency meter (A clock change restarts a running measurement) — partial</li>
 </ul>
-<h2 id="not-modelled">Not modelled or open</h2>
+<h2 id="not-modelled">Not modelled</h2>
 <ul>
-<li>Clocks are exact: no tolerances</li>
+<li><code>CMU_0, CMU_1, CMU_2, CMU_3, CMU_4</code>: FHH below a quarter of the reference (Only MPC5748G RM figure 9-21 shows it; chapter 30 does not describe it)</li>
 </ul>
+<p>In a strict run, which is the default, the use of something that is not modelled
+stops the simulation and names it.</p>
 <p class="pager"><a href="pcu.html">&larr; MC_PCU, PMC</a>
 <a href="wkpu.html">WKPU &rarr;</a></p>
 

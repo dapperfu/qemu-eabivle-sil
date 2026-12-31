@@ -26,26 +26,25 @@
 <main class="wrap">
 <p class="crumb"><a href="index.html">Peripherals</a> / Safety</p>
 <h1>CRC_0 — CRC unit</h1>
-<p><span class="badge ok">Modelled</span> As of <strong>2026-12-20</strong>, QEMU fork branch <code>e200-vle-mpc5744p</code>
-at <a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/a68ac77cbb204632378cef2e5157a70c08fe256a"><code>a68ac77cbb</code></a>.
-Checked by the fork's own tests, not against a board.</p>
+<p><span class="badge ok">Modelled</span> As of <strong>2026-12-31</strong>, <a href="https://github.com/dapperfu/e200-rs"><code>e200-sim</code></a> built from <code>c658774939</code>.
+From <code>e200-sim capabilities --device MPC5744P</code>. Not compared with a board.</p>
 <table>
 <tbody>
 <tr><th>Base address</th><td><code>0xFFF64000</code></td></tr>
 <tr><th>MPC5744PRM Rev. 6</th><td>chapter 67</td></tr>
-<tr><th>QOM path</th><td><code>/machine/soc/crc</code></td></tr>
-<tr><th>Model source</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/hw/misc/mpc5744p_crc.c"><code>hw/misc/mpc5744p_crc.c</code></a></td></tr>
-<tr><th>qtest</th><td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/tests/qtest/mpc5744p-crc-test.c"><code>mpc5744p-crc-test.c</code></a></td></tr>
 </tbody>
 </table>
 <h2 id="modelled">Modelled</h2>
 <ul>
-<li>Three contexts: CRC-CCITT, CRC-32, CRC-8; swaps and inversion; 8/16/32-bit feeds</li>
+<li><code>CRC_0</code>: signature computation (RM 67.6)</li>
+<li><code>CRC_0</code>: configuration phase (CFG and CSTAT stay writable; the manual does not define the end of the phase) — partial</li>
 </ul>
-<h2 id="not-modelled">Not modelled or open</h2>
+<h2 id="not-modelled">Not modelled</h2>
 <ul>
-<li>The CRC-8 polynomial (0x1D) is assumed: the manual shows it as an image</li>
+<li>Nothing</li>
 </ul>
+<p>In a strict run, which is the default, the use of something that is not modelled
+stops the simulation and names it.</p>
 <p class="pager"><a href="stcu2.html">&larr; STCU2</a>
 <a href="smpu.html">SMPU_0 &rarr;</a></p>
 
