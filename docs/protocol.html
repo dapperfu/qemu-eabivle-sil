@@ -25,88 +25,67 @@
 <a href="harness.html">Harness</a>
 </div></nav>
 <main class="wrap">
-<h1>e200 SIL protocol (qemu-sil)</h1>
-<p>Not an upstream QEMU document.</p>
-<p>The authoritative protocol reference is
-<a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/docs/system/ppc/e200-sil.rst"><code>docs/system/ppc/e200-sil.rst</code></a>
-in the e200 QEMU fork, pinned here to commit <code>a68ac77cbb</code>. If this note and
-that file disagree, that file is correct. This note describes the Rust
-client's view of the same JSON Lines version 2 codec.
-<a href="compatibility.html">compatibility.md</a> lists the QEMU commits it was checked
-against.</p>
+<h1>SIL protocol</h1>
+<p>The client speaks the SIL protocol of <code>e200-sim</code>, version 1. Its
+authority is <a href="https://github.com/dapperfu/e200-rs/blob/c6587749390f79b8f04b73c652a6d8c667915d4e/docs/protocol.md"><code>docs/protocol.md</code></a> in <a href="https://github.com/dapperfu/e200-rs">e200-rs</a>, with a JSON schema beside it. If this page and that
+file disagree, that file is correct. <a href="compatibility.html">Compatibility</a>
+lists the simulator revisions that were checked.</p>
 <h2 id="transport">Transport</h2>
-<ul>
-<li>Hardware: a Unix domain socket chardev named by <code>-M …,sil=&lt;chardev&gt;</code>.
-All pin traffic uses it.</li>
-<li>Management: QMP on a separate socket (optional). It is used for
-lifecycle only: <code>status</code>, <code>reset</code>, <code>cont</code>, <code>quit</code>.</li>
-<li>UART, CAN and network: the existing QEMU backends (<code>-serial</code>,
-<code>canbusN</code>, SocketCAN, candump). They are not on the SIL socket.</li>
-</ul>
+<p>One Unix socket, opened by <code>e200-sim serve --unix PATH</code>. It carries
+everything: pins, faults, runs, state and reset. The simulator serves one client at a time.
+<a href="#serve"><code>serve</code></a> shares a session between several.</p>
 <h2 id="framing">Framing</h2>
-<p>Each message is one UTF-8 JSON object on one line, at most 65536 bytes
-including the newline (<code>qsi_protocol::MAX_LINE</code>). Every message has <code>v</code>
-(2), <code>type</code> and <code>seq</code>. QEMU stamps <code>t</code> in virtual nanoseconds. Replies
-carry <code>ref</code>, the <code>seq</code> of the request.</p>
-<h2 id="messages">Messages</h2>
+<p>One UTF-8 JSON object per line. A request has <code>v</code> (1), <code>id</code>,
+<code>op</code> and <code>params</code>. The reply repeats the <code>id</code>. Times are
+picoseconds and counts are integers, both as decimal strings. The client converts times to
+nanoseconds, rounding down, because its captures and scenarios are in nanoseconds.</p>
+<h2 id="operations">Operations the client uses</h2>
 <table>
-<thead>
-<tr>
-<th>Direction</th>
-<th>Types</th>
-</tr>
-</thead>
+<thead><tr><th>Operation</th><th>Used for</th></tr></thead>
 <tbody>
-<tr>
-<td>Harness → QEMU</td>
-<td><code>HELLO</code>, <code>RESET</code>, <code>DRIVE</code>, <code>SAMPLE</code>, <code>FAULT</code>, <code>CONTINUE</code>, <code>WAVE</code>, <code>WIRE</code></td>
-</tr>
-<tr>
-<td>QEMU → harness</td>
-<td><code>READY</code>, <code>RESET_DONE</code>, <code>OBSERVE</code>, <code>EDGE_BATCH</code>, <code>SYNC</code>, <code>SAMPLE_RESULT</code>, <code>DIAG</code>, <code>ACK</code>, <code>ERROR</code></td>
-</tr>
+<tr><td><code>HELLO</code>, <code>READY</code>, <code>DESCRIBE</code></td><td>Open the session, read state and time, read the endpoints</td></tr>
+<tr><td><code>DRIVE</code>, <code>RELEASE</code></td><td>Levels, voltages, buttons and the potentiometer</td></tr>
+<tr><td><code>WAVE</code></td><td>Waveforms. The client computes every point and sends lists of at most the number of points the simulator allows</td></tr>
+<tr><td><code>FAULT</code></td><td><code>stuck_low</code>, <code>stuck_high</code>, <code>short_gnd</code>, <code>short_supply</code> and <code>open</code>, as <code>fault types</code> prints them</td></tr>
+<tr><td><code>CAPTURE</code>, <code>EDGE_BATCH</code></td><td>Edges of the pads that a command asks for</td></tr>
+<tr><td><code>OBSERVE</code></td><td>Level and voltage of a pad now, and whether an LED is lit</td></tr>
+<tr><td><code>CONNECT</code>, <code>DISCONNECT</code></td><td><code>wire add</code> and <code>wire rm</code></td></tr>
+<tr><td><code>RUN_UNTIL</code></td><td>Advance virtual time to an exact time</td></tr>
+<tr><td><code>RESET</code></td><td>Reset the device. Virtual time goes on</td></tr>
 </tbody>
 </table>
-<p><code>PWM_CONFIG</code> is known to the protocol, and QEMU refuses it as
-<code>unsupported</code>.</p>
-<p>The client decodes <code>EDGE_BATCH</code> frames, checks their sequence numbers and
-expands them into individual edges (<code>qsi-client</code>, SRS029).</p>
-<h2 id="discovery">Discovery</h2>
-<p><code>HELLO</code> → <code>READY</code>. <code>READY</code> lists <code>conns</code>, <code>nets</code>, <code>parts</code> and <code>pads</code>
-(with <code>lqfp</code> and <code>ball</code> when the pad is bonded), plus <code>features</code>,
-<code>unsupported</code>, <code>map_hash</code>, <code>max_deferred</code> and <code>on_disconnect</code>. The client
-resolves names only against this inventory: a name that <code>READY</code> does not
-list is an error. There is no pin database in Rust.</p>
-<h2 id="modes">Modes</h2>
-<ul>
-<li><code>free</code>: the machine runs, and the harness observes asynchronously.</li>
-<li><code>lockstep</code>: virtual time advances only on <code>CONTINUE</code>, by <code>quantum_ns</code>.
-<code>observe=batch</code> optionally batches edges.</li>
-<li><code>sil-strict=on</code> (a machine property): the machine waits for a <code>HELLO</code>
-with a matching <code>map_hash</code> and for the first <code>CONTINUE</code>, and stops if
-the harness disconnects. <code>map_hash</code> is the first 16 hex digits of the
-SHA-256 of the board's netlist TSV. The client sends it when given the
-global <code>--map-hash</code> option (<code>Client::set_map_hash</code> in <code>qsi-client</code>).</li>
-</ul>
+<h2 id="time">Virtual time</h2>
+<p>Time moves only when the client asks for it. In <code>lockstep</code> the client runs
+one quantum at a time. In <code>free</code> mode it runs in larger steps, and between two
+commands time stands still. The host clock has no part in it.</p>
+<p>A run that stops early, for example at a register that is not modelled, is an error. The
+message has the reason and the time that was reached.</p>
+<h2 id="discovery">Names</h2>
+<p><code>DESCRIBE</code> lists pads, connector pins, nets and parts. The client resolves
+names only against that list, and an unknown name is an error. A zero-padded connector pin
+such as <code>J1-04</code> resolves as <code>J1-4</code>. There is no pin database in this
+repository.</p>
+<h2 id="map-hash">Configuration hash</h2>
+<p><code>info</code> prints a &ldquo;map hash&rdquo;: the first 16 hex digits of a SHA-256
+over the board, its jumpers and its environment settings. The client computes it from
+<code>DESCRIBE</code>. With the global option <code>--map-hash HASH</code> a session with any
+other configuration is refused with <code>map_mismatch</code>.</p>
+<h2 id="disconnect">End of a session</h2>
+<p>The simulator keeps drives and faults when a client leaves. The client therefore releases
+what it drove before it exits. <code>--hold</code> leaves the drives in place.</p>
 <h2 id="capture-schema">Capture schema</h2>
 <p>Event CSV columns: <code>simulation_time_ns</code>, <code>pin</code> (pad name),
-<code>id</code> (READY id), <code>signal_type</code>, <code>value</code>, <code>unit</code>, <code>uv</code>,
-<code>contention</code>. A digital pad is <code>digital</code> with value 0 or 1 even when
-the board also reports microvolts; the voltage stays in <code>uv</code>.
-JSONL keeps the same fields: <code>id</code> beside <code>pin</code>, <code>signal_type</code>
-<code>digital</code> for a logic pad, <code>uv</code> when present, and <code>contention</code>
-true or false.</p>
-<p>Connector names accept a zero-padded pin: <code>J1-04</code> resolves as
-<code>J1-4</code> when READY lists <code>J1-4</code>.</p>
+<code>id</code>, <code>signal_type</code>, <code>value</code>, <code>unit</code>,
+<code>uv</code>, <code>contention</code>. A digital pad is <code>digital</code> with value 0
+or 1 even when the board also reports microvolts; the voltage stays in <code>uv</code>.
+JSONL keeps the same fields.</p>
 <h2 id="serve">Serve JSON-RPC</h2>
-<p><code>qemu-eabivle-sil serve</code> keeps one HELLO to QEMU and accepts one JSON
-object per Unix connection. Each request has <code>op</code>: <code>drive</code>, <code>get</code>,
-<code>capture</code>, <code>release</code>, <code>time</code> or <code>run</code>. The Python package
-<code>qemu_sil.ServeClient</code> sends the same operations. A second QEMU
-connection is not required.</p>
-<h2 id="build">Build</h2>
-<p>See <a href="building.html">building.md</a>. The binary is <code>target/release/qemu-eabivle-sil</code>.</p>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<p><code>qemu-eabivle-sil serve</code> keeps one simulator session and accepts one JSON
+object per Unix connection. Each request has <code>op</code>: <code>drive</code>,
+<code>get</code>, <code>capture</code>, <code>release</code>, <code>time</code> or
+<code>run</code>. <code>qemu_sil.ServeClient</code> sends the same operations.
+<code>qemu_sil.SimClient</code> speaks to the simulator directly.</p>
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>
