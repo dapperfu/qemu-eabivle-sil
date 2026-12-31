@@ -6,4 +6,4 @@ One controller drives four listeners on a shared digital net (arbitrary endpoint
 qemu-harness validate examples/harness/gpio-fanout/harness.yaml
 ```
 
-Replace firmware paths and READY net names for your board before `up`.
+Replace firmware paths and net names for your board before `up`.
