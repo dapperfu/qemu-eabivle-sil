@@ -64,7 +64,7 @@
 <div class="note">
   <strong>Where things stand (2026-12-31).</strong>
   The backend is now <code>e200-sim</code> instead of a QEMU fork. The smoke test and the
-  determinism check pass, and 19 of 34 programs of the DEVKIT examples pass. The
+  determinism check pass, and 23 of 34 programs of the DEVKIT examples pass. The
   others are listed with their causes on <a href="status.html">Status</a>.
   <a href="compatibility.html#moving-from-qemu">Moving from QEMU</a> lists changed commands.
 </div>
@@ -126,7 +126,7 @@ executed, and against what.</p>
   <tbody>
     <tr><td>2026-12-31</td><td><code>make check-sil</code>, <code>make check-determinism</code></td><td><code>e200-sim</code> at <code>c658774939</code></td><td class="ok">7 of 7; two identical runs</td></tr>
     <tr><td>2026-12-31</td><td><a href="usecases/duty-cycle.html">FlexPWM duty cycle</a> with <code>examples/flexpwm_duty.yaml</code></td><td><code>e200-sim</code> at <code>c658774939</code>, SGEN registers allowed as unmodelled</td><td class="ok">PA10 50.000 %, 2441.406 Hz, zero jitter</td></tr>
-    <tr><td>2026-12-31</td><td>DEVKIT example programs</td><td><code>e200-sim</code> at <code>c658774939</code></td><td>19 of 34 programs pass; see <a href="status.html">Status</a></td></tr>
+    <tr><td>2026-12-31</td><td>DEVKIT example programs</td><td><code>e200-sim</code> at <code>d34a96b</code></td><td>23 of 34 programs pass; see <a href="status.html">Status</a></td></tr>
     <tr><td colspan="4"><em>Earlier runs, on the former QEMU backend</em></td></tr>
     <tr><td>2026-12-19</td><td><a href="usecases/duty-cycle.html">FlexPWM duty cycle</a>: NXP <code>SGEN_FlexPWM_MPC5744P</code>, <code>capture</code> + <code>measure pin</code> + <code>examples/flexpwm_duty.yaml</code></td><td><code>qemu-system-e200</code> at <code>a68ac77cbb</code></td><td class="ok">PA10 50.000 %, 2441.406 Hz, zero jitter</td></tr>
     <tr><td>2026-12-19</td><td>QEMU fork suites: <code>check-qtest-e200</code>, <code>tests/e200</code> <code>check</code>, <code>check-devkit</code>, <code>check-sil</code></td><td><code>a68ac77cbb</code></td><td class="ok">42 pass / 0 fail / 2 skip; all guest suites pass on three cores</td></tr>
