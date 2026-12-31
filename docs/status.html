@@ -41,7 +41,7 @@ Nothing here was compared with hardware.</p>
 <tr><td><code>examples/periph_selftest.yaml</code></td><td>Skipped: an FCCU fault input cannot be driven</td></tr>
 <tr><td><code>examples/gpio_blink.yaml</code></td><td>Pass with <code>Blink5.elf</code>, whose pins and rates are the ones the scenario checks. <code>Blink6.elf</code> is not in the tree</td></tr>
 <tr><td>CAN through <code>--can</code></td><td>Frames of Buttons_Pot_CAN arrive on a <code>vcan</code> interface</td></tr>
-<tr><td>DEVKIT example programs, one test each</td><td>23 of 34 programs pass with e200-rs <code>d34a96b</code> (branch <code>fix/smpu-local-ram</code>); the rest is below. Without that fix, eDMA, SPI and SPI_DMA stop with a machine check</td></tr>
+<tr><td>DEVKIT example programs, one test each</td><td>23 of 34 programs pass with e200-rs <code>d34a96b</code>, which is in its <code>main</code> since <code>977f7b0</code>; the rest is below. Without that fix, eDMA, SPI and SPI_DMA stop with a machine check</td></tr>
 </tbody>
 </table>
 <h2 id="example-programs">Example programs that fail</h2>
