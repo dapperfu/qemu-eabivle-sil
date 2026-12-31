@@ -28,39 +28,27 @@
 <h1>Architecture</h1>
 <h2 id="two-repositories">Two repositories</h2>
 <table>
-<thead>
-<tr>
-<th>Piece</th>
-<th>Repository</th>
-</tr>
-</thead>
+<thead><tr><th>Piece</th><th>Repository</th></tr></thead>
 <tbody>
-<tr>
-<td>SIL bridge, board nets, MPC5744P peripheral models, protocol authority, Python reference client</td>
-<td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/tree/e200-vle-v3">dapperfu/qemu-powerpc-e200-eabi</a>, branch <code>e200-vle-mpc5744p</code>; binary <code>qemu-system-e200</code></td>
-</tr>
-<tr>
-<td>Rust laboratory client (<code>qemu-eabivle-sil</code> and its crates)</td>
-<td>this repository, <a href="https://github.com/dapperfu/qemu-eabivle-sil">dapperfu/qemu-eabivle-sil</a></td>
-</tr>
+<tr><td>Cores, MPC5744P peripherals, board model, virtual time, SIL protocol</td><td><a href="https://github.com/dapperfu/e200-rs">e200-rs</a>; binary <code>e200-sim</code></td></tr>
+<tr><td>Rust laboratory client (<code>qemu-eabivle-sil</code> and its crates), multi-board harness, Python client</td><td>this repository</td></tr>
 </tbody>
 </table>
-<p>Each repository builds on its own. A QEMU build does not need Rust, and
-this client does not need QEMU source. The only link between them is the
-protocol on a Unix socket. Integration tests take an explicit QEMU
-executable (<code>QEMU_BIN</code>), so no submodule is needed. See
-<a href="building.html">building.md</a>.</p>
+<p>Each repository builds on its own. The only link between them is the protocol on a Unix
+socket. The checks that need the simulator take its path in <code>E200_SIM</code>. The names
+of this repository, its crates and its binaries date from the former QEMU backend and are
+kept.</p>
 <h2 id="data-path">Data path</h2>
 <pre><code>Firmware ELF (the image you would flash)
     │
     ▼
-QEMU e200 fork
-  MCU pads (SIUL2: MSCR / IMCR, GPDO / GPDI)
+e200-sim serve
+  core ↔ peripherals ↔ SIUL2 pads
       ↕
-  Board nets (hw/misc/e200_board.c, netlist plans/devkit-*-nets.tsv)
+  board: connectors, nets, LEDs, buttons, potentiometer
       ↕
-  e200-sil-bridge (hw/misc/e200_sil.c), JSON Lines v2
-      ↕  Unix socket chardev  (-M …,sil=&lt;id&gt;)
+  SIL protocol version 1, JSON lines
+      ↕  Unix socket
     │
     ▼
 qemu-eabivle-sil (this repository)
@@ -69,19 +57,14 @@ qemu-eabivle-sil (this repository)
                  ↘ qsi-capture  (JSONL / CSV / VCD / .qsi / Sigrok .sr / HDF5)
                  ↘ qsi-test     (YAML scenarios, JUnit)
 </code></pre>
-<p>QMP runs on its own socket and is used only for lifecycle (<code>status</code>,
-<code>reset</code>, <code>cont</code>, <code>quit</code>).</p>
 <h2 id="boundaries">Boundaries</h2>
 <ul>
-<li>The client never reads or writes guest memory or chip registers.
-Stimuli go through the board nets and then the SIUL2 pad mux, the same
-path a fixture uses.</li>
-<li>QEMU's <code>READY</code> inventory (<code>conns</code>, <code>nets</code>, <code>parts</code>, <code>pads</code>) is the only
-source of pin names. There is no second pin database in Rust.</li>
-<li>UART, CAN and network traffic stay on their QEMU backends.</li>
-<li>Timed stimuli use QEMU virtual time, not host sleeps. Host timers are
-allowed only for connection timeouts, watchdogs and UI (for example
-<code>pin watch --seconds</code>). See <a href="capabilities.html">capabilities.md</a>.</li>
+<li>The client never reads or writes guest memory or chip registers. Stimuli enter at pads,
+connector pins and parts, as they would from a fixture.</li>
+<li>Names come from <code>DESCRIBE</code> of the simulator. There is no pin database here.</li>
+<li>Nothing timed uses host sleeps. Virtual time moves only on request.</li>
+<li>An operation that the simulator does not have is refused with a message. See
+<a href="capabilities.html">Capabilities</a>.</li>
 </ul>
 <h2 id="crates">Crates</h2>
 <p>All crates use edition 2021 and <code>rust-version = &quot;1.83&quot;</code>, and forbid
@@ -102,12 +85,12 @@ allowed only for connection timeouts, watchdogs and UI (for example
 </tr>
 <tr>
 <td><code>qsi-client</code></td>
-<td>Async Unix-socket client (tokio), <code>READY</code> inventory and name resolution, a small QMP client</td>
+<td>Async Unix-socket client (tokio): session, names, edges, waves, wires, faults, runs</td>
 <td><code>qsi-protocol</code>, <code>tokio</code></td>
 </tr>
 <tr>
 <td><code>qsi-signal</code></td>
-<td>Expands square / PWM, pulse, sine, triangle, sawtooth and ramp into timed <code>DRIVE</code>s; chooses compact <code>WAVE</code> when expansion would exceed the bridge's deferred queue (4096)</td>
+<td>Expands square / PWM, pulse, sine, triangle, sawtooth and ramp into timed points for <code>WAVE</code></td>
 <td><code>qsi-protocol</code></td>
 </tr>
 <tr>
@@ -142,12 +125,12 @@ allowed only for connection timeouts, watchdogs and UI (for example
 </tr>
 <tr>
 <td><code>qsi-harness</code></td>
-<td>Multi-instance netlist, digital 0/1/Z/X resolve, READY resolve</td>
+<td>Multi-instance netlist, digital 0/1/Z/X resolve, endpoint resolve</td>
 <td><code>qsi-client</code>, <code>serde_yaml</code></td>
 </tr>
 <tr>
 <td><code>qsi-orchestrator</code></td>
-<td>Spawn/attach QEMU, SocketCAN checks, reset, failure isolation</td>
+<td>Start or attach to <code>e200-sim</code>, SocketCAN checks, reset, failure isolation</td>
 <td><code>qsi-client</code>, <code>qsi-harness</code></td>
 </tr>
 <tr>
@@ -160,17 +143,21 @@ allowed only for connection timeouts, watchdogs and UI (for example
 <td>CLI for the virtual wiring harness</td>
 <td>the harness crates above</td>
 </tr>
+<tr>
+<td><code>qsi-fake-sim</code></td>
+<td>Stand-in for the simulator in unit tests; never shipped</td>
+<td><code>serde_json</code></td>
+</tr>
 </tbody>
 </table>
 <p>Multi-instance wiring is documented in <a href="harness.html">harness.md</a>,
 <a href="harness-schema.html">harness-schema.md</a> and <a href="harness-timing.html">harness-timing.md</a>.</p>
 <p>A physical HIL backend is deferred; <code>timebase: wall</code> / <code>hil</code> are refused.</p>
-<h2 id="python-reference-client">Python reference client</h2>
-<p><code>scripts/e200_sil.py</code> in the QEMU tree is an independent reference client.
-<code>tests/e200/sil_harness.py</code> uses it for the fork's own end-to-end
-<code>check-sil</code>. It is kept as a reference implementation, not as a competing
-architecture.</p>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<h2 id="python-client">Python client</h2>
+<p><code>python/qemu_sil</code> has <code>SimClient</code>, which speaks to the simulator, and
+<code>ServeClient</code>, which speaks to <code>serve</code>. The example tests in
+<code>test/lib/silrun.py</code> use <code>SimClient</code>.</p>
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>
