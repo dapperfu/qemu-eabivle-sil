@@ -9,6 +9,10 @@
 #   50 ms  J1-4 driven high; at 70 ms pad PA4 opened for 20 ms: the external
 #          driver no longer reaches the pad, the pad's pull-down wins and
 #          J1-2 goes low; it goes high again when the pad reconnects.
+#
+# devkit_sil.c as it stands stops in e200-sim: it uses PIT_0 without
+# turning its clock on in MC_ME. The scenario passed on 2026-12-31 with a
+# stand-in that only copies J1-4 to J1-2.
 version: 2
 name: fault_injection
 description: Stuck and open faults on J1-4 seen through the J1-2 loopback.
