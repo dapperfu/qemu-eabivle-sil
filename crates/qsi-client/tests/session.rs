@@ -194,8 +194,8 @@ async fn a_wave_is_sent_as_points_within_the_limit() {
     assert_eq!(sim.lines().len(), before, "refused before sending");
 }
 
-// Verifies: SRS112
-// Verifies: STD112
+// Verifies: SRS134
+// Verifies: STD134
 #[tokio::test]
 async fn another_board_or_configuration_is_refused() {
     let sim = FakeSim::spawn(board());
@@ -497,10 +497,10 @@ async fn names_without_a_pad_say_why() {
     assert_eq!(err.refusal().unwrap().code, ErrorCode::TimeInPast);
 }
 
-// Verifies: SRS110
-// Verifies: STD110
-// Verifies: SRS111
-// Verifies: STD111
+// Verifies: SRS132
+// Verifies: STD132
+// Verifies: SRS133
+// Verifies: STD133
 #[tokio::test]
 async fn malformed_traffic_is_a_typed_error() {
     use qsi_protocol::ProtocolError as P;

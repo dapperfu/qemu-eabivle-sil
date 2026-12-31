@@ -1336,7 +1336,7 @@ RELATIONS:
 TITLE: Simulator backend e200-sim
 
 [REQUIREMENT]
-UID: SRS109
+UID: SRS131
 STATUS: Draft
 TITLE: Version 1 request framing
 STATEMENT: >>>
@@ -1352,7 +1352,7 @@ RELATIONS:
   VALUE: SSS052
 
 [REQUIREMENT]
-UID: SRS110
+UID: SRS132
 STATUS: Draft
 TITLE: Malformed replies reported, not fatal
 STATEMENT: >>>
@@ -1368,7 +1368,7 @@ RELATIONS:
   VALUE: SSS052
 
 [REQUIREMENT]
-UID: SRS111
+UID: SRS133
 STATUS: Draft
 TITLE: Replies matched by id
 STATEMENT: >>>
@@ -1384,7 +1384,7 @@ RELATIONS:
   VALUE: SSS052
 
 [REQUIREMENT]
-UID: SRS112
+UID: SRS134
 STATUS: Draft
 TITLE: Session identity checks
 STATEMENT: >>>

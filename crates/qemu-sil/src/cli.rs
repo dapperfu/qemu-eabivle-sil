@@ -450,7 +450,7 @@ pub enum SimCmd {
 }
 
 /// A configuration hash as `info` prints it: 16 hexadecimal digits, lower case.
-// Implements: SRS112
+// Implements: SRS134
 pub fn parse_map_hash(s: &str) -> Result<String, String> {
     let h = s.trim().to_ascii_lowercase();
     if h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -467,8 +467,8 @@ mod map_hash_tests {
     use super::*;
     use clap::Parser;
 
-    // Verifies: SRS112
-    // Verifies: STD112
+    // Verifies: SRS134
+    // Verifies: STD134
     #[test]
     fn map_hash_is_global_and_checked() {
         let cli = Cli::try_parse_from([

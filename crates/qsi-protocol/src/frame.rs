@@ -54,7 +54,7 @@ impl Reply {
     /// assert_eq!(r.id.as_deref(), Some("3"));
     /// assert_eq!(r.result.unwrap()["time"], "5");
     /// ```
-    // Implements: SRS110
+    // Implements: SRS132
     pub fn parse(line: &str) -> Result<Self, ProtocolError> {
         let mut raw: Value = serde_json::from_str(line)?;
         let bad = |what: &str| ProtocolError::Invalid(what.into());
@@ -93,7 +93,7 @@ impl Reply {
 /// let line = qsi_protocol::request_line(7, "READY", serde_json::json!({}), 100).unwrap();
 /// assert_eq!(line, r#"{"id":"7","op":"READY","params":{},"v":1}"#);
 /// ```
-// Implements: SRS109
+// Implements: SRS131
 pub fn request_line(
     id: u64,
     op: &str,
@@ -214,8 +214,8 @@ mod tests {
     use super::*;
     use crate::ErrorCode;
 
-    // Verifies: SRS109
-    // Verifies: STD109
+    // Verifies: SRS131
+    // Verifies: STD131
     #[test]
     fn requests_have_the_version_1_envelope_and_a_limit() {
         let line = request_line(1, "RUN_UNTIL", json!({"until": "1000"}), MAX_LINE).unwrap();
@@ -231,8 +231,8 @@ mod tests {
         ));
     }
 
-    // Verifies: SRS110
-    // Verifies: STD110
+    // Verifies: SRS132
+    // Verifies: STD132
     #[test]
     fn replies_are_checked() {
         let r = Reply::parse(

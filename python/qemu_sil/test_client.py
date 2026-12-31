@@ -155,7 +155,7 @@ class _FakeSim(threading.Thread):
 #   units of the protocol.
 # Reference: Req: SRS105, plans/20261231_135615_e200-rs-backend.md, T09
 class SimClientTest(unittest.TestCase):
-    """Verifies: SRS105, SRS109, SRS111"""
+    """Verifies: SRS105, SRS131, SRS133"""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()

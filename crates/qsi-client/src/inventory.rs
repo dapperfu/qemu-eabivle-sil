@@ -110,7 +110,7 @@ fn fnv1a(bytes: &[u8]) -> u64 {
 
 /// Hash of what the firmware is wired to: the configuration without its
 /// resource limits, and every endpoint without the net a session put it on.
-// Implements: SRS112
+// Implements: SRS134
 fn configuration_hash(describe: &Value) -> String {
     let mut config = describe["config"].clone();
     if let Some(c) = config.as_object_mut() {
@@ -157,7 +157,7 @@ impl Ready {
     ///
     /// A description without a device, or a session request with a mode,
     /// quantum or disconnect policy that does not exist.
-    // Implements: SRS112
+    // Implements: SRS134
     // Implements: SRS130
     pub fn from_session(
         server: &Value,
@@ -328,7 +328,7 @@ impl Ready {
 
     /// Refuse a session with another board or configuration than `hello`
     /// expects.
-    // Implements: SRS112
+    // Implements: SRS134
     pub(crate) fn check_identity(&self, hello: &Hello) -> Result<(), WireError> {
         let differs = |want: &Option<String>, got: &str| {
             want.as_deref()
@@ -925,8 +925,8 @@ mod tests {
         ));
     }
 
-    // Verifies: SRS112
-    // Verifies: STD112
+    // Verifies: SRS134
+    // Verifies: STD134
     #[test]
     fn the_hash_follows_the_wiring_only() {
         let base = configuration_hash(&describe());

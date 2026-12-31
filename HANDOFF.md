@@ -13,7 +13,7 @@ version 2 and the `READY` inventory.
 - What changed for users is in `docs/compatibility.html`, what was run in
   `docs/status.html`, and what is open in `docs/gaps.html`.
 - The plan is `plans/20261231_135615_e200-rs-backend.md`; the requirements are
-  SRS109 to SRS130.
+  SRS113 to SRS134.
 
 The rest of this file is the hand-off of 2026-12-08, kept as history.
 

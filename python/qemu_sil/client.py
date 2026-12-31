@@ -131,7 +131,7 @@ def configuration_hash(describe: dict[str, Any]) -> str:
 class SimClient:
     """Client of the SIL protocol, version 1.
 
-    Implements: SRS105, SRS109, SRS111
+    Implements: SRS105, SRS131, SRS133
     """
 
     def __init__(self, path: str | Path, timeout: float = 30.0,

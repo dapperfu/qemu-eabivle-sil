@@ -55,7 +55,7 @@ pub(crate) fn map_hash() -> Option<String> {
 }
 
 /// Connect to the simulator with the expected configuration hash set.
-// Implements: SRS112
+// Implements: SRS134
 pub(crate) async fn connect_client(socket: &Path) -> Result<Client> {
     let mut client = Client::connect(socket)
         .await

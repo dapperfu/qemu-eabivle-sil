@@ -133,8 +133,8 @@ mod tests {
         assert!(out.iter().all(Result::is_ok));
     }
 
-    // Verifies: SRS110
-    // Verifies: STD110
+    // Verifies: SRS132
+    // Verifies: STD132
     #[test]
     fn oversized_line_is_one_error_and_the_next_line_survives() {
         let mut d = LineDecoder::with_limit(OK.len());

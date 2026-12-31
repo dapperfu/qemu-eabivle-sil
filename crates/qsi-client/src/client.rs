@@ -318,7 +318,7 @@ impl Client {
     ///
     /// Another client controls the simulation (`busy`), another protocol
     /// version, or another board or configuration than `hello` expects.
-    // Implements: SRS112
+    // Implements: SRS134
     pub async fn hello(&mut self, mut hello: Hello) -> Result<&Inventory, Error> {
         if hello.map_hash.is_none() {
             hello.map_hash.clone_from(&self.map_hash);
@@ -1044,7 +1044,7 @@ impl Client {
 
     /// Wait for the reply to request `id`. Replies to earlier requests
     /// that nobody waits for any more are applied on the way.
-    // Implements: SRS111
+    // Implements: SRS133
     async fn reply_to(&mut self, id: u64) -> Result<Value, Error> {
         loop {
             let reply = self.recv().await?;
