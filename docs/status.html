@@ -25,157 +25,62 @@
 <a href="harness.html">Harness</a>
 </div></nav>
 <main class="wrap">
-<h1>Status — where everything stands</h1>
-<p>As of <strong>2026-12-20</strong>. Client <code>main</code> in this repository; QEMU fork branch
-<code>e200-vle-mpc5744p</code> at
-<a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/commit/a68ac77cbb204632378cef2e5157a70c08fe256a"><code>a68ac77cbb</code></a>.
-Status words follow <a href="capabilities.html">Capabilities</a>: nothing here is
-reference-validated or hardware-correlated yet.</p>
-<h2 id="latest-development">Latest development</h2>
+<h1>Status</h1>
+<p>As of <strong>2026-12-31</strong>. The backend is <code>e200-sim</code> 0.1.0 of <a href="https://github.com/dapperfu/e200-rs">e200-rs</a> at
+<code>c658774939</code>. Status words follow <a href="capabilities.html">Capabilities</a>.
+Nothing here was compared with hardware.</p>
+<h2 id="what-was-run">What was run on e200-sim</h2>
 <table>
-<thead>
-<tr>
-<th>Date</th>
-<th>Where</th>
-<th>What landed</th>
-</tr>
-</thead>
+<thead><tr><th>Check</th><th>Result</th></tr></thead>
 <tbody>
-<tr>
-<td>2026-12-20</td>
-<td>docs</td>
-<td>One page per on-chip module under <a href="peripherals/index.html">Peripherals</a>: base address, manual chapter, QOM path, model source, qtest, what is modelled and what is open, for the merged QEMU tree at <code>a68ac77cbb</code>.</td>
-</tr>
-<tr>
-<td>2026-12-19</td>
-<td>QEMU <code>a68ac77cbb</code></td>
-<td>Five peripheral branches merged and pushed: clocks and modes, eDMA, timers and ADC, safety, networks (table below). The NXP clock setup now completes, so unmodified NXP examples get past <code>SysClk_Init</code>.</td>
-</tr>
-<tr>
-<td>2026-12-19</td>
-<td>client</td>
-<td>Scenario <code>i2c</code> / <code>spi</code> stimuli play a bus transaction as timed drives (SRS084 / STD084).</td>
-</tr>
-<tr>
-<td>2026-12-19</td>
-<td>client</td>
-<td>Global <code>--map-hash</code>: every HELLO can carry the board's netlist hash, so all commands work with <code>sil-strict=on</code>. <code>make check-determinism</code> now passes on a real QEMU (2026-12-19, NXP SGEN_FlexPWM ELF, PA10/PA11 for 1250 ms: two strict runs of 12 195 records, identical).</td>
-</tr>
-<tr>
-<td>2026-12-19</td>
-<td>client</td>
-<td><a href="https://github.com/dapperfu/qemu-eabivle-sil/blob/main/examples/flexpwm_duty.yaml"><code>examples/flexpwm_duty.yaml</code></a> passes against the unmodified NXP <code>SGEN_FlexPWM_MPC5744P</code> ELF: PA10 at 50.000 % duty, 2441.406 Hz. See <a href="usecases/duty-cycle.html">Measure a duty cycle</a>.</td>
-</tr>
-<tr>
-<td>2026-12-19</td>
-<td>docs</td>
-<td><code>docs/</code> is now plain HTML served directly (<code>.nojekyll</code>).</td>
-</tr>
+<tr><td><code>make check-sil</code></td><td>7 of 7</td></tr>
+<tr><td><code>make check-determinism</code> (LED_Blink_XCP, three LEDs, 2 s)</td><td>Two runs, identical</td></tr>
+<tr><td><code>examples/analog_control.yaml</code></td><td>Pass</td></tr>
+<tr><td><code>examples/flexpwm_duty.yaml</code></td><td>Pass with the SGEN registers allowed as unmodelled; a strict run stops there. See <a href="usecases/duty-cycle.html">Measure a duty cycle</a></td></tr>
+<tr><td><code>examples/gpio_loopback.yaml</code>, <code>examples/fault_injection.yaml</code></td><td>Pass with a small stand-in firmware. The original <code>devkit_sil.c</code> uses PIT_0 with its clock off, which the simulator refuses</td></tr>
+<tr><td><code>examples/periph_selftest.yaml</code></td><td>Skipped: an FCCU fault input cannot be driven</td></tr>
+<tr><td><code>examples/gpio_blink.yaml</code></td><td>Pass with <code>Blink5.elf</code>, whose pins and rates are the ones the scenario checks. <code>Blink6.elf</code> is not in the tree</td></tr>
+<tr><td>CAN through <code>--can</code></td><td>Frames of Buttons_Pot_CAN arrive on a <code>vcan</code> interface</td></tr>
+<tr><td>DEVKIT example programs, one test each</td><td>23 of 34 programs pass with e200-rs <code>d34a96b</code>, which is in its <code>main</code> since <code>977f7b0</code>; the rest is below. Without that fix, eDMA, SPI and SPI_DMA stop with a machine check</td></tr>
 </tbody>
 </table>
-<h2 id="qemu-model-of-the-mpc5744p">QEMU model of the MPC5744P</h2>
-<p>Merged on <code>e200-vle-mpc5744p</code> at <code>a68ac77cbb</code>. On that tree the
-<code>check-qtest-e200</code> suite gave 42 passed, 0 failed, 2 skipped, and
-<code>tests/e200</code> <code>check</code>, <code>check-devkit</code> and <code>check-sil</code> passed on all three
-cores, VLE included. Each module has its own page under
-<a href="peripherals/index.html">Peripherals</a>.</p>
+<h2 id="example-programs">Example programs that fail</h2>
 <table>
-<thead>
-<tr>
-<th>Group</th>
-<th>Modules modelled</th>
-</tr>
-</thead>
+<thead><tr><th>Program</th><th>What happens</th><th>Where it lies</th></tr></thead>
 <tbody>
-<tr>
-<td>Clocks and modes</td>
-<td>MC_CGM with XOSC and PLLDIG, MC_ME, MC_RGM, PCU / PMC, CMU_0–4, WKPU</td>
-</tr>
-<tr>
-<td>DMA</td>
-<td>eDMA_0 (TCDs, priority, scatter-gather), DMAMUX_0/1</td>
-</tr>
-<tr>
-<td>Timers and analog</td>
-<td>eTimer_0–2 with PWM on the pads, CTU_0/1, SGEN_0 registers, ADC_0–3, FlexPWM_0/1 on the pads, PIT, STM, SWT</td>
-</tr>
-<tr>
-<td>Safety</td>
-<td>FCCU, MEMU, STCU2, EIM, CRC, SMPU, XBIC; harness fault input <code>fccu:ncf:N</code></td>
-</tr>
-<tr>
-<td>Communication</td>
-<td>LINFlexD, DSPI, FlexCAN (frames on the CAN pads), ENET, FlexRay, SENT (SRX), Zipwire (SIPI / LFAST)</td>
-</tr>
-<tr>
-<td>Board</td>
-<td>DEVKIT-MPC5744P Rev. E1 nets, SIUL2 pad mux, LEDs, buttons, potentiometer, transceivers (routing only)</td>
-</tr>
+<tr><td>eTimer_Freq_Measurement</td><td>Frequency right; one pulse width wraps to 4294967296 at 5 kHz</td><td>Firmware or simulator</td></tr>
+<tr><td>SIUL_RegisterProtection</td><td>The program ends at the write to a locked register</td><td>Firmware or simulator</td></tr>
+<tr><td>XBIC_DMA</td><td>Reports bus master 2 where the test expects 5</td><td>Simulator or test</td></tr>
+<tr><td>HeartBeatCAN</td><td>The image in the tree sends each frame once; a newer build of the same example passes its CAN checks</td><td>Older firmware image</td></tr>
+<tr><td>Buttons_Pot_CAN</td><td>PWM period 10.0 ms; the test expects 5.0 ms, the source gives 10.0 ms</td><td>Test expectation</td></tr>
+<tr><td>FCCU</td><td>A LED change during start-up is counted as the fault reaction</td><td>Test or timing</td></tr>
+<tr><td>LP_STOP, FLASH_ECC, Hello_World_PLL_Interrupt, TSENS, SGEN_FlexPWM</td><td>Failed on QEMU too. SGEN stops a strict run: its output voltage is not modelled</td><td>Not caused by the change of backend</td></tr>
 </tbody>
 </table>
-<p>Still unimplemented slots in the SoC (register reads return 0, writes are
-logged): <code>pbridge_0/1</code>, <code>xbar_0</code>, <code>pram</code>, <code>pcm</code>, <code>pflash</code>, <code>dcl_ips0</code>,
-<code>gcr</code>, <code>c55fmc</code>, <code>bam</code>.</p>
-<h3 id="done-on-a-branch-not-merged-yet">Done on a branch, not merged yet</h3>
-<p><code>claude/mpc5744p-clocks-df8a47</code> carries 12 commits on top of <code>a68ac77cbb</code>:
-platform configuration registers (PFLASH, PRAMC, PCM, PBRIDGE, XBAR); PIT,
-STM, DSPI and LINFlexD clocked from MC_CGM instead of a fixed 16 MHz; the
-e200 <code>p_nmi_b</code> / <code>p_mcp_b</code> inputs, with WKPU and FCCU NMI routed to the
-core; and a shared-code fix to <code>spr_write_clear</code>. Its tests pass; it needs
-merging and pushing.</p>
-<h3 id="open-in-the-qemu-model">Open in the QEMU model</h3>
+<h3 id="example-programs-fixed">Fixed on 2026-12-31</h3>
 <ul>
-<li>SWT timeout resets the chip directly instead of going through FCCU NCF[14] and MC_RGM.</li>
-<li>An SMPU-refused access does not raise a machine check.</li>
-<li>ADC_1 DMA request and PIT triggers into DMAMUX are not wired. (LINFlexD UART and LIN DMA requests are, since fork commit <code>224ef879b9</code>.)</li>
-<li>HALT0 / STOP0 low-power modes and STOP0 wakeup are not modelled.</li>
-<li>SGEN produces no output frequency: the formula in the reference manual is an image.</li>
-<li>Assumed, not confirmed: the CRC-8 polynomial (0x1D) and the XBIC fault-input numbers.</li>
-<li>Electrical limits remain: see <a href="fidelity.html">Fidelity</a>.</li>
+<li>eDMA, SPI, SPI_DMA: the simulator applied the SMPU to the core's own data RAM, where these
+programs keep their stack. The manual puts the SMPU at the slave ports of the crossbar (Rev. 6,
+7.4.4), which such an access does not cross.</li>
+<li>SPI, SPI_DMA: the tests now connect the four wires between DSPI_1 and DSPI_2.</li>
+<li>SPI_DMA: the test runs 6 s and compares the received words with the data half of the transmit
+words. The other half is the command, which is not sent.</li>
+<li>20Square: the test watches 60 ms. The waves start at 33 ms, after the ADC calibration.</li>
 </ul>
-<h2 id="client-this-repository">Client (this repository)</h2>
+<p>The comparison in SPI_DMA is the only expected result that changed.</p>
+<h2 id="client">Client</h2>
 <table>
-<thead>
-<tr>
-<th>Area</th>
-<th>State</th>
-</tr>
-</thead>
+<thead><tr><th>Area</th><th>State</th></tr></thead>
 <tbody>
-<tr>
-<td>CLI: info, pin, analog, fault, capture, generate, convert, decode, measure, trigger, test, replay, i2c, spi, can, qmp</td>
-<td>Implemented and unit-tested; see <a href="capabilities.html">Capabilities</a></td>
-</tr>
-<tr>
-<td>Scenarios v2 with assertions, parameters, RNG, bus stimuli</td>
-<td>Implemented; JUnit output</td>
-</tr>
-<tr>
-<td>Multi-instance harness M01–M04</td>
-<td>Implemented (<code>qemu-harness</code>); M05–M08 open</td>
-</tr>
-<tr>
-<td>StrictDoc SSS / SRS / STD</td>
-<td>210 requirements; <code>make strictdoc-validate</code> passes</td>
-</tr>
-<tr>
-<td><code>make check</code></td>
-<td>Passes</td>
-</tr>
+<tr><td>CLI: info, time, run, sim, pin, analog, fault, wire, capture, generate, convert, decode, measure, trigger, test, replay, uart, i2c, spi, can, serve</td><td>Implemented and unit-tested; see <a href="capabilities.html">Capabilities</a></td></tr>
+<tr><td>Scenarios v2 with assertions, parameters, RNG, bus stimuli</td><td>Implemented; JUnit output</td></tr>
+<tr><td>Multi-instance harness M01–M04</td><td>Implemented (<code>qemu-harness</code>); M05–M08 open</td></tr>
+<tr><td>StrictDoc SSS / SRS / STD</td><td>SRS113–SRS137 cover the change of backend</td></tr>
 </tbody>
 </table>
-<h3 id="open-in-the-client">Open in the client</h3>
-<ul>
-<li><code>check-determinism</code> has not yet run in CI on a real ELF.</li>
-<li>Capture formats not checked in PulseView / GTKWave.</li>
-<li>Event-synchronised multi-instance timing, harness virtual peripherals, HIL backend.</li>
-</ul>
-<p>Full list: <a href="gaps.html">Gaps</a>.</p>
-<h2 id="blocked-on-documents-or-hardware">Blocked on documents or hardware</h2>
-<p>These cannot be closed from code: board Rev. B schematic, SBC (MC33FS6522)
-behaviour, the J43–J45 default, P111 pins 3–4, T3 probe values, OpenSDA
-details, LSP encodings and bus adapters.</p>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<p>What the simulator models of the chip is under <a href="peripherals/index.html">Peripherals</a>.
+Open work is under <a href="gaps.html">Gaps</a>.</p>
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>

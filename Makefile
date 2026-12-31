@@ -2,10 +2,12 @@
 #
 # Build and check the qemu-sil laboratory client.
 #
-# Standalone repository github.com/dapperfu/qemu-eabivle-sil. It pairs
-# with the e200 QEMU fork (github.com/dapperfu/qemu, branch
-# e200-vle-mpc5744p) but does not need its source: building needs only
-# Cargo, and only check-sil needs a built qemu-system-e200.
+# Standalone repository github.com/dapperfu/qemu-eabivle-sil. It drives
+# e200-sim, the simulator of the e200-rs repository, but does not need its
+# source: building needs only Cargo, and only check-sil and
+# check-determinism need a built e200-sim.
+#
+# Reference: plans/20261231_135615_e200-rs-backend.md, T10
 #
 #   make                  release CLI -> target/release/qemu-eabivle-sil
 #   make release          cargo build --workspace --release
@@ -13,7 +15,7 @@
 #   make clippy           clippy on all targets, warnings are errors
 #   make fmt              rustfmt check; fails on unformatted code
 #   make fmt-fix          rustfmt in place
-#   make check-sil        smoke test against a running QEMU (see below)
+#   make check-sil        smoke test against e200-sim (see below)
 #   make format / lint    aliases of fmt / clippy
 #   make install          install the CLI to $(LOCAL_BINDIR) (~/.local/bin)
 #   make uninstall        remove the CLI from $(LOCAL_BINDIR)
@@ -22,7 +24,7 @@
 #   make clean
 #
 # Every path below can be overridden on the command line (plan Phase 1),
-# for example: make check-sil QEMU_BIN=/path/to/qemu-system-e200
+# for example: make check-sil E200_SIM=/path/to/e200-sim
 #
 # Exit status of a recipe: 0 pass, 1 test failure, 77 missing dependency
 # (a tool, binary or checkout is absent; nothing was tested). make itself
@@ -32,9 +34,8 @@
 sil_makefile_dir := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
 
 SIL_SRC ?= $(sil_makefile_dir)
-QEMU_SRC ?= /projects/qemu
-QEMU_BUILD ?= $(QEMU_SRC)/build-e200
-QEMU_BIN ?= $(QEMU_BUILD)/qemu-system-e200
+E200_RS_SRC ?= $(abspath $(SIL_SRC)/../e200-rs)
+E200_SIM ?= $(E200_RS_SRC)/target/release/e200-sim
 
 CARGO ?= cargo
 # Keep Cargo output in this checkout even when the environment exports
@@ -94,10 +95,10 @@ DEB_FILENAME := $(shell $(SIL_SRC)/tools/deb-filename.sh --repo "$(SIL_SRC)" \
 	--name "$(DEB_NAME)" $(if $(DEB_TAG),--tag "$(DEB_TAG)"))
 DEB_FILE := $(DIST_DIR)/$(DEB_FILENAME)
 
-# check-sil settings. SIL_TIMEOUT bounds host waits for QEMU's sockets and
+# check-sil settings. SIL_TIMEOUT bounds host waits for the socket and
 # each client call, in seconds; it is a connection watchdog, not a
 # simulation delay. Artifacts (logs, JUnit) go to SIL_ARTIFACTS.
-SIL_MACHINE ?= devkit-mpc5744p
+SIL_BOARD ?= DEVKIT-MPC5744P
 SIL_TIMEOUT ?= 30
 SIL_ARTIFACTS ?= $(CARGO_TARGET_DIR)/check-sil
 
@@ -119,7 +120,7 @@ endef
 	install-prefix deb deb-install clean help
 all: qemu-sil
 
-# qemu-sil is the target name the QEMU tree's Makefile.include calls.
+# qemu-sil is the target name Makefile.include calls.
 build qemu-sil:
 	$(require_cargo)
 	$(CARGO) build $(MANIFEST) --locked $(CARGO_PROFILE_FLAG) -p $(CLI_PACKAGE)
@@ -135,7 +136,7 @@ check test:
 	sh $(SIL_SRC)/tools/test-deb-filename.sh
 
 # Phase 18 matrix: each target runs real tests. Exit 77 when a dependency
-# (QEMU, HIL fixture) is absent — never a green placeholder.
+# (e200-sim, HIL fixture) is absent — never a green placeholder.
 check-protocol:
 	$(require_cargo)
 	$(CARGO) test $(MANIFEST) -p qsi-protocol --all-features
@@ -175,16 +176,16 @@ check-replay:
 	$(CARGO) test $(MANIFEST) -p qsi-test -- replay
 	$(CARGO) test $(MANIFEST) -p qemu-sil --bin $(BIN_NAME) -- replay::
 
-# Boot DET_ELF twice under strict lockstep, capture DET_PINS for
-# DET_DURATION of virtual time, and require identical captures.
-DET_ELF ?= $(SIL_SRC)/examples/Blink6.elf
-DET_PINS ?= led-red,led-green,led-blue
-DET_DURATION ?= 200ms
-# Empty: read the netlist hash from one boot without strict mode.
+# Boot DET_ELF twice, capture DET_PINS in lockstep for DET_DURATION of
+# virtual time, and require identical captures.
+DET_ELF ?= $(SIL_SRC)/third-party/DEVKIT-MPC5744P-Examples/examples/applications/LED_Blink_XCP_MPC5744P/LED_Blink_XCP_MPC5744P.elf
+DET_PINS ?= led:LED_RED,led:LED_GREEN,led:LED_BLUE
+DET_DURATION ?= 2s
+# Configuration hash the board must have. Empty: read it from one boot.
 DET_MAP_HASH ?=
 check-determinism: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
-	@sh $(SIL_SRC)/tools/check-determinism.sh "$(QEMU_BIN)" "$(SIL_BIN)" \
-	  "$(DET_ELF)" "$(SIL_MACHINE)" "$(CARGO_TARGET_DIR)/check-determinism" \
+	@sh $(SIL_SRC)/tools/check-determinism.sh "$(E200_SIM)" "$(SIL_BIN)" \
+	  "$(DET_ELF)" "$(SIL_BOARD)" "$(CARGO_TARGET_DIR)/check-determinism" \
 	  "$(DET_PINS)" "$(DET_DURATION)" "$(SIL_TIMEOUT)" "$(DET_MAP_HASH)"
 
 check-hil:
@@ -196,7 +197,7 @@ check-hil:
 	@echo "check-hil: missing dependency: no HIL backend in this build (Phase 15)" >&2
 	@exit $(SIL_EXIT_MISSING)
 
-# Run every client-side check that does not need QEMU or HIL.
+# Run every client-side check that does not need e200-sim or HIL.
 check-matrix: check-protocol check-gpio check-i2c check-spi check-pwm \
 	check-analog check-faults check-replay
 
@@ -216,24 +217,27 @@ fmt-fix:
 	$(require_cargo)
 	$(CARGO) fmt $(MANIFEST) --all
 
-# Smoke test of the client against the e200 fork's SIL bridge. It boots
-# $(SIL_MACHINE) without firmware (the core stays halted; the bridge and
-# board nets still answer), then checks over the real sockets:
-#   hello-ready            HELLO returns a READY summary (info)
-#   pin-inventory          READY names resolve and list (pin list)
-#   unknown-name-rejected  a name READY does not list is an explicit error
-#   qmp-status, qmp-quit   QMP lifecycle; QEMU then exits with status 0
-# Sockets live in a short mktemp directory (Unix socket paths must be
-# under 108 bytes); on Windows they are two ports of 127.0.0.1. There, run
-# it from an MSYS2 or Git Bash shell. Results: $(SIL_ARTIFACTS)/junit.xml plus logs.
+# Smoke test of the client against e200-sim. It serves $(SIL_BOARD) with
+# the firmware $(SIL_ELF)
+# and checks over the real socket:
+#   hello-ready            the session opens and has a map hash (info)
+#   pin-inventory          the names of the board resolve and list
+#   unknown-name-rejected  a name the board lacks is an explicit error
+#   sim-status             run state and virtual time
+#   run-exact              run --for advances by exactly that time
+#   sim-reset              the device resets, virtual time goes on
+# The socket lives in a short mktemp directory (Unix socket paths must be
+# under 108 bytes); on Windows it is a port of 127.0.0.1. There, run it from
+# an MSYS2 or Git Bash shell. SIL_TCP=1 takes the port on every host.
+# Results: $(SIL_ARTIFACTS)/junit.xml plus logs.
 # SIL_BIN given on the command line or environment is used as is;
 # otherwise the CLI is built first.
+SIL_ELF ?= $(DET_ELF)
 check-sil: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
-	@if [ ! -x "$(QEMU_BIN)" ]; then \
-	  echo "check-sil: missing dependency: QEMU_BIN=$(QEMU_BIN) is not an executable file" >&2; \
-	  echo "check-sil: build qemu-system-e200 from github.com/dapperfu/qemu-powerpc-e200-eabi" \
-	       "(branch e200-vle-mpc5744p; docs/building.html), then run" \
-	       "make check-sil QEMU_BIN=/path/to/qemu-system-e200" >&2; \
+	@if [ ! -x "$(E200_SIM)" ]; then \
+	  echo "check-sil: missing dependency: E200_SIM=$(E200_SIM) is not an executable file" >&2; \
+	  echo "check-sil: build e200-rs (cargo build --release), then run" \
+	       "make check-sil E200_SIM=/path/to/e200-sim" >&2; \
 	  exit $(SIL_EXIT_MISSING); \
 	fi; \
 	if [ ! -x "$(SIL_BIN)" ]; then \
@@ -241,13 +245,17 @@ check-sil: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
 	       "run make qemu-sil or pass SIL_BIN=" >&2; \
 	  exit $(SIL_EXIT_MISSING); \
 	fi; \
+	if [ ! -f "$(SIL_ELF)" ]; then \
+	  echo "check-sil: missing dependency: SIL_ELF=$(SIL_ELF) is not a file" >&2; \
+	  exit $(SIL_EXIT_MISSING); \
+	fi; \
 	command -v timeout >/dev/null 2>&1 || { \
 	  echo "check-sil: missing dependency: timeout (GNU coreutils)" >&2; \
 	  exit $(SIL_EXIT_MISSING); }; \
 	art='$(SIL_ARTIFACTS)'; rm -rf "$${art:?}"; mkdir -p "$$art"; \
-	run=$$(mktemp -d /tmp/qsil.XXXXXX); qpid=; \
-	. "$(SIL_SRC)/tools/sockets.sh"; sil_addresses "$$run"; \
-	trap 'if [ -n "$$qpid" ]; then kill $$qpid 2>/dev/null; fi; rm -rf "$${run:?}"' EXIT; \
+	run=$$(mktemp -d /tmp/qsil.XXXXXX); spid=; sil_addr=; \
+	. "$(SIL_SRC)/tools/sockets.sh"; sil_listen "$$run"; \
+	trap 'if [ -n "$$spid" ]; then kill $$spid 2>/dev/null; fi; rm -rf "$${run:?}"' EXIT; \
 	pass=0; nfail=0; : >"$$art/cases.xml"; \
 	tc() { \
 	  if [ "$$2" -eq 0 ]; then \
@@ -264,37 +272,36 @@ check-sil: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
 	  rm -f "$$art/cases.xml"; \
 	  echo "check-sil: $$pass passed, $$nfail failed; artifacts in $$art"; \
 	  [ "$$nfail" -eq 0 ]; exit $$?; }; \
-	sil() { timeout $(SIL_TIMEOUT) "$(SIL_BIN)" --socket "$$sil_addr" \
-	  --qmp "$$qmp_addr" "$$@"; }; \
-	"$(QEMU_BIN)" --version >"$$art/qemu-version.txt" 2>&1; \
-	timeout $$(($(SIL_TIMEOUT) * 4)) "$(QEMU_BIN)" \
-	  -M $(SIL_MACHINE),sil="$$sil_addr" \
-	  -qmp "$$qmp_addr",server=on,wait=off \
-	  -icount shift=4,sleep=off -display none \
-	  </dev/null >"$$art/qemu.log" 2>&1 & qpid=$$!; \
+	sil() { timeout $(SIL_TIMEOUT) "$(SIL_BIN)" --socket "$$sil_addr" "$$@"; }; \
+	now() { sil time | sed -n 's/^simulation_time_ns //p'; }; \
+	"$(E200_SIM)" --version >"$$art/e200-sim-version.txt" 2>&1; \
+	timeout $$(($(SIL_TIMEOUT) * 4)) "$(E200_SIM)" serve "$(SIL_ELF)" \
+	  --board $(SIL_BOARD) $$sil_flag "$$sil_at" \
+	  </dev/null >"$$art/e200-sim.log" 2>&1 & spid=$$!; \
 	n=0; up=0; \
-	while kill -0 $$qpid 2>/dev/null && [ $$n -lt $$(($(SIL_TIMEOUT) * 10)) ]; do \
-	  if sil qmp status >/dev/null 2>&1; then up=1; break; fi; \
+	while kill -0 $$spid 2>/dev/null && [ $$n -lt $$(($(SIL_TIMEOUT) * 10)) ]; do \
+	  if sil_addr=$$(sil_announced "$$art/e200-sim.log"); then up=1; break; fi; \
 	  n=$$((n + 1)); sleep 0.1; \
 	done; \
 	if [ $$up -ne 1 ]; then \
-	  tc qemu-start 1 "QEMU did not answer on QMP (qemu.log)"; \
+	  tc sim-start 1 "e200-sim did not open its socket (e200-sim.log)"; \
 	  finish; \
 	fi; \
-	tc qemu-start 0; \
+	tc sim-start 0; \
 	sil info >"$$art/info.txt" 2>&1 && grep -q 'map hash' "$$art/info.txt"; \
-	tc hello-ready $$? "HELLO did not produce a READY summary (info.txt)"; \
+	tc hello-ready $$? "the session did not open (info.txt)"; \
 	sil pin list >"$$art/pins.txt" 2>&1 && [ -s "$$art/pins.txt" ]; \
 	tc pin-inventory $$? "pin list failed or was empty (pins.txt)"; \
 	if sil pin get net:QSI_CHECK_NO_SUCH_NET >"$$art/unknown.txt" 2>&1; then r=1; \
 	else grep -q 'no signal' "$$art/unknown.txt"; r=$$?; fi; \
 	tc unknown-name-rejected $$r "an unknown name was not rejected explicitly (unknown.txt)"; \
-	sil qmp status >"$$art/qmp-status.txt" 2>&1 && [ -s "$$art/qmp-status.txt" ]; \
-	tc qmp-status $$? "QMP status failed (qmp-status.txt)"; \
-	sil qmp quit >"$$art/qmp-quit.txt" 2>&1; \
-	tc qmp-quit $$? "QMP quit failed (qmp-quit.txt)"; \
-	wait $$qpid; r=$$?; qpid=; \
-	tc qemu-exit $$r "QEMU did not exit with status 0 after quit (qemu.log)"; \
+	sil sim status >"$$art/sim-status.txt" 2>&1 && grep -q '^state ' "$$art/sim-status.txt"; \
+	tc sim-status $$? "sim status failed (sim-status.txt)"; \
+	t0=$$(now); sil run --for 5ms >"$$art/run.txt" 2>&1; t1=$$(now); \
+	[ "$$((t1 - t0))" -eq 5000000 ]; \
+	tc run-exact $$? "run --for 5ms did not advance by 5 ms (run.txt)"; \
+	sil sim reset >"$$art/sim-reset.txt" 2>&1 && [ "$$(now)" = "$$t1" ]; \
+	tc sim-reset $$? "sim reset failed or moved the time (sim-reset.txt)"; \
 	finish
 
 install: build
@@ -337,9 +344,9 @@ deb:
 		echo 'Depends: libc6'; \
 		echo 'Section: devel'; \
 		echo 'Priority: optional'; \
-		echo 'Description: CLI laboratory instrument for the e200 SIL harness'; \
+		echo 'Description: CLI laboratory instrument for the e200 simulator'; \
 		echo ' Drives pins, captures signals and runs YAML test scenarios'; \
-		echo ' against the e200 QEMU software-in-the-loop bridge.'; \
+		echo ' against e200-sim, software in the loop.'; \
 		echo ' Installs under $(PREFIX).'; \
 	} > $(DEB_ROOT)/DEBIAN/control
 	dpkg-deb --build --root-owner-group $(DEB_ROOT) $(DEB_FILE)
@@ -368,9 +375,7 @@ help:
 	@echo "LOCAL_BINDIR=$(LOCAL_BINDIR)"
 	@echo "SIL_SRC=$(SIL_SRC)"
 	@echo "SIL_BIN=$(SIL_BIN)  PROFILE=$(PROFILE)"
-	@echo "QEMU_SRC=$(QEMU_SRC)"
-	@echo "QEMU_BUILD=$(QEMU_BUILD)"
-	@echo "QEMU_BIN=$(QEMU_BIN)"
+	@echo "E200_SIM=$(E200_SIM)"
 	@echo 'check-*: 0 pass, 1 failure, 77 missing dependency'
 
 include $(SIL_SRC)/strictdoc.mk

@@ -1,11 +1,10 @@
-// e200 fork only. Not an upstream QEMU file.
-
-//! Bit-banged I2C against a fake bridge with an open-drain I2C target
+//! Bit-banged I2C against the stand-in for e200-sim with an open-drain I2C target
 //! peer on the SDA/SCL nets (pull-ups on both).
 
 mod common;
 
 use qsi_backend_sil::{SilBackend, SilConfig, SilI2c};
+use qsi_fake_sim::FakeSim;
 use qsi_hal::{
     BusError, Capability, Fidelity, HalError, Hertz, I2cAddress, I2cBus, I2cEvent, I2cFault,
     I2cOperation, I2cTiming, I2cTransfer, LabBackend, Nanos, RegisterDevice, SignalName, SimTime,
@@ -15,14 +14,17 @@ use std::sync::{Arc, Mutex};
 
 const ADDR: u8 = 0x48;
 
-async fn setup() -> (common::Fake, SilBackend, SilI2c, Arc<Mutex<[u8; 256]>>) {
+async fn setup() -> (FakeSim, SilBackend, SilI2c, Arc<Mutex<[u8; 256]>>) {
     let regs = Arc::new(Mutex::new([0u8; 256]));
     regs.lock().unwrap()[0x10] = 0xA7;
     regs.lock().unwrap()[0x11] = 0x3C;
-    let fake = common::spawn(vec![Box::new(common::I2cTarget::new(ADDR, regs.clone()))]).await;
-    let mut lab = SilBackend::connect(SilConfig::lockstep(&fake.address, Nanos::from_ms(1)))
-        .await
-        .unwrap();
+    let fake = common::spawn(vec![Box::new(common::I2cTarget::new(ADDR, regs.clone()))]);
+    let mut lab = SilBackend::connect(SilConfig::lockstep(
+        common::address(&fake),
+        Nanos::from_ms(1),
+    ))
+    .await
+    .unwrap();
     let sda = lab.resolve(&SignalName::parse("net:SDA").unwrap()).unwrap();
     let scl = lab.resolve(&SignalName::parse("pad:PD1").unwrap()).unwrap();
     let owner = lab.owner("i2c0");
@@ -90,13 +92,9 @@ async fn start_address_ack_with_virtual_timestamps() {
     drop(lab);
     // Every edge was a timed DRIVE: open-drain low or release, nothing
     // else, and never a host-timed immediate drive.
-    let log = fake.finish().await;
-    for d in log.iter().filter(|r| r["type"] == "DRIVE") {
-        assert!(d["t"].is_i64(), "{d}");
-        assert!(
-            d["mode"] == "release" || (d["mode"] == "strong" && d["value"] == 0),
-            "{d}"
-        );
+    for d in fake.params("DRIVE") {
+        assert!(d["at"].is_string(), "{d}");
+        assert_eq!(d["drive"]["state"], "low", "{d}");
     }
 }
 
@@ -264,8 +262,8 @@ async fn bus_nets_are_owned() {
 
 #[tokio::test]
 async fn free_running_session_refuses_bitbang() {
-    let fake = common::spawn(Vec::new()).await;
-    let mut lab = SilBackend::connect(SilConfig::free(&fake.address))
+    let fake = common::spawn(Vec::new());
+    let mut lab = SilBackend::connect(SilConfig::free(common::address(&fake)))
         .await
         .unwrap();
     let sda = lab.resolve(&SignalName::parse("net:SDA").unwrap()).unwrap();

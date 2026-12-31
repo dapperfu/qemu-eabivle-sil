@@ -26,38 +26,23 @@
 </div></nav>
 <main class="wrap">
 <h1>CAN encoder (pin-level CAN)</h1>
-<p>e200 fork only. Not an upstream QEMU document.</p>
-<p>The CAN encoder is a second CAN path, beside QEMU's own. The two do not
-share code and are not meant to be used on the same controller at once.</p>
+<div class="note"><strong>FlexCAN does not reach the pads in <code>e200-sim</code>.</strong>
+The simulator carries CAN as frames on simulated networks, and the pads of a FlexCAN
+controller stay still. <code>can bridge</code> on such a controller therefore sees nothing.
+To join a controller to a host interface, use the simulator's own bridge:
+<pre><code class="language-bash">e200-sim serve firmware.elf --board DEVKIT-MPC5744P --unix /tmp/sil.sock --can dut.CAN0=vcan0
+</code></pre>
+A run with a live host interface is not repeatable. <code>--can-record</code> and
+<code>--can-replay</code> make it so.</div>
+<p>The CAN encoder is for firmware that makes CAN on the pads itself, for example by
+bit-banging GPIO.</p>
 <table>
-<thead>
-<tr>
-<th></th>
-<th>QEMU's CAN path</th>
-<th>CAN encoder</th>
-</tr>
-</thead>
+<thead><tr><th></th><th>Frame path of e200-sim</th><th>CAN encoder</th></tr></thead>
 <tbody>
-<tr>
-<td>Where</td>
-<td><code>-M …,canbusN=vcan0</code>, <code>can-bus</code>, <code>can-host-socketcan</code></td>
-<td><code>qemu-eabivle-sil can bridge</code></td>
-</tr>
-<tr>
-<td>Unit of exchange</td>
-<td>Whole frames handed to the controller model</td>
-<td>Levels on the controller's TX and RX pads</td>
-</tr>
-<tr>
-<td>What the firmware must get right</td>
-<td>Message buffers</td>
-<td>Message buffers, pad mux, bit timing</td>
-</tr>
-<tr>
-<td>Transport</td>
-<td>QEMU's CAN core</td>
-<td>The SIL harness socket, in lockstep</td>
-</tr>
+<tr><td>Where</td><td><code>e200-sim serve --can NETWORK=IFACE</code></td><td><code>qemu-eabivle-sil can bridge</code></td></tr>
+<tr><td>Unit of exchange</td><td>Whole frames</td><td>Levels on a TX and an RX pad</td></tr>
+<tr><td>Works with</td><td>FlexCAN</td><td>Firmware that drives and reads the two pads bit by bit</td></tr>
+<tr><td>Transport</td><td>The simulator's CAN network</td><td>The SIL socket, in lockstep</td></tr>
 </tbody>
 </table>
 <h2 id="what-it-does">What it does</h2>
@@ -65,7 +50,7 @@ share code and are not meant to be used on the same controller at once.</p>
 one CAN interface of the host (<code>can0</code>, <code>vcan0</code>): SocketCAN on
 Linux, vcan-rs on Windows. It stands where the
 transceiver and the rest of the bus would be:</p>
-<pre><code>Host CAN interface           CAN encoder                       QEMU
+<pre><code>Host CAN interface           CAN encoder                       e200-sim
 (can0 / vcan0)
      frame  ───────────►  soft CAN node  ──┐
                           (arbitrates,     ├─ virtual bus ──►  RX pad  (timed DRIVE)
@@ -91,7 +76,8 @@ keeps no error counters: it never goes error-passive or bus-off.</p>
 <p>On Windows the interfaces are those of vcan-rs: <code>vcand</code> and
 <code>vcan-gateway</code> must be running and the interface started
 (<code>vcanctl start vcan0</code>). The encoder joins it over socketcand on
-<code>127.0.0.1:29537</code>, as QEMU's <code>canbusN</code> does. Remote frames from
+<code>127.0.0.1:29537</code>. (<code>e200-sim serve --can</code> uses another program there: the
+vcan-gui broker on <code>127.0.0.1:29536</code>.) Remote frames from
 other vcan-rs programs do not arrive, because socketcand cannot express them;
 those the controller sends do go out. On Linux:</p>
 <pre><code class="language-bash">ip link add dev vcan0 type vcan
@@ -101,9 +87,8 @@ those the controller sends do go out. On Linux:</p>
 <pre><code class="language-bash">qemu-eabivle-sil --socket tcp:127.0.0.1:5744 can bridge \
     --tx PB0 --rx PB1 --interface vcan0 --bitrate 500k
 </code></pre>
-<p><code>--tx</code> and <code>--rx</code> take any name the READY inventory resolves (pad, net,
-connector pin). Leave <code>canbusN</code> off the QEMU command line for a controller
-the encoder serves.</p>
+<p><code>--tx</code> and <code>--rx</code> take any name the board has (pad, net,
+connector pin). </p>
 <table>
 <thead>
 <tr>
@@ -190,7 +175,7 @@ frame decodes only when another node acknowledged it on that pad.</p>
 </code></pre>
 <p>Without <code>--pin</code>, <code>decode can</code> reads a <code>candump -l</code> log as before.</p>
 <h2 id="timing">Timing</h2>
-<p>The encoder owns the machine's clock: it runs QEMU in lockstep, one
+<p>The encoder owns the machine's clock: it runs the simulator in lockstep, one
 quantum at a time. After each quantum it knows every TX pad edge up to the
 boundary, simulates the bus up to the boundary, and schedules the RX pad
 edges one loop delay later as timed <code>DRIVE</code>s. A loop delay of at least one
@@ -202,38 +187,12 @@ the harness socket, so at 500 kbit/s a virtual second is 4 000 000 round
 trips. Frames from a real interface enter the virtual bus when the host
 reads them, not at a host time the guest can see. Use a lower bit rate for
 long runs.</p>
-<h2 id="what-qemu-must-provide">What QEMU must provide</h2>
-<p>FlexCAN must put its frames on its pins, and the e200 fork does that
-when no <code>can-bus</code> is linked to the controller (branch
-<code>e200-vle-mpc5744p</code>, <code>hw/net/can/mpc5744p_flexcan.c</code>):</p>
-<ol>
-<li><strong>A level on the TX pad.</strong> Each bit, FlexCAN drives CAN Tx from a
-bit-level CAN node (<code>hw/net/can/can_bit.c</code>): stuffing, CRC-15, ACK
-slot, arbitration, active error flag. Through the SIUL2 the level
-reaches the pad the firmware muxed (PB0 for CAN0), and the harness
-reports it as a module-driven pad.</li>
-<li><strong>A controller that reads the RX pad.</strong> The SIUL2 module input of
-CAN Rx (PB1 for CAN0) feeds FlexCAN, which samples it at the bit
-timing of <code>CTRL1</code> (PRESDIV, PROPSEG, PSEG1, PSEG2, RJW on the 40 MHz
-crystal, or CAN_PLL_CLK with CLKSRC), synchronises on falling edges,
-and fills its message buffers, <code>IFLAG</code> and <code>ESR1</code> from what it
-sampled.</li>
-</ol>
-<p>So for a controller the encoder serves, leave <code>canbusN</code> off:</p>
-<pre><code class="language-bash">qemu-system-e200 -M devkit-mpc5744p,sil=tcp:127.0.0.1:5744 \
-    -icount shift=4,sleep=off -display none -kernel firmware.elf
-</code></pre>
-<p>With <code>canbusN</code> set, FlexCAN goes back to whole frames on QEMU's CAN
-core and its TX pad stays recessive.</p>
-<p>Not modelled on the pins: error counters, error-passive and bus-off,
-triple sampling (<code>CTRL1[SMP]</code>), loop-back (<code>CTRL1[LPB]</code>).</p>
-<p>Checked with <code>Buttons_Pot_CAN_MPC5744P</code> from the DEVKIT examples, 30 ms
-of virtual time on <code>vcan0</code>: its <code>120#00000000</code> frames reach <code>candump</code>,
-and <code>cansend vcan0 7FF#0102</code> reaches the controller with its ACK. No bus
-errors.</p>
-<p>Any other node that drives and samples the two pads bit by bit works
-too: firmware bit-banging CAN on GPIO, or the test stand-in in
-<code>crates/qsi-can/tests/bridge.rs</code>.</p>
+<h2 id="checked">What was checked</h2>
+<p>The unit tests run the encoder against a stand-in that codes CAN on two pads
+(<code>crates/qsi-can/tests/bridge.rs</code>). With <code>e200-sim</code>, the frame path was
+checked on 2026-12-31: <code>Buttons_Pot_CAN_MPC5744P</code> with
+<code>--can dut.CAN0=vcan1</code> puts its <code>120</code> frames on the host interface. The
+encoder has not been run against firmware that bit-bangs CAN.</p>
 <h2 id="crate">Crate</h2>
 <p><code>crates/qsi-can</code>:</p>
 <table>
@@ -282,7 +241,7 @@ too: firmware bit-banging CAN on GPIO, or the test stand-in in
 <p>SSS024 (replacing SSS019) admits CAN as pad levels on the SIL socket.
 SRS060 to SRS065 specify the encoder; STD060 to STD065 are their tests.
 SRS112 and STD112 replace SRS061 for hosts without SocketCAN.</p>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>

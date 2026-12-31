@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
-
 //! `qemu-sil i2c`: bit-bang transfers on SDA/SCL through the lab HAL.
 
 use anyhow::{bail, Context, Result};
@@ -18,7 +16,7 @@ use qsi_protocol::parse_duration_ns;
 pub enum I2cCmd {
     /// Run one controller transfer (START, ops, STOP) in lockstep.
     Transfer {
-        /// SDA signal (READY name: net:, pad:, conn:, …).
+        /// SDA signal (net:, pad:, conn:, …).
         #[arg(long)]
         sda: String,
         /// SCL signal.

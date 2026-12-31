@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
-
 use crate::endpoint::parse_endpoint;
 use crate::HarnessError;
 use qsi_client::Address;
@@ -95,18 +93,15 @@ impl Default for SimulationConfig {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct ControllerConfig {
+    /// Board for `e200-sim --board`, such as `devkit-mpc5744p`.
     pub machine: String,
     pub firmware: PathBuf,
-    /// Attach to a QEMU that already listens here (`tcp:HOST:PORT` or a
-    /// Unix socket) instead of starting one.
+    /// Attach to an e200-sim that already listens here (`tcp:HOST:PORT` or
+    /// a Unix socket) instead of starting one.
     #[serde(default)]
     pub socket: Option<Address>,
-    /// QMP of the attached QEMU. Without it there is no reset or quit.
-    #[serde(default)]
-    pub qmp: Option<Address>,
-    /// The board's netlist hash, READY's `map_hash`. QEMU refuses the
-    /// session when the board has another one. With `mode: fixed_step` it
-    /// also starts QEMU in strict mode.
+    /// Configuration hash the board must have, as `info` prints it. The
+    /// session is refused when the board has another one.
     #[serde(default)]
     pub map_hash: Option<String>,
 }
@@ -163,7 +158,7 @@ pub fn load_harness(path: impl AsRef<Path>) -> Result<HarnessConfig, HarnessErro
     Ok(cfg)
 }
 
-/// Structural validation without starting QEMU or consulting READY.
+/// Structural validation without starting a simulator.
 // Implements: SRS079
 // Implements: SRS082
 pub fn validate_harness(cfg: &HarnessConfig) -> Result<(), HarnessError> {

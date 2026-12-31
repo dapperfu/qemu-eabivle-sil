@@ -69,7 +69,7 @@ loop:
 One VCD/JSONL file covers the system so cross-controller latency can be
 measured without manually aligning captures.</p>
 <h2 id="can-and-time">CAN and time</h2>
-<p>Native <code>vcan</code> delivery follows host scheduling, not the shared QEMU virtual
+<p>Native <code>vcan</code> delivery follows host scheduling, not the shared virtual
 clock. Functional CAN integration is supported; deterministic arbitration
 timing and accurate bus utilization are <strong>not</strong> claimed. A future deterministic
 CAN backend may coordinate frame delivery with simulation time while keeping
@@ -79,7 +79,7 @@ CAN backend may coordinate frame delivery with simulation time while keeping
 <code>step &lt;duration&gt;</code> and <code>resume</code> as separate CLI processes against a daemonized
 session are deferred; while <code>up</code> runs, the scheduler advances quanta until
 Ctrl-C.</p>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>

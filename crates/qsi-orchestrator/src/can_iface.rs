@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
 
 //! Validate host CAN interfaces. Never create or delete them.
 //!
 //! Linux has SocketCAN interfaces to look at. Elsewhere the channel belongs
-//! to vcan-rs, and QEMU is what finds out: it exits and names the channel
+//! to vcan-rs, and e200-sim is what finds out: it ends and names the channel
 //! when it cannot join it.
 
 use crate::OrchestratorError;
@@ -20,7 +19,7 @@ pub struct SocketCanStatus {
 }
 
 /// Check that a SocketCAN interface exists and is UP (userspace; no sudo).
-// Implements: SRS111
+// Implements: SRS137
 #[cfg(target_os = "linux")]
 pub fn check_socketcan_up(iface: &str) -> Result<SocketCanStatus, OrchestratorError> {
     if iface.trim().is_empty() {
@@ -87,7 +86,7 @@ fn check_via_sysfs(iface: &str) -> Result<SocketCanStatus, OrchestratorError> {
     })
 }
 
-/// QEMU reports a channel it cannot join; see the module's text.
+/// e200-sim reports a channel it cannot join; see the module's text.
 #[cfg(not(target_os = "linux"))]
 pub fn require_socketcan_up(_iface: &str) -> Result<(), OrchestratorError> {
     Ok(())
@@ -117,8 +116,8 @@ pub fn require_socketcan_up(iface: &str) -> Result<(), OrchestratorError> {
 mod tests {
     use super::*;
 
-    // Verifies: SRS111
-    // Verifies: STD111
+    // Verifies: SRS137
+    // Verifies: STD137
     #[test]
     fn missing_interface_is_reported() {
         let st = check_socketcan_up("vcan_qsi_harness_missing_xyz").unwrap();

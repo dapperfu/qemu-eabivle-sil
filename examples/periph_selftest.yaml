@@ -1,4 +1,4 @@
-# e200 fork only. Example scenario for qemu-eabivle-sil test run.
+# Example scenario for qemu-eabivle-sil test run.
 #
 # Firmware: firmware/periph_selftest (this repository), built with
 # make -C firmware/periph_selftest. It exercises eTimer_0, STM_0, CRC_0,
@@ -16,11 +16,9 @@
 #   J1-12 (PA8) follows the FCCU status bit NCF_S0[3]. The harness holds
 #               fccu:ncf:3 stuck high from 20 ms to 40 ms.
 #
-# Start QEMU with the image and the SIL chardev, then run this file:
-#   qemu-system-e200 -M devkit-mpc5744p,sil=tcp:127.0.0.1:5744 \
-#     -icount shift=4,sleep=off -display none \
-#     -kernel firmware/periph_selftest/build/periph_selftest.elf
-#   qemu-eabivle-sil test run examples/periph_selftest.yaml
+# With e200-sim this scenario is skipped: the simulator has no stimulus for
+# an FCCU fault input (fccu:ncf:3). The firmware also uses CRC_0 without
+# turning its clock on, which the simulator refuses.
 version: 2
 name: periph_selftest
 description: eTimer, STM, FCCU, CRC and DMA seen through header pins.

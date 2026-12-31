@@ -1,5 +1,3 @@
-// e200 fork only. Not an upstream QEMU file.
-
 //! `decode`, `measure` and `trigger`: offline logic-analyzer commands
 //! over a recorded capture (`.jsonl`, `.qsi` or `.vcd`). Results are JSON
 //! lines on stdout; lossy conversions are reported on stderr.
@@ -97,7 +95,7 @@ pub enum DecodeCmd {
         #[arg(long)]
         active_low: bool,
     },
-    /// CAN frames from a candump -l log (QEMU can-host-candump), or with
+    /// CAN frames from a candump -l log , or with
     /// --pin from the bits on a CAN TX or RX pad of a capture.
     Can {
         /// A candump -l log, or a capture when --pin is given.
@@ -115,7 +113,7 @@ pub enum DecodeCmd {
         #[arg(long)]
         pcap: Option<PathBuf>,
     },
-    /// LIN: refused, QEMU exposes no LIN event data.
+    /// LIN: refused, the simulator exposes no LIN event data.
     Lin {
         #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
         rest: Vec<String>,

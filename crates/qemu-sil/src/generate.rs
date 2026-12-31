@@ -1,10 +1,7 @@
-// e200 fork only. Not an upstream QEMU file.
-
 //! `qemu-sil generate`: pulses and waveforms placed in virtual time.
 //!
 //! Each stimulus becomes a [`qsi_protocol::Schedule`]: timed `DRIVE`s when
-//! they fit in the bridge's deferred queue (READY `max_deferred`), else a
-//! compact `WAVE`. Nothing is timed by the host.
+//! they are few enough (`max_deferred`), else a compact `WAVE`. Nothing is timed by the host.
 
 use crate::cli::{GenerateCmd, TimingArgs};
 use crate::timing;
@@ -130,10 +127,10 @@ pub(crate) async fn run(socket: &Address, cmd: GenerateCmd) -> Result<()> {
         GenerateCmd::Drive { .. } => unreachable!(),
     };
 
-    let mut client = timing::connect(socket, timing::hello(&timing_args, false)?).await?;
+    let mut client = timing::connect(socket, timing::hello(&timing_args)?).await?;
     let id = client.resolve_drivable(&pin)?.id;
     let schedule = build.schedule(&id, client.max_deferred())?;
-    let submitted = timing::play(&mut client, &schedule, &id).await?;
+    let submitted = timing::play(&mut client, &schedule).await?;
     println!("{pin}: {}", timing::describe(&schedule, &submitted));
     Ok(())
 }
@@ -191,19 +188,15 @@ async fn run_drive(socket: &Address, mut events: Vec<String>, timing: TimingArgs
     if events.is_empty() {
         bail!("generate drive needs T:PIN=V events");
     }
-    let mut client = timing::connect(socket, timing::hello(&timing, false)?).await?;
+    let mut client = timing::connect(socket, timing::hello(&timing)?).await?;
     let mut schedule = Schedule::new();
-    let mut probe = String::new();
     for raw in &events {
         let (t, pin, value) = parse_drive_event(raw)?;
         let id = client.resolve_drivable(&pin)?.id;
-        if probe.is_empty() {
-            probe = id.clone();
-        }
         let action = drive_action(&value)?;
         schedule.push(t, id, action).map_err(anyhow::Error::msg)?;
     }
-    let submitted = timing::play(&mut client, &schedule, &probe).await?;
+    let submitted = timing::play(&mut client, &schedule).await?;
     println!("{}", timing::describe(&schedule, &submitted));
     Ok(())
 }

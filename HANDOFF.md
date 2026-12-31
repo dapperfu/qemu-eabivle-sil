@@ -1,5 +1,24 @@
 # qemu-sil handoff
 
+## 2026-12-31: the backend is e200-sim
+
+This section replaces what the notes below say about QEMU, QMP, protocol
+version 2 and the `READY` inventory.
+
+- The simulator is `e200-sim` of [e200-rs](https://github.com/dapperfu/e200-rs), checked at
+  `c658774939`. Its `docs/protocol.md` is the protocol authority.
+- `qsi-protocol` has the messages, `qsi-client` the session, and `qsi-fake-sim`
+  a stand-in for unit tests. There is no QMP client and no version 2 shim.
+- Checks take the simulator from `E200_SIM`.
+- What changed for users is in `docs/compatibility.html`, what was run in
+  `docs/status.html`, and what is open in `docs/gaps.html`.
+- The plan is `plans/20261231_135615_e200-rs-backend.md`; the requirements are
+  SRS113 to SRS137.
+
+The rest of this file is the hand-off of 2026-12-08, kept as history.
+
+---
+
 Handoff notes for the next developers working on the e200 software-in-the-loop
 (SIL) stack. Written 2026-12-08 after `tools/qemu-sil` was broken out of the
 QEMU e200 fork into this repository.

@@ -319,6 +319,11 @@ STD066–STD083. Cite the UID in code and commits, never <code>HRN-*</code>.</p>
 </tbody>
 </table>
 <p>Parent SSS UIDs for the same rows are SSS025–SSS042 (HRN-00<em>n</em> → SSS024+<em>n</em>).</p>
+<div class="note"><strong>Backend change, 2026-12-31.</strong> SRS113 to SRS137 replace the
+requirements that named the QEMU bridge, QMP and protocol version 2. The tables below list the
+series up to that change; a row for a replaced requirement is history. The chain from each old
+requirement to its successor is in <code>requirements/srs/</code>, and
+<code>git grep "Implements: SRS1"</code> finds the code.</div>
 <h2 id="software-requirements">Software requirements</h2>
 <p><em>Component</em> is where the behaviour lives: <strong>client</strong> (this repository),
 <strong>bridge</strong> (QEMU fork, <code>/projects/qemu</code> branch <code>e200-vle-mpc5744p</code>), or
@@ -1255,7 +1260,7 @@ fn edge_batch_keeps_timestamps_and_order() {
 <p>A function that satisfies several requirements carries one line per UID.
 A requirement about a whole module gets one <code>// Implements: SRSnnn</code> line
 in the file's header comment, not one per function.</p>
-<h3 id="c-qemu-fork">C (QEMU fork)</h3>
+<h3 id="c">C</h3>
 <pre><code class="language-c">/* Implements: SRS005 */
 static void board_net_example(void)
 </code></pre>
@@ -1294,7 +1299,7 @@ MPC5748G board model (handoff item 19).</li>
 <li>Plan Phases 15 to 18 and 20 beyond what SRS050, SRS054 and SRS056
 cover: outside the Phase 3–13 scope of this version.</li>
 </ul>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>

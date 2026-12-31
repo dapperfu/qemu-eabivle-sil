@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
 
 //! Where a socket is: `tcp:HOST:PORT` on every host, or a Unix socket
 //! (`unix:PATH` or a bare path) where the host has them.
 //!
-//! The text form is the one QEMU takes in `sil=` and `-qmp`, so one string
-//! configures both ends.
+//! `e200-sim serve` listens at the first with `--tcp HOST:PORT` and at the
+//! second with `--unix PATH`.
 
 use std::fmt;
 use std::io;
+use std::io::{Read, Write};
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::str::FromStr;
+use std::task::{Context, Poll};
 use std::time::Duration;
-use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::net::{TcpListener, TcpStream};
 
 /// The two directions of a connection, whatever carries it.
@@ -77,54 +79,121 @@ impl fmt::Display for Address {
     }
 }
 
-fn split_tcp(stream: TcpStream) -> io::Result<(ReadHalf, WriteHalf)> {
-    // Lockstep sends one short line and waits for the answer.
-    stream.set_nodelay(true)?;
-    let (read, write) = stream.into_split();
-    Ok((Box::new(read), Box::new(write)))
+/// A connection of either kind.
+pub enum Stream {
+    Tcp(TcpStream),
+    #[cfg(unix)]
+    Unix(tokio::net::UnixStream),
 }
 
-#[cfg(unix)]
-fn split_unix(stream: tokio::net::UnixStream) -> (ReadHalf, WriteHalf) {
-    let (read, write) = stream.into_split();
-    (Box::new(read), Box::new(write))
+/// A connection that blocks its thread.
+pub trait Blocking: Read + Write {}
+impl<T: Read + Write> Blocking for T {}
+
+impl Stream {
+    fn tcp(stream: TcpStream) -> io::Result<Self> {
+        // Lockstep sends one short line and waits for the answer.
+        stream.set_nodelay(true)?;
+        Ok(Self::Tcp(stream))
+    }
+
+    pub fn split(self) -> (ReadHalf, WriteHalf) {
+        match self {
+            Self::Tcp(stream) => {
+                let (read, write) = stream.into_split();
+                (Box::new(read), Box::new(write))
+            }
+            #[cfg(unix)]
+            Self::Unix(stream) => {
+                let (read, write) = stream.into_split();
+                (Box::new(read), Box::new(write))
+            }
+        }
+    }
+
+    /// For the end of a session, where no runtime may be left to wait on.
+    /// `timeout` bounds each read and each write.
+    pub(crate) fn into_blocking(self, timeout: Duration) -> io::Result<Box<dyn Blocking>> {
+        Ok(match self {
+            Self::Tcp(stream) => {
+                let stream = stream.into_std()?;
+                stream.set_nonblocking(false)?;
+                stream.set_read_timeout(Some(timeout))?;
+                stream.set_write_timeout(Some(timeout))?;
+                Box::new(stream)
+            }
+            #[cfg(unix)]
+            Self::Unix(stream) => {
+                let stream = stream.into_std()?;
+                stream.set_nonblocking(false)?;
+                stream.set_read_timeout(Some(timeout))?;
+                stream.set_write_timeout(Some(timeout))?;
+                Box::new(stream)
+            }
+        })
+    }
 }
 
-// Implements: SRS109
+impl AsyncRead for Stream {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        match self.get_mut() {
+            Self::Tcp(stream) => Pin::new(stream).poll_read(cx, buf),
+            #[cfg(unix)]
+            Self::Unix(stream) => Pin::new(stream).poll_read(cx, buf),
+        }
+    }
+}
+
+impl AsyncWrite for Stream {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        match self.get_mut() {
+            Self::Tcp(stream) => Pin::new(stream).poll_write(cx, buf),
+            #[cfg(unix)]
+            Self::Unix(stream) => Pin::new(stream).poll_write(cx, buf),
+        }
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        match self.get_mut() {
+            Self::Tcp(stream) => Pin::new(stream).poll_flush(cx),
+            #[cfg(unix)]
+            Self::Unix(stream) => Pin::new(stream).poll_flush(cx),
+        }
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        match self.get_mut() {
+            Self::Tcp(stream) => Pin::new(stream).poll_shutdown(cx),
+            #[cfg(unix)]
+            Self::Unix(stream) => Pin::new(stream).poll_shutdown(cx),
+        }
+    }
+}
+
+// Implements: SRS135
 impl Address {
     /// One attempt; the caller decides how long to go on trying.
-    pub async fn connect(&self) -> io::Result<(ReadHalf, WriteHalf)> {
+    pub async fn connect(&self) -> io::Result<Stream> {
         match self {
             Self::Tcp(addr) => {
                 let stream = tokio::time::timeout(ATTEMPT, TcpStream::connect(addr))
                     .await
                     .map_err(|_| io::Error::from(io::ErrorKind::ConnectionRefused))??;
-                split_tcp(stream)
+                Stream::tcp(stream)
             }
             #[cfg(unix)]
-            Self::Unix(path) => Ok(split_unix(tokio::net::UnixStream::connect(path).await?)),
+            Self::Unix(path) => Ok(Stream::Unix(tokio::net::UnixStream::connect(path).await?)),
             #[cfg(not(unix))]
             Self::Unix(_) => Err(io::ErrorKind::Unsupported.into()),
         }
-    }
-
-    /// `N` different local TCP addresses for a QEMU about to be started.
-    /// All are held until all are known, so they differ.
-    pub fn free_tcp<const N: usize>() -> io::Result<[Self; N]> {
-        let held = (0..N)
-            .map(|_| std::net::TcpListener::bind(("127.0.0.1", 0)))
-            .collect::<io::Result<Vec<_>>>()?;
-        let mut out = Vec::with_capacity(N);
-        for listener in &held {
-            out.push(Self::Tcp(listener.local_addr()?.to_string()));
-        }
-        Ok(out.try_into().expect("N addresses"))
-    }
-
-    /// The value of a QEMU option that listens here, such as `sil=` or the
-    /// start of `-qmp`. QEMU reads a doubled comma as one.
-    pub fn qemu_value(&self) -> String {
-        self.to_string().replace(',', ",,")
     }
 }
 
@@ -135,7 +204,7 @@ pub enum Listener {
     Unix(tokio::net::UnixListener, PathBuf),
 }
 
-// Implements: SRS110
+// Implements: SRS136
 impl Listener {
     pub async fn bind(at: &Address) -> io::Result<Self> {
         match at {
@@ -176,9 +245,9 @@ impl Listener {
 
     pub async fn accept(&self) -> io::Result<(ReadHalf, WriteHalf)> {
         match self {
-            Self::Tcp(listener) => split_tcp(listener.accept().await?.0),
+            Self::Tcp(listener) => Ok(Stream::tcp(listener.accept().await?.0)?.split()),
             #[cfg(unix)]
-            Self::Unix(listener, _) => Ok(split_unix(listener.accept().await?.0)),
+            Self::Unix(listener, _) => Ok(Stream::Unix(listener.accept().await?.0).split()),
         }
     }
 }
@@ -209,7 +278,7 @@ mod tests {
         for text in ["unix:/tmp/a,b.sock", "/tmp/a,b.sock"] {
             let e: Address = text.parse().unwrap();
             assert_eq!(e, Address::Unix("/tmp/a,b.sock".into()));
-            assert_eq!(e.qemu_value(), "unix:/tmp/a,,b.sock");
+            assert_eq!(e.to_string(), "unix:/tmp/a,b.sock");
         }
     }
 
@@ -220,14 +289,8 @@ mod tests {
         assert!(e.contains("use tcp:HOST:PORT"), "{e}");
     }
 
-    #[test]
-    fn free_addresses_differ() {
-        let [a, b] = Address::free_tcp().unwrap();
-        assert_ne!(a, b);
-    }
-
-    // Verifies: SRS110
-    // Verifies: STD110
+    // Verifies: SRS136
+    // Verifies: STD136
     #[tokio::test]
     async fn only_loopback_is_served() {
         let any: Address = "tcp:0.0.0.0:0".parse().unwrap();
@@ -246,7 +309,7 @@ mod tests {
             read.read_exact(&mut buf).await.unwrap();
             write.write_all(&buf).await.unwrap();
         });
-        let (mut read, mut write) = to.connect().await.unwrap();
+        let (mut read, mut write) = to.connect().await.unwrap().split();
         write.write_all(b"abc").await.unwrap();
         let mut got = Vec::new();
         read.read_to_end(&mut got).await.unwrap();
@@ -254,15 +317,15 @@ mod tests {
         server.await.unwrap();
     }
 
-    // Verifies: SRS109
-    // Verifies: STD109
+    // Verifies: SRS135
+    // Verifies: STD135
     #[tokio::test]
     async fn tcp_carries_both_directions() {
         round_trip(&"tcp:127.0.0.1:0".parse().unwrap()).await;
     }
 
-    // Verifies: SRS109
-    // Verifies: STD109
+    // Verifies: SRS135
+    // Verifies: STD135
     #[cfg(unix)]
     #[tokio::test]
     async fn a_unix_socket_carries_both_directions_and_is_reused() {

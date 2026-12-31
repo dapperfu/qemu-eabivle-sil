@@ -652,6 +652,7 @@ dependencies = [
  "qsi-can",
  "qsi-capture",
  "qsi-client",
+ "qsi-fake-sim",
  "qsi-hal",
  "qsi-protocol",
  "qsi-signal",
@@ -668,6 +669,7 @@ version = "0.5.2"
 dependencies = [
  "qsi-capture",
  "qsi-client",
+ "qsi-fake-sim",
  "qsi-hal",
  "qsi-protocol",
  "serde_json",
@@ -680,6 +682,7 @@ name = "qsi-can"
 version = "0.5.2"
 dependencies = [
  "qsi-client",
+ "qsi-fake-sim",
  "serde_json",
  "socketcan",
  "thiserror 1.0.69",
@@ -706,6 +709,7 @@ dependencies = [
 name = "qsi-client"
 version = "0.5.2"
 dependencies = [
+ "qsi-fake-sim",
  "qsi-protocol",
  "qsi-signal",
  "serde",
@@ -713,6 +717,13 @@ dependencies = [
  "thiserror 1.0.69",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "qsi-fake-sim"
+version = "0.5.2"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]
@@ -785,6 +796,7 @@ dependencies = [
  "csv",
  "qsi-capture",
  "qsi-client",
+ "qsi-fake-sim",
  "qsi-protocol",
  "serde",
  "serde_json",

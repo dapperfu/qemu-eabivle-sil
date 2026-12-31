@@ -1,9 +1,7 @@
-// e200 fork only. Not an upstream QEMU file.
-
-//! From `READY` to HAL capabilities, identity and resolved signals.
+//! From the session to HAL capabilities, identity and resolved signals.
 //!
-//! `READY` is the only inventory: a name it does not list does not
-//! resolve, and a capability it does not advertise is unsupported.
+//! The session is the only inventory: a name it does not list does not
+//! resolve, and an operation it does not offer is unsupported.
 //! Resolution is delegated to [`qsi_client::Inventory::resolve`]; this
 //! module only adds the typed view (endpoint kind, connector aliases).
 
@@ -13,17 +11,17 @@ use qsi_hal::{
     PadName, SessionMode, Signal, SignalName,
 };
 
-/// Why bus transactions and devices are unsupported on this bridge.
-pub(crate) const NO_BUS_MODEL: &str = "the e200-sil-bridge has no I2C/SPI bus or device \
-     model: READY advertises no bus and protocol v2 has no bus messages; only \
-     bit-banged signal access over board nets is available";
+/// Why bus transactions and devices are unsupported on this backend.
+pub(crate) const NO_BUS_MODEL: &str = "e200-sim offers no I2C or SPI transactions or \
+     devices to a client: its protocol has no such operation; only bit-banged \
+     signal access over board nets is available";
 
-/// Capabilities from `READY` features, mode and inventory only.
+/// Capabilities from the session's features, mode and inventory only.
 pub(crate) fn capabilities(ready: &Ready) -> CapabilitySet {
     let f = |name: &str| ready.has_feature(name);
     let lockstep = ready.mode == "lockstep";
     let mut caps = CapabilitySet::new();
-    let no = |feature: &str| format!("READY does not advertise the {feature} feature");
+    let no = |feature: &str| format!("the simulator does not offer the {feature} feature");
     let drivable = ready.conns.iter().any(|c| c.role == "signal") || !ready.nets.is_empty();
 
     if !f("drive") {
@@ -32,27 +30,24 @@ pub(crate) fn capabilities(ready: &Ready) -> CapabilitySet {
         caps.gate(
             Capability::DigitalDrive,
             drivable,
-            "READY lists no signal connector pin and no net",
+            "the session lists no signal connector pin and no net",
         );
     }
     caps.gate(Capability::DigitalSample, f("sample"), no("sample"));
     caps.gate(
         Capability::DigitalSchedule,
         f("drive") && ready.max_deferred > 0,
-        "READY does not advertise drive with a deferred queue (max_deferred)",
+        "the simulator does not offer drive with a deferred queue (max_deferred)",
     );
     caps.gate(
         Capability::DigitalObserve,
-        ready.observe == "events" || f("edge_batch"),
-        format!(
-            "observe mode {} without the edge_batch feature",
-            ready.observe
-        ),
+        f("edge_batch"),
+        no("edge_batch"),
     );
     caps.gate(
         Capability::AnalogDrive,
         f("drive") && ready.io_mv > 0,
-        "READY does not advertise drive with an I/O supply (io_mv)",
+        "the simulator does not offer drive with an I/O supply (io_mv)",
     );
     caps.gate(Capability::AnalogMeasure, f("sample"), no("sample"));
     caps.gate(Capability::AnalogWaveform, f("wave"), no("wave"));
@@ -66,14 +61,14 @@ pub(crate) fn capabilities(ready: &Ready) -> CapabilitySet {
         .unsupported
         .iter()
         .find(|u| u.kind == "PWM_CONFIG")
-        .map(|u| format!("READY lists PWM_CONFIG as unsupported: {}", u.reason))
-        .unwrap_or_else(|| "READY does not advertise a timer PWM output model".into());
+        .map(|u| format!("PWM_CONFIG is unsupported: {}", u.reason))
+        .unwrap_or_else(|| "the simulator does not offer a timer PWM output model".into());
     caps.unsupported(Capability::PwmPeripheral, pwm_reason);
     caps.gate(Capability::FaultInject, f("fault"), no("fault"));
     caps.gate(
         Capability::FaultSchedule,
         f("fault") && ready.max_deferred > 0,
-        "READY does not advertise fault with a deferred queue (max_deferred)",
+        "the simulator does not offer fault with a deferred queue (max_deferred)",
     );
     caps.gate(Capability::Reset, f("reset"), no("reset"));
     if !f("lockstep") {
@@ -82,26 +77,26 @@ pub(crate) fn capabilities(ready: &Ready) -> CapabilitySet {
         caps.gate(
             Capability::Lockstep,
             lockstep,
-            "this session is free-running (HELLO mode free)",
+            "this session is free-running",
         );
     }
     caps.gate(Capability::EdgeBatch, f("edge_batch"), no("edge_batch"));
     caps.gate(
         Capability::PadInventory,
         f("pads") && !ready.pads.is_empty(),
-        "READY lists no pads",
+        "the session lists no pads",
     );
     caps.unsupported(
         Capability::PadPulls,
-        "READY and OBSERVE do not report pad pull configuration",
+        "the simulator does not report pad pull configuration",
     );
     caps.unsupported(
         Capability::PadAlternateFunctions,
-        "READY lists no alternate functions per pad; OBSERVE gives only the active one",
+        "the session lists no alternate functions per pad; only the pad level is observed",
     );
     caps.unsupported(
         Capability::NetNodes,
-        "READY does not say which nets jumpers or translators join into one node; \
+        "the session does not say which nets jumpers or translators join into one node; \
          aliases resolve per net",
     );
     let bitbang = if !(f("drive") && f("sample")) {
@@ -132,7 +127,7 @@ pub(crate) fn capabilities(ready: &Ready) -> CapabilitySet {
     caps
 }
 
-/// Identity of the target from `READY`.
+/// Identity of the target.
 pub(crate) fn info(ready: &Ready) -> BackendInfo {
     let lockstep = ready.mode == "lockstep";
     BackendInfo {
@@ -152,7 +147,7 @@ pub(crate) fn info(ready: &Ready) -> BackendInfo {
     }
 }
 
-/// Resolve a typed name against `READY`.
+/// Resolve a typed name against the session.
 pub(crate) fn resolve(inv: &Inventory, name: &SignalName) -> Result<Signal, HalError> {
     let ready = &inv.ready;
     let query = match name {
@@ -197,7 +192,7 @@ pub(crate) fn resolve(inv: &Inventory, name: &SignalName) -> Result<Signal, HalE
         } => {
             return Err(HalError::Resolve {
                 name: name.to_string(),
-                reason: "READY lists parts by net only, without terminals".into(),
+                reason: "the session lists parts by net only, without terminals".into(),
             })
         }
         SignalName::Part { part, .. } => format!("part:{part}"),
@@ -211,7 +206,7 @@ pub(crate) fn resolve(inv: &Inventory, name: &SignalName) -> Result<Signal, HalE
     Ok(signal(ready, name.clone(), resolved))
 }
 
-/// Every pad in `READY`, resolved through its net.
+/// Every pad of the session, resolved through its net.
 pub(crate) fn pads(inv: &Inventory) -> Vec<Signal> {
     inv.ready
         .pads
@@ -235,10 +230,6 @@ fn signal(ready: &Ready, name: SignalName, r: Resolved) -> Signal {
         Endpoint::Net => EndpointKind::Net,
         Endpoint::Pad => EndpointKind::Pad,
         Endpoint::Led => EndpointKind::Led,
-        // An FCCU fault input: FAULT only, no net (fccu:ncf:N).
-        Endpoint::FaultInput => EndpointKind::Part {
-            kind: "fault_input".into(),
-        },
         Endpoint::Connector => EndpointKind::Connector {
             role: ready
                 .conns
@@ -282,11 +273,11 @@ mod tests {
     use qsi_hal::Support;
 
     fn ready(mode: &str) -> Ready {
-        Ready::from_value(&serde_json::json!({
+        serde_json::from_value(serde_json::json!({
             "session": "s", "soc": "MPC5744P", "machine": "devkit-mpc5744p",
             "board": "DEVKIT-MPC5744P", "rev": "E1", "source": "schematic",
             "map_hash": "abcd", "codec": "json-lines", "mode": mode,
-            "quantum_ns": 1000000, "strict": false, "observe": "events",
+            "quantum_ns": 1000000, "strict": false,
             "timebase": {"unit": "ns", "clock": "virtual", "icount": true},
             "io_mv": 3300, "max_line": 65536, "max_deferred": 4096,
             "features": ["drive", "sample", "fault", "reset", "lockstep", "free",

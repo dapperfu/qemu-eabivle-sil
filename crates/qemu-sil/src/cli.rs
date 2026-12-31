@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
-
 use clap::{Args, Parser, Subcommand};
 use qsi_client::Address;
 use std::path::PathBuf;
@@ -16,28 +14,24 @@ const DEFAULT_SOCKET: &str = "tcp:127.0.0.1:5744";
 #[command(
     name = "qemu-eabivle-sil",
     about = "Laboratory instrument for the e200 SIL harness",
-    long_about = "Talks JSON Lines protocol version 2 to the e200-sil-bridge \
-chardev. Pin names come from QEMU's READY inventory. e200 fork only."
+    long_about = "Talks the SIL protocol, version 1, to e200-sim. Pin names come \
+from the board description of the session. Start the simulator with \
+`e200-sim serve FIRMWARE --board DEVKIT-MPC5744P --unix /tmp/sil.sock`, or \
+with `--tcp 127.0.0.1:5744` and use `--socket tcp:127.0.0.1:5744` here."
 )]
 pub struct Cli {
-    /// Where QEMU listens for the harness, its sil= machine property:
-    /// tcp:HOST:PORT, or a Unix socket as unix:PATH or PATH.
+    /// Where `e200-sim serve` listens: tcp:HOST:PORT for its --tcp, or
+    /// unix:PATH or PATH for its --unix.
     #[arg(long, global = true, value_name = "ADDRESS", default_value = DEFAULT_SOCKET)]
     pub socket: Address,
 
-    /// Where QEMU listens for QMP, for machine lifecycle: tcp:HOST:PORT,
-    /// unix:PATH or PATH.
-    #[arg(long, global = true, value_name = "ADDRESS")]
-    pub qmp: Option<Address>,
-
-    /// Netlist hash the board must have: 16 hex digits, READY's map_hash
-    /// (`info` prints it). Sent in every HELLO. Needed for a machine
-    /// started with sil-strict=on; any machine with another netlist
-    /// refuses the session with map_mismatch.
+    /// Configuration hash the session must have: 16 hex digits, as `info`
+    /// prints after "map hash". A simulator with another board, jumper or
+    /// environment setting is refused with map_mismatch.
     #[arg(long, global = true, value_parser = parse_map_hash)]
     pub map_hash: Option<String>,
 
-    /// Talk to `serve` at this address instead of opening QEMU.
+    /// Talk to `serve` at this address instead of the simulator.
     #[arg(long, global = true, value_name = "ADDRESS")]
     pub via: Option<Address>,
 
@@ -51,11 +45,11 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Show what READY reported.
+    /// Show the board, the session and what it can do.
     Info,
     /// Print the current virtual time.
     Time,
-    /// Advance virtual time by --for.
+    /// Advance virtual time by exactly --for.
     Run {
         /// Virtual duration, for example 10s or 10ms.
         #[arg(long = "for")]
@@ -64,11 +58,6 @@ pub enum Command {
         lockstep: bool,
         #[arg(long)]
         quantum: Option<String>,
-    },
-    /// Change machine pacing through QMP.
-    Speed {
-        /// `max` or a positive multiplier.
-        spec: String,
     },
     /// Bit-bang UART on named pads.
     #[command(subcommand)]
@@ -95,8 +84,9 @@ pub enum Command {
     Test(crate::test_cmd::TestCmd),
     /// Play a trace onto board signals in virtual time.
     Replay(crate::replay::ReplayCmd),
+    /// State and reset of the simulated device.
     #[command(subcommand)]
-    Qmp(QmpCmd),
+    Sim(SimCmd),
     #[command(subcommand)]
     Can(CanCmd),
     /// Bit-bang I2C on SDA/SCL through the laboratory HAL.
@@ -105,9 +95,9 @@ pub enum Command {
     /// Bit-bang SPI on SCK/MOSI/MISO/CS through the laboratory HAL.
     #[command(subcommand)]
     Spi(crate::spi::SpiCmd),
-    /// Hold one QEMU session and multiplex JSON-RPC clients.
+    /// Hold one simulator session and multiplex JSON-RPC clients.
     Serve(crate::serve::ServeCmd),
-    /// Pad jumpers the bridge copies in virtual time.
+    /// Wires that join pads into one net.
     #[command(subcommand)]
     Wire(WireCmd),
 }
@@ -146,24 +136,24 @@ pub enum UartCmd {
     },
 }
 
-/// Jumpers: copy one pad onto another until removed.
+/// Wires: join two pads into one net until removed.
 #[derive(Debug, Subcommand)]
 pub enum WireCmd {
-    /// Copy FROM onto TO, optionally after a virtual delay.
+    /// Join FROM and TO.
     Add {
         from: String,
         to: String,
-        /// Virtual delay before the copy lands (for example 10us).
+        /// Refused unless 0: a wire of the simulator has no delay.
         #[arg(long)]
         delay: Option<String>,
     },
-    /// Print the jumpers the bridge holds.
+    /// Print the nets that wires make.
     List,
-    /// Stop copying FROM onto TO.
+    /// Take TO off the net it shares with FROM.
     Rm { from: String, to: String },
 }
 
-/// Pin-level CAN: a path beside QEMU's own `canbusN` frame backends.
+/// Pin-level CAN: a path beside `e200-sim serve --can`, which carries frames.
 #[derive(Debug, Subcommand)]
 pub enum CanCmd {
     /// Pass frames both ways between a CAN interface and the TX and
@@ -216,7 +206,7 @@ pub struct CanBridgeCmd {
     /// Decode the TX pad only; never drive a dominant level on RX.
     #[arg(long = "listen-only")]
     pub listen_only: bool,
-    /// Virtual time to run for. Default: until the machine stops.
+    /// Virtual time to run for. Default: until it is interrupted.
     #[arg(long)]
     pub duration: Option<String>,
     /// Write every bridged frame here in candump -l format, stamped with
@@ -254,6 +244,7 @@ pub enum PinCmd {
     },
     Watch {
         pins: Vec<String>,
+        /// Virtual seconds to advance while watching.
         #[arg(long, default_value = "5")]
         seconds: f64,
     },
@@ -283,7 +274,7 @@ pub enum FaultCmd {
         pin: String,
         #[arg(
             long = "type",
-            long_help = "stuck_low, stuck_high, short_gnd, short_supply, open, contention, analog_out_of_range"
+            long_help = "stuck_low, stuck_high, short_gnd, short_supply, open"
         )]
         type_: String,
         /// Virtual time from now to the activation.
@@ -313,7 +304,7 @@ pub struct CaptureCmd {
     #[arg(long)]
     pub output: PathBuf,
     /// Uniform sample rate for Sigrok, HDF5 and wide CSV (for example
-    /// 1kHz). Without this or --interval, HDF5 keeps native OBSERVE times
+    /// 1kHz). Without this or --interval, HDF5 keeps the times of the changes
     /// and CSV is one row per change.
     #[arg(long)]
     pub sample_rate: Option<String>,
@@ -326,31 +317,27 @@ pub struct CaptureCmd {
     pub lockstep: bool,
     #[arg(long)]
     pub quantum: Option<String>,
-    /// With --lockstep: QEMU sends each quantum's edges as one EDGE_BATCH.
-    #[arg(long)]
-    pub batch: bool,
 }
 
 // How a command that schedules stimuli meets virtual time. (A plain
 // comment: clap would show a doc comment as each subcommand's about.)
 #[derive(Debug, Args)]
 pub struct TimingArgs {
-    /// Step the machine in lockstep from this command, so the run is
-    /// repeatable. Without it the machine runs free and the command waits
-    /// for virtual time to reach the end of its schedule.
+    /// Open a lockstep session with --quantum. Virtual time advances only
+    /// on request in both modes, so a run is repeatable either way.
     #[arg(long)]
     pub lockstep: bool,
     /// Lockstep quantum (default 1ms).
     #[arg(long)]
     pub quantum: Option<String>,
-    /// Keep the last levels on the board when this command disconnects
-    /// (HELLO on_disconnect=hold). The default lets go of them.
+    /// Keep the last levels on the board when this command ends. The
+    /// default lets go of them.
     #[arg(long)]
     pub hold: bool,
 }
 
 /// Stimuli in virtual time: timed DRIVEs, or one WAVE when they would not
-/// fit in the bridge's deferred queue. The command stays connected until
+/// fit in the simulator's event queue. The command stays connected until
 /// the stimulus has played.
 #[derive(Debug, Subcommand)]
 pub enum GenerateCmd {
@@ -465,22 +452,23 @@ pub struct ConvertCmd {
 }
 
 #[derive(Debug, Subcommand)]
-pub enum QmpCmd {
+pub enum SimCmd {
+    /// Print the run state and the virtual time.
     Status,
+    /// Reset the device. Virtual time goes on; drives and faults are let
+    /// go of.
     Reset,
-    Cont,
-    Quit,
 }
 
-/// A netlist hash as READY reports it: 16 hexadecimal digits, lower case.
-// Implements: SRS027
+/// A configuration hash as `info` prints it: 16 hexadecimal digits, lower case.
+// Implements: SRS134
 pub fn parse_map_hash(s: &str) -> Result<String, String> {
     let h = s.trim().to_ascii_lowercase();
     if h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit()) {
         Ok(h)
     } else {
         Err(format!(
-            "{s:?} is not a netlist hash: expected 16 hex digits, as `info` prints after \"map hash\""
+            "{s:?} is not a configuration hash: expected 16 hex digits, as `info` prints after \"map hash\""
         ))
     }
 }
@@ -490,7 +478,8 @@ mod map_hash_tests {
     use super::*;
     use clap::Parser;
 
-    // Verifies: SRS027
+    // Verifies: SRS134
+    // Verifies: STD134
     #[test]
     fn map_hash_is_global_and_checked() {
         let cli = Cli::try_parse_from([
@@ -515,7 +504,8 @@ mod map_hash_tests {
         assert!(cli.map_hash.is_none());
     }
 
-    /// Verifies: SRS092
+    // Verifies: SRS120
+    // Verifies: STD120
     #[test]
     fn hold_is_opt_in_on_pin_and_replay() {
         let cli = Cli::try_parse_from([
@@ -548,7 +538,8 @@ mod map_hash_tests {
         assert!(matches!(cli.cmd, Command::Replay(r) if r.hold));
     }
 
-    /// Verifies: SRS097
+    // Verifies: SRS116
+    // Verifies: STD116
     #[test]
     fn wire_add_list_rm_parse() {
         let cli = Cli::try_parse_from([
@@ -571,14 +562,15 @@ mod map_hash_tests {
         assert!(matches!(cli.cmd, Command::Wire(WireCmd::Rm { .. })));
     }
 
-    /// Verifies: SRS100
+    // Verifies: SRS100
     #[test]
     fn json_flag_is_global() {
         let cli = Cli::try_parse_from(["qemu-eabivle-sil", "--json", "info"]).unwrap();
         assert!(cli.json);
     }
 
-    /// Verifies: SRS101
+    // Verifies: SRS117
+    // Verifies: STD117
     #[test]
     fn time_and_run_parse() {
         let cli = Cli::try_parse_from(["qemu-eabivle-sil", "time"]).unwrap();
@@ -586,9 +578,23 @@ mod map_hash_tests {
         let cli = Cli::try_parse_from(["qemu-eabivle-sil", "run", "--for", "10ms", "--lockstep"])
             .unwrap();
         assert!(matches!(cli.cmd, Command::Run { lockstep: true, .. }));
+        assert!(Cli::try_parse_from(["qemu-eabivle-sil", "speed", "max"]).is_err());
     }
 
-    /// Verifies: SRS104
+    // Verifies: SRS115
+    // Verifies: STD115
+    #[test]
+    fn sim_replaces_the_qmp_commands() {
+        let cli = Cli::try_parse_from(["qemu-eabivle-sil", "sim", "status"]).unwrap();
+        assert!(matches!(cli.cmd, Command::Sim(SimCmd::Status)));
+        let cli = Cli::try_parse_from(["qemu-eabivle-sil", "sim", "reset"]).unwrap();
+        assert!(matches!(cli.cmd, Command::Sim(SimCmd::Reset)));
+        assert!(Cli::try_parse_from(["qemu-eabivle-sil", "qmp", "status"]).is_err());
+        assert!(Cli::try_parse_from(["qemu-eabivle-sil", "--qmp", "/tmp/q", "info"]).is_err());
+    }
+
+    // Verifies: SRS118
+    // Verifies: STD118
     #[test]
     fn fault_types_parse() {
         let cli = Cli::try_parse_from(["qemu-eabivle-sil", "fault", "types"]).unwrap();

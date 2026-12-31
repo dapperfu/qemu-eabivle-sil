@@ -28,9 +28,9 @@
 <h1>qemu-harness</h1>
 <p>Virtual wiring harness and breadboard for multi-instance e200 SIL.</p>
 <p>Where <a href="architecture.html"><code>qemu-sil</code></a> is laboratory equipment for one controller,
-<code>qemu-harness</code> connects several QEMU instances through a YAML netlist. Each
+<code>qemu-harness</code> connects several <code>e200-sim</code> instances through a YAML netlist. Each
 controller keeps its own firmware ELF, machine and SIL socket. Pin names come
-only from each instance's <code>READY</code> inventory.</p>
+only from the board description of each instance.</p>
 <h2 id="crates">Crates</h2>
 <table>
 <thead>
@@ -42,11 +42,11 @@ only from each instance's <code>READY</code> inventory.</p>
 <tbody>
 <tr>
 <td><code>qsi-harness</code></td>
-<td>YAML schema, endpoint parse, digital 0/1/Z/X resolve, READY resolve</td>
+<td>YAML schema, endpoint parse, digital 0/1/Z/X resolve, endpoint resolve</td>
 </tr>
 <tr>
 <td><code>qsi-orchestrator</code></td>
-<td>Spawn or attach QEMU, SocketCAN iface checks, reset, failure isolation</td>
+<td>Start or attach to <code>e200-sim</code>, SocketCAN iface checks, reset, failure isolation</td>
 </tr>
 <tr>
 <td><code>qsi-scheduler</code></td>
@@ -61,7 +61,7 @@ only from each instance's <code>READY</code> inventory.</p>
 <h2 id="quick-start">Quick start</h2>
 <pre><code class="language-bash">cargo build -p qemu-harness
 qemu-harness validate examples/harness/gpio-loopback/harness.yaml
-# with QEMU_BIN and firmware ELFs:
+# with E200_SIM and firmware ELFs:
 qemu-harness up examples/harness/gpio-loopback/harness.yaml
 </code></pre>
 <p>See <a href="harness-schema.html">harness-schema.md</a>, <a href="harness-signals.html">harness-signals.md</a>
@@ -80,7 +80,7 @@ scalar). Direction is not part of the wire. Shared buses such as CAN are
 <li>Event-synchronized mode and LIN/UART/SPI/I²C harness buses are refused explicitly.</li>
 <li>Electrical circuit simulation is out of scope (<code>kind: logic</code> or <code>value</code> only).</li>
 </ul>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>

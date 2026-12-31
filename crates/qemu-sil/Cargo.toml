@@ -1,5 +1,3 @@
-# e200 fork only. Not an upstream QEMU file.
-
 [package]
 name = "qemu-sil"
 version = "0.5.2"
@@ -7,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 rust-version.workspace = true
-description = "CLI laboratory instrument for the e200 SIL harness"
+description = "CLI laboratory instrument for software-in-the-loop work with e200-sim"
 
 [[bin]]
 name = "qemu-eabivle-sil"
@@ -28,6 +26,9 @@ serde_json.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+
+[dev-dependencies]
+qsi-fake-sim.workspace = true
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -1,25 +1,23 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Make rules for building and checking the standalone qemu-sil client
-# from a QEMU e200 fork tree (github.com/dapperfu/qemu, branch
-# e200-vle-mpc5744p). Not an upstream QEMU file. A QEMU build never needs
-# these rules or a Rust toolchain.
+# Make rules for building and checking the standalone qemu-sil client from
+# another tree, such as a firmware project.
 #
-# In the QEMU top-level Makefile, point SIL_SRC at an absolute path to a
-# checkout of github.com/dapperfu/qemu-eabivle-sil and include this file:
+# In that tree's Makefile, point SIL_SRC at an absolute path to a checkout
+# of github.com/dapperfu/qemu-eabivle-sil and include this file:
 #
 #   SIL_SRC ?= /projects/qemu-eabivle-sil
 #   -include $(SIL_SRC)/Makefile.include
 #
 # Targets (each runs make in $(SIL_SRC); Cargo output stays in
-# $(SIL_SRC)/target, never in the QEMU build directory):
+# $(SIL_SRC)/target, never in the including tree):
 #
 #   qemu-sil               release CLI -> $(SIL_SRC)/target/release/qemu-sil
 #   check-qemu-sil         cargo test of the client workspace
 #   qemu-sil-clippy        clippy, warnings are errors
 #   qemu-sil-fmt           rustfmt check
 #   qemu-sil-clean         remove $(SIL_SRC)/target
-#   check-qemu-sil-smoke   the client's check-sil against this QEMU build
+#   check-qemu-sil-smoke   the client's check-sil against E200_SIM
 #
 # A missing checkout, a relative SIL_SRC or a missing cargo stops the
 # target with a message saying what to install or pass, and recipe
@@ -31,9 +29,9 @@ qemu_sil_include_dir := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LI
 
 SIL_SRC ?= $(qemu_sil_include_dir)
 SIL_CARGO ?= cargo
-# QEMU's top-level Makefile defines BUILD_DIR; the smoke test uses the
-# qemu-system-e200 built there unless QEMU_BIN says otherwise.
-QEMU_BIN ?= $(if $(BUILD_DIR),$(BUILD_DIR)/qemu-system-e200)
+# The smoke test uses this e200-sim. Empty: the default of the client's
+# Makefile, a release build in an e200-rs checkout beside SIL_SRC.
+E200_SIM ?=
 
 define qemu_sil_require
 @case '$(SIL_SRC)' in /*) ;; *) \
@@ -80,4 +78,4 @@ qemu-sil-clean:
 
 check-qemu-sil-smoke:
 	$(qemu_sil_require)
-	+$(qemu_sil_make) check-sil $(if $(QEMU_BIN),QEMU_BIN='$(QEMU_BIN)')
+	+$(qemu_sil_make) check-sil $(if $(E200_SIM),E200_SIM='$(E200_SIM)')

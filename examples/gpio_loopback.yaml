@@ -1,11 +1,15 @@
-# e200 fork only. Example scenario for qemu-sil test run.
+# Example scenario for qemu-sil test run.
 #
-# Firmware: tests/e200/devkit_sil.c in the QEMU tree. Its main loop copies
+# Firmware: devkit_sil.c (tests/e200 of the former QEMU fork). Its main loop copies
 # J1-4 (PA4, input with pull-down) to J1-2 (PA3, output). The scenario
 # drives J1-4 and checks that J1-2 follows: a level held at a random time
 # (three seeded repetitions), then a 1 kHz, 25 % waveform. The loop polls,
 # so J1-2 lags J1-4 by one pass of the loop; the windows leave margin for
 # that and the PWM duty tolerance is wide.
+#
+# devkit_sil.c as it stands stops in e200-sim: it uses PIT_0 without
+# turning its clock on in MC_ME. The scenario passed on 2026-12-31 with a
+# stand-in that only copies J1-4 to J1-2.
 version: 2
 name: gpio_loopback
 description: J1-2 follows J1-4.

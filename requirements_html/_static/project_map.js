@@ -59,6 +59,8 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS061","_LINK":"SRS061" },
 
+  {"UID":"SRS112","_LINK":"SRS112" },
+
   {"UID":"SRS062","_LINK":"SRS062" },
 
   {"UID":"SRS063","_LINK":"SRS063" },
@@ -227,7 +229,63 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS108","_LINK":"SRS108" },
 
-  {"_LINK":"3.2.14-Distributed-harness" },
+  {"UID":"SRS109","_LINK":"SRS109" },
+
+  {"UID":"SRS110","_LINK":"SRS110" },
+
+  {"_LINK":"3.2.14-Simulator-backend-e200-sim" },
+
+  {"UID":"SRS131","_LINK":"SRS131" },
+
+  {"UID":"SRS132","_LINK":"SRS132" },
+
+  {"UID":"SRS133","_LINK":"SRS133" },
+
+  {"UID":"SRS134","_LINK":"SRS134" },
+
+  {"UID":"SRS135","_LINK":"SRS135" },
+
+  {"UID":"SRS136","_LINK":"SRS136" },
+
+  {"UID":"SRS137","_LINK":"SRS137" },
+
+  {"UID":"SRS113","_LINK":"SRS113" },
+
+  {"UID":"SRS114","_LINK":"SRS114" },
+
+  {"UID":"SRS115","_LINK":"SRS115" },
+
+  {"UID":"SRS116","_LINK":"SRS116" },
+
+  {"UID":"SRS117","_LINK":"SRS117" },
+
+  {"UID":"SRS118","_LINK":"SRS118" },
+
+  {"UID":"SRS119","_LINK":"SRS119" },
+
+  {"UID":"SRS120","_LINK":"SRS120" },
+
+  {"UID":"SRS121","_LINK":"SRS121" },
+
+  {"UID":"SRS122","_LINK":"SRS122" },
+
+  {"UID":"SRS123","_LINK":"SRS123" },
+
+  {"UID":"SRS124","_LINK":"SRS124" },
+
+  {"UID":"SRS125","_LINK":"SRS125" },
+
+  {"UID":"SRS126","_LINK":"SRS126" },
+
+  {"UID":"SRS127","_LINK":"SRS127" },
+
+  {"UID":"SRS128","_LINK":"SRS128" },
+
+  {"UID":"SRS129","_LINK":"SRS129" },
+
+  {"UID":"SRS130","_LINK":"SRS130" },
+
+  {"_LINK":"3.2.15-Distributed-harness" },
 
   {"UID":"SRS066","_LINK":"SRS066" },
 
@@ -244,6 +302,8 @@ window.StrictDoc.project.map = {
   {"UID":"SRS072","_LINK":"SRS072" },
 
   {"UID":"SRS073","_LINK":"SRS073" },
+
+  {"UID":"SRS111","_LINK":"SRS111" },
 
   {"UID":"SRS074","_LINK":"SRS074" },
 
@@ -265,7 +325,7 @@ window.StrictDoc.project.map = {
 
   {"UID":"SRS083","_LINK":"SRS083" },
 
-  {"_LINK":"3.2.15-Unsupported-operations-and-test-outcomes" },
+  {"_LINK":"3.2.16-Unsupported-operations-and-test-outcomes" },
 
   {"UID":"SRS055","_LINK":"SRS055" },
 
@@ -447,7 +507,23 @@ window.StrictDoc.project.map = {
 
   {"UID":"SSS022","_LINK":"SSS022" },
 
-  {"_LINK":"3.2.6-Distributed-harness" },
+  {"_LINK":"3.2.6-Simulator-backend-e200-sim" },
+
+  {"UID":"SSS052","_LINK":"SSS052" },
+
+  {"UID":"SSS053","_LINK":"SSS053" },
+
+  {"UID":"SSS054","_LINK":"SSS054" },
+
+  {"UID":"SSS055","_LINK":"SSS055" },
+
+  {"UID":"SSS056","_LINK":"SSS056" },
+
+  {"UID":"SSS057","_LINK":"SSS057" },
+
+  {"UID":"SSS058","_LINK":"SSS058" },
+
+  {"_LINK":"3.2.7-Distributed-harness" },
 
   {"UID":"SSS025","_LINK":"SSS025" },
 
@@ -485,7 +561,7 @@ window.StrictDoc.project.map = {
 
   {"UID":"SSS042","_LINK":"SSS042" },
 
-  {"_LINK":"3.2.7-Errors-and-verification" },
+  {"_LINK":"3.2.8-Errors-and-verification" },
 
   {"UID":"SSS015","_LINK":"SSS015" },
 
@@ -783,7 +859,63 @@ window.StrictDoc.project.map = {
 
   {"UID":"STD108","_LINK":"STD108" },
 
-  {"_LINK":"4.9-Errors-outcomes-and-constraints" },
+  {"UID":"STD109","_LINK":"STD109" },
+
+  {"UID":"STD110","_LINK":"STD110" },
+
+  {"_LINK":"4.9-Simulator-backend-e200-sim" },
+
+  {"UID":"STD131","_LINK":"STD131" },
+
+  {"UID":"STD132","_LINK":"STD132" },
+
+  {"UID":"STD133","_LINK":"STD133" },
+
+  {"UID":"STD134","_LINK":"STD134" },
+
+  {"UID":"STD135","_LINK":"STD135" },
+
+  {"UID":"STD136","_LINK":"STD136" },
+
+  {"UID":"STD137","_LINK":"STD137" },
+
+  {"UID":"STD113","_LINK":"STD113" },
+
+  {"UID":"STD114","_LINK":"STD114" },
+
+  {"UID":"STD115","_LINK":"STD115" },
+
+  {"UID":"STD116","_LINK":"STD116" },
+
+  {"UID":"STD117","_LINK":"STD117" },
+
+  {"UID":"STD118","_LINK":"STD118" },
+
+  {"UID":"STD119","_LINK":"STD119" },
+
+  {"UID":"STD120","_LINK":"STD120" },
+
+  {"UID":"STD121","_LINK":"STD121" },
+
+  {"UID":"STD122","_LINK":"STD122" },
+
+  {"UID":"STD123","_LINK":"STD123" },
+
+  {"UID":"STD124","_LINK":"STD124" },
+
+  {"UID":"STD125","_LINK":"STD125" },
+
+  {"UID":"STD126","_LINK":"STD126" },
+
+  {"UID":"STD127","_LINK":"STD127" },
+
+  {"UID":"STD128","_LINK":"STD128" },
+
+  {"UID":"STD129","_LINK":"STD129" },
+
+  {"UID":"STD130","_LINK":"STD130" },
+
+  {"_LINK":"4.10-Errors-outcomes-and-constraints" },
 
   {"UID":"STD055","_LINK":"STD055" },
 
@@ -799,6 +931,8 @@ window.StrictDoc.project.map = {
 
   {"UID":"STD061","_LINK":"STD061" },
 
+  {"UID":"STD112","_LINK":"STD112" },
+
   {"UID":"STD062","_LINK":"STD062" },
 
   {"UID":"STD063","_LINK":"STD063" },
@@ -807,7 +941,7 @@ window.StrictDoc.project.map = {
 
   {"UID":"STD065","_LINK":"STD065" },
 
-  {"_LINK":"4.10-Distributed-harness" },
+  {"_LINK":"4.11-Distributed-harness" },
 
   {"UID":"STD066","_LINK":"STD066" },
 
@@ -824,6 +958,8 @@ window.StrictDoc.project.map = {
   {"UID":"STD072","_LINK":"STD072" },
 
   {"UID":"STD073","_LINK":"STD073" },
+
+  {"UID":"STD111","_LINK":"STD111" },
 
   {"UID":"STD074","_LINK":"STD074" },
 

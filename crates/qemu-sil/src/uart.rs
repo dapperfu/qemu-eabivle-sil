@@ -1,5 +1,3 @@
-// e200 fork only. Not an upstream QEMU file.
-
 //! Bit-bang UART on named TX and RX pads in virtual time.
 
 use crate::cli::UartCmd;
@@ -60,18 +58,19 @@ pub(crate) async fn run(socket: &Address, cmd: UartCmd) -> Result<()> {
 }
 
 async fn connect(socket: &Address, lockstep: bool) -> Result<Client> {
-    let hello = if lockstep {
+    let mut hello = if lockstep {
         Hello::lockstep(1_000_000)
     } else {
         Hello::default()
     };
-    let mut hello = hello;
     hello.map_hash = crate::map_hash();
+    hello.watch = Some(Vec::new());
     let mut client = crate::connect_client(socket).await?;
     client.hello(hello).await?;
     Ok(client)
 }
 
+// Implements: SRS127
 async fn send_byte(
     client: &mut Client,
     tx: &str,
@@ -81,8 +80,7 @@ async fn send_byte(
     byte: u8,
 ) -> Result<()> {
     let width = bit_ns(baud)?;
-    let probe = client.resolve(tx)?.id;
-    let start = client.virtual_now(&probe).await?;
+    let start = client.now();
     for (i, bit) in frame_bits(byte).into_iter().enumerate() {
         let state = if bit == 1 {
             DigitalState::High
@@ -94,25 +92,24 @@ async fn send_byte(
             client.set_digital(rx, state, None).await?;
         }
         let t = start + (i as i64 + 1) * width;
-        client.wait_until(t, &probe).await?;
+        client.wait_until(t).await?;
     }
     Ok(())
 }
 
 async fn recv_byte(client: &mut Client, rx: &str, baud: u32) -> Result<u8> {
     let width = bit_ns(baud)?;
-    let probe = client.resolve(rx)?.id;
     // Wait for the start bit (low).
     loop {
         let obs = client.sample(rx).await?;
         if obs.value == "low" || obs.value == "0" {
             break;
         }
-        let now = client.virtual_now(&probe).await?;
-        client.wait_until(now + width / 4, &probe).await?;
+        let now = client.now();
+        client.wait_until(now + width / 4).await?;
     }
-    let start = client.virtual_now(&probe).await?;
-    client.wait_until(start + width + width / 2, &probe).await?;
+    let start = client.now();
+    client.wait_until(start + width + width / 2).await?;
     let mut byte = 0u8;
     for i in 0..8 {
         let obs = client.sample(rx).await?;
@@ -120,8 +117,8 @@ async fn recv_byte(client: &mut Client, rx: &str, baud: u32) -> Result<u8> {
             byte |= 1 << i;
         }
         if i < 7 {
-            let now = client.virtual_now(&probe).await?;
-            client.wait_until(now + width, &probe).await?;
+            let now = client.now();
+            client.wait_until(now + width).await?;
         }
     }
     Ok(byte)

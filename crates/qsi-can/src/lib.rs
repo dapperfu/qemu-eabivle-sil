@@ -2,11 +2,10 @@
 
 //! Pin-level CAN encoder for the e200 software-in-the-loop harness.
 //!
-//! e200 fork only (github.com/dapperfu/qemu, branch e200-vle-mpc5744p).
-//! Not an upstream QEMU file.
-//!
-//! This is a second CAN path beside QEMU's own `can-bus` objects. QEMU's
-//! path hands whole frames to the controller model. This one works at the
+//! This is a second CAN path beside the simulator's own. `e200-sim` carries
+//! whole frames on simulated networks (`e200-sim serve --can`), and the pads of
+//! a FlexCAN controller stay still. This path is for firmware that makes CAN on
+//! two pads itself, for example by bit-banging. It works at the
 //! two pads of a CAN controller, the way a transceiver does:
 //!
 //! - it reads the controller's TX pad as a bit stream and decodes frames,

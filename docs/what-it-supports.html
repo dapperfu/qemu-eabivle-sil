@@ -39,7 +39,7 @@
 <tbody>
 <tr>
 <td>Board</td>
-<td>NXP DEVKIT-MPC5744P (emulated in the e200 QEMU fork)</td>
+<td>NXP DEVKIT-MPC5744P (simulated by <code>e200-sim</code>)</td>
 </tr>
 <tr>
 <td>Firmware under test</td>
@@ -47,7 +47,7 @@
 </tr>
 <tr>
 <td>Next board</td>
-<td>DEVKIT-MPC5748G SIL — planned</td>
+<td>DEVKIT-MPC5748G: the simulator has the board; not checked with this client</td>
 </tr>
 <tr>
 <td>Physical HIL backend</td>
@@ -66,7 +66,7 @@
 <tbody>
 <tr>
 <td>Discovery</td>
-<td>List pads, connectors, nets, and parts from the emulator inventory</td>
+<td>List pads, connectors, nets, and parts from the board description</td>
 </tr>
 <tr>
 <td>Digital I/O</td>
@@ -102,11 +102,11 @@
 </tr>
 <tr>
 <td>CAN (pin-level)</td>
-<td>Encode Classic CAN and bridge at TX/RX pad levels (separate from QEMU <code>canbusN</code>)</td>
+<td>Encode Classic CAN and bridge at TX/RX pad levels (separate from <code>e200-sim serve --can</code>, which carries frames)</td>
 </tr>
 <tr>
 <td>Lifecycle</td>
-<td>QMP status, reset, continue, quit</td>
+<td>State, reset, virtual time, run for an exact time</td>
 </tr>
 </tbody>
 </table>
@@ -115,13 +115,13 @@ controller, and scenario <code>i2c</code> / <code>spi</code> stimuli that play a
 timed drives. Routing through an on-SoC I2C module is still partial.</p>
 <h2 id="capture-and-export-formats">Capture and export formats</h2>
 <p>JSONL, CSV, VCD, native <code>.qsi</code>, Sigrok <code>.sr</code>, and HDF5 <code>.h5</code> / <code>.hdf5</code>
-with a shared time vector and a time vector on each signal. Native
-OBSERVE timestamps are the default; <code>--sample-rate</code> or <code>--interval</code>
+with a shared time vector and a time vector on each signal. The times of the
+changes are the default; <code>--sample-rate</code> or <code>--interval</code>
 resamples onto a uniform grid. An HDF5 capture also writes a CSV
 companion. Python reads the file with <code>h5py</code>; MATLAB uses <code>h5read</code>.
 <code>replay</code> plays an <code>.h5</code> trace through the same mapping YAML as CSV,
 including <code>kind: raw</code> for <code>part:RV1</code> travel 0 to 4095.</p>
-<pre><code>qemu-eabivle-sil capture --pins net:LED_RED,net:ADC1_AN6,part:RV1 --duration 2s \
+<pre><code>qemu-eabivle-sil capture --pins led:LED_RED,net:RV1,part:RV1 --duration 2s \
     --output run.h5 --lockstep
 qemu-eabivle-sil convert run.jsonl --output run.csv
 qemu-eabivle-sil replay run.h5 --map examples/replay/pot_from_h5_map.yaml --dry-run
@@ -140,8 +140,8 @@ analog range — suitable for automated SIL checks in CI. Worked example:
 </thead>
 <tbody>
 <tr>
-<td>SIL bridge, board nets, protocol authority</td>
-<td><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/tree/e200-vle-v3">e200 QEMU fork</a></td>
+<td>Core, peripherals, board, protocol authority</td>
+<td><a href="https://github.com/dapperfu/e200-rs">e200-rs</a></td>
 </tr>
 <tr>
 <td>Rust laboratory client (<code>qemu-eabivle-sil</code> and crates)</td>
@@ -152,13 +152,10 @@ analog range — suitable for automated SIL checks in CI. Worked example:
 <p>The only runtime link between them is the protocol on a local socket. See
 <a href="architecture.html">Architecture</a> and <a href="protocol.html">Protocol</a>.</p>
 <h2 id="honest-limits">Honest limits</h2>
-<p>SIL results inherit the electrical and peripheral models in QEMU: ideal drivers,
-approximate thresholds and an ideal ADC. Hardware PWM (FlexPWM and eTimer) now
-reaches the pads, and most of the SoC is modelled (<a href="status.html">Status</a>), but a
-few modules and interconnects are still stubs. Treat SIL as a checkout instrument
-with known model limits — documented in <a href="fidelity.html">Fidelity</a> — not as a
-substitute for every silicon measurement.</p>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<p>Results inherit the models of the simulator: ideal drivers, assumed thresholds, an ideal
+ADC and unverified peripherals. Treat SIL as a checkout instrument with known limits
+(<a href="fidelity.html">Fidelity</a>), not as a substitute for every silicon measurement.</p>
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>

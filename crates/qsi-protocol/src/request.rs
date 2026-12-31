@@ -1,24 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
 
-//! Requests the harness sends. QEMU applies a `DRIVE` with no `t` when
-//! it reads the line, and a `t` in the future from the virtual clock.
+//! What a session asks of the board, and its form in the SIL protocol.
+//! A request without a time takes effect at the current virtual time.
 
-use crate::frame::{encode_line, object, ProtocolError};
+use crate::frame::ProtocolError;
 use crate::units::Microvolts;
 use serde_json::{json, Value};
 
+/// How a session starts.
 #[derive(Clone, Debug)]
 pub struct Hello {
     pub mode: Option<String>,
     pub quantum_ns: Option<i64>,
-    pub observe: Option<String>,
+    /// Configuration hash the session must have.
     pub map_hash: Option<String>,
     pub board: Option<String>,
     pub rev: Option<String>,
     pub soc: Option<String>,
-    /// `release` or `hold`. Omitted on a QEMU that has not been told.
+    /// `release` (also when absent) or `hold`: what the client does with
+    /// its drives and faults when the session ends.
     pub on_disconnect: Option<String>,
+    /// Signals whose edges are recorded. `None` records every pad.
+    pub watch: Option<Vec<String>>,
 }
 
 impl Default for Hello {
@@ -26,12 +29,12 @@ impl Default for Hello {
         Self {
             mode: Some("free".into()),
             quantum_ns: None,
-            observe: None,
             map_hash: None,
             board: None,
             rev: None,
             soc: None,
             on_disconnect: None,
+            watch: None,
         }
     }
 }
@@ -44,36 +47,6 @@ impl Hello {
             ..Self::default()
         }
     }
-}
-
-pub fn hello_line(seq: i64, hello: &Hello) -> Result<String, ProtocolError> {
-    let mut map = object(seq, "HELLO");
-    map.insert("version".into(), json!(crate::VERSION));
-    if let Some(mode) = &hello.mode {
-        map.insert("mode".into(), json!(mode));
-    }
-    if let Some(q) = hello.quantum_ns {
-        map.insert("quantum_ns".into(), json!(q));
-    }
-    if let Some(o) = &hello.observe {
-        map.insert("observe".into(), json!(o));
-    }
-    if let Some(h) = &hello.map_hash {
-        map.insert("map_hash".into(), json!(h));
-    }
-    if let Some(b) = &hello.board {
-        map.insert("board".into(), json!(b));
-    }
-    if let Some(r) = &hello.rev {
-        map.insert("rev".into(), json!(r));
-    }
-    if let Some(s) = &hello.soc {
-        map.insert("soc".into(), json!(s));
-    }
-    if let Some(d) = &hello.on_disconnect {
-        map.insert("on_disconnect".into(), json!(d));
-    }
-    encode_line(&Value::Object(map))
 }
 
 /// What a digital or analog `DRIVE` asks the board to do.
@@ -91,38 +64,34 @@ pub enum Drive {
 }
 
 impl Drive {
-    pub fn line(&self, seq: i64, id: &str, t: Option<i64>) -> Result<String, ProtocolError> {
-        let mut map = object(seq, "DRIVE");
-        map.insert("id".into(), json!(id));
-        if let Some(t) = t {
-            map.insert("t".into(), json!(t));
-        }
-        match self {
-            Drive::Strong(v) => {
-                map.insert("mode".into(), json!("strong"));
-                map.insert("value".into(), json!(v));
-            }
-            Drive::Weak(v) => {
-                map.insert("mode".into(), json!("weak"));
-                map.insert("value".into(), json!(v));
-            }
-            Drive::Release => {
-                map.insert("mode".into(), json!("release"));
-                map.insert("value".into(), Value::Null);
-            }
+    /// The `drive` object, or `None` for a release, which is an operation
+    /// of its own.
+    ///
+    /// `Weak` is a resistor outside the chip: it wins over a pull inside
+    /// a pad and loses to an output.
+    ///
+    /// # Errors
+    ///
+    /// A [`Drive::Raw`] value, which only means something for a part.
+    pub fn to_wire(&self) -> Result<Option<Value>, ProtocolError> {
+        let level = |v: u8| if v == 0 { "low" } else { "high" };
+        Ok(match self {
+            Drive::Strong(v) => Some(json!({"state": level(*v)})),
+            Drive::Weak(v) => Some(json!({"state": level(*v), "strength": "resistor"})),
+            Drive::Release => None,
             Drive::Analog(uv) => {
-                map.insert("mode".into(), json!("analog"));
-                map.insert("uv".into(), json!(uv.get()));
+                Some(json!({"state": "analog", "microvolts": uv.get().to_string()}))
             }
             Drive::Raw(v) => {
-                map.insert("value".into(), json!(v));
+                return Err(ProtocolError::Invalid(format!(
+                    "the value {v} needs a button or a potentiometer"
+                )))
             }
-        }
-        encode_line(&Value::Object(map))
+        })
     }
 }
 
-/// Names the bridge already accepts, plus the hyphenated CLI spellings.
+/// Faults of a signal, with the hyphenated CLI spellings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FaultKind {
     None,
@@ -165,80 +134,43 @@ impl FaultKind {
         }
     }
 
-    pub fn line(
-        self,
-        seq: i64,
-        id: &str,
-        mv: Option<i64>,
-        t: Option<i64>,
-    ) -> Result<String, ProtocolError> {
-        let mut map = object(seq, "FAULT");
-        map.insert("id".into(), json!(id));
-        map.insert("fault".into(), json!(self.wire()));
-        if let Some(mv) = mv {
-            map.insert("mv".into(), json!(mv));
-        }
-        if let Some(t) = t {
-            map.insert("t".into(), json!(t));
-        }
-        encode_line(&Value::Object(map))
+    /// The kinds the simulator can apply to a signal.
+    pub const SUPPORTED: [Self; 5] = [
+        Self::StuckLow,
+        Self::StuckHigh,
+        Self::ShortGnd,
+        Self::ShortSupply,
+        Self::Open,
+    ];
+
+    /// The `fault` object for the pin `endpoint`.
+    ///
+    /// A short to a supply holds the pin at that level, as a stuck pin
+    /// does: the simulator has ideal digital levels and no currents.
+    ///
+    /// # Errors
+    ///
+    /// A kind the simulator has no counterpart for.
+    // Implements: SRS118
+    pub fn to_wire(self, endpoint: &str) -> Result<Value, ProtocolError> {
+        let kind = match self {
+            Self::None => return Ok(json!({"kind": "clear"})),
+            Self::StuckLow | Self::ShortGnd => "stuck_low",
+            Self::StuckHigh | Self::ShortSupply => "stuck_high",
+            Self::Open => "disconnect",
+            Self::Contention | Self::AnalogOutOfRange => {
+                return Err(ProtocolError::Invalid(format!(
+                    "e200-sim has no {} fault; it has {}",
+                    self.wire(),
+                    Self::SUPPORTED.map(Self::wire).join(", ")
+                )))
+            }
+        };
+        Ok(json!({"kind": kind, "endpoint": endpoint}))
     }
 }
 
-#[derive(Clone, Debug)]
-pub struct Continue {
-    pub sync_seq: i64,
-    pub until: Option<i64>,
-}
-
-impl Continue {
-    pub fn line(&self, seq: i64) -> Result<String, ProtocolError> {
-        let mut map = object(seq, "CONTINUE");
-        map.insert("ref".into(), json!(self.sync_seq));
-        if let Some(until) = self.until {
-            map.insert("until".into(), json!(until));
-        }
-        encode_line(&Value::Object(map))
-    }
-}
-
-pub fn sample_line(seq: i64, id: &str, t: Option<i64>) -> Result<String, ProtocolError> {
-    let mut map = object(seq, "SAMPLE");
-    map.insert("id".into(), json!(id));
-    if let Some(t) = t {
-        map.insert("t".into(), json!(t));
-    }
-    encode_line(&Value::Object(map))
-}
-
-pub fn reset_line(seq: i64) -> Result<String, ProtocolError> {
-    encode_line(&Value::Object(object(seq, "RESET")))
-}
-
-/// A pad jumper the bridge copies in virtual time.
-pub fn wire_line(
-    seq: i64,
-    op: &str,
-    from: Option<&str>,
-    to: Option<&str>,
-    delay_ns: Option<i64>,
-) -> Result<String, ProtocolError> {
-    let mut map = object(seq, "WIRE");
-    map.insert("op".into(), json!(op));
-    if let Some(from) = from {
-        map.insert("from".into(), json!(from));
-    }
-    if let Some(to) = to {
-        map.insert("to".into(), json!(to));
-    }
-    if let Some(delay_ns) = delay_ns {
-        map.insert("delay_ns".into(), json!(delay_ns));
-    }
-    encode_line(&Value::Object(map))
-}
-
-/// A schedule the bridge's virtual timer plays, instead of one deferred
-/// `DRIVE` per edge. See `docs/system/ppc/e200-sil.rst`.
+/// A waveform. The client computes its points and sends them as `WAVE`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Wave {
     pub shape: WaveShape,
@@ -282,14 +214,12 @@ pub enum WaveShape {
 }
 
 impl Wave {
-    /// Refuse what QEMU would refuse, before it goes on the wire.
+    /// Refuse impossible parameters before any point is computed.
     ///
-    /// The checks are those of `sil_op_wave()` (`hw/misc/e200_sil.c`
-    /// lines 1350-1408 at commit 76697269af): square needs
-    /// `period_ns > 0`, `0 <= high_ns <= period_ns` and `count > 0`; the
-    /// periodic analog shapes need `period_ns > 0`,
+    /// Square needs `period_ns > 0`, `0 <= high_ns <= period_ns` and
+    /// `count > 0`; the periodic analog shapes need `period_ns > 0`,
     /// `0 < step_ns <= period_ns` and `count > 0`; ramp needs
-    /// `duration_ns > 0` and `step_ns > 0`. A schedule whose end does not
+    /// `duration_ns > 0` and `step_ns > 0`. A wave whose end does not
     /// fit in an `i64` of nanoseconds is refused as well.
     ///
     /// ```
@@ -350,11 +280,10 @@ impl Wave {
         Ok(())
     }
 
-    /// Nanoseconds from the start of the wave to the instant the bridge
-    /// stops it (and releases the net when `release` is set).
+    /// Nanoseconds from the start of the wave to its end, where the net is
+    /// released when `release` is set.
     ///
-    /// From `sil_wave_timer()` and `sil_wave_rearm()` (`e200_sil.c`
-    /// lines 1172-1309 at 76697269af): a square ends at the start of
+    /// A square ends at the start of
     /// period `count`; a sine, triangle or sawtooth plays
     /// `period_ns / step_ns` samples per period and ends one step after
     /// its last sample, at `(period_ns / step_ns) * count * step_ns`; a
@@ -417,132 +346,52 @@ impl Wave {
             }
         }
     }
-
-    pub fn line(&self, seq: i64, id: &str, t: Option<i64>) -> Result<String, ProtocolError> {
-        let mut map = object(seq, "WAVE");
-        map.insert("id".into(), json!(id));
-        map.insert("release".into(), json!(self.release));
-        if let Some(t) = t {
-            map.insert("t".into(), json!(t));
-        }
-        match &self.shape {
-            WaveShape::Square {
-                period_ns,
-                high_ns,
-                count,
-            } => {
-                map.insert("shape".into(), json!("square"));
-                map.insert("period_ns".into(), json!(period_ns));
-                map.insert("high_ns".into(), json!(high_ns));
-                map.insert("count".into(), json!(count));
-            }
-            WaveShape::Sine {
-                period_ns,
-                step_ns,
-                offset_uv,
-                amplitude_uv,
-                count,
-            } => insert_periodic(
-                &mut map,
-                "sine",
-                *period_ns,
-                *step_ns,
-                *offset_uv,
-                *amplitude_uv,
-                *count,
-            ),
-            WaveShape::Triangle {
-                period_ns,
-                step_ns,
-                offset_uv,
-                amplitude_uv,
-                count,
-            } => insert_periodic(
-                &mut map,
-                "triangle",
-                *period_ns,
-                *step_ns,
-                *offset_uv,
-                *amplitude_uv,
-                *count,
-            ),
-            WaveShape::Sawtooth {
-                period_ns,
-                step_ns,
-                offset_uv,
-                amplitude_uv,
-                count,
-            } => insert_periodic(
-                &mut map,
-                "sawtooth",
-                *period_ns,
-                *step_ns,
-                *offset_uv,
-                *amplitude_uv,
-                *count,
-            ),
-            WaveShape::Ramp {
-                from_uv,
-                to_uv,
-                duration_ns,
-                step_ns,
-            } => {
-                map.insert("shape".into(), json!("ramp"));
-                map.insert("from_uv".into(), json!(from_uv));
-                map.insert("to_uv".into(), json!(to_uv));
-                map.insert("duration_ns".into(), json!(duration_ns));
-                map.insert("step_ns".into(), json!(step_ns));
-            }
-        }
-        encode_line(&Value::Object(map))
-    }
-}
-
-fn insert_periodic(
-    map: &mut serde_json::Map<String, Value>,
-    shape: &str,
-    period_ns: i64,
-    step_ns: i64,
-    offset_uv: i64,
-    amplitude_uv: i64,
-    count: u64,
-) {
-    map.insert("shape".into(), json!(shape));
-    map.insert("period_ns".into(), json!(period_ns));
-    map.insert("step_ns".into(), json!(step_ns));
-    map.insert("offset_uv".into(), json!(offset_uv));
-    map.insert("amplitude_uv".into(), json!(amplitude_uv));
-    map.insert("count".into(), json!(count));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Frame;
 
+    // Verifies: SRS118
+    // Verifies: STD118
     #[test]
-    fn drive_and_fault_lines_parse() {
-        let line = Drive::Strong(1).line(0, "net:PA3", None).unwrap();
-        let frame = Frame::parse(&line).unwrap();
-        assert_eq!(frame.kind, "DRIVE");
-        assert_eq!(frame.str("mode"), Some("strong"));
-        assert_eq!(frame.i64("value"), Some(1));
+    fn drives_and_faults_have_their_wire_form() {
+        assert_eq!(
+            Drive::Strong(1).to_wire().unwrap(),
+            Some(json!({"state": "high"}))
+        );
+        assert_eq!(
+            Drive::Weak(0).to_wire().unwrap(),
+            Some(json!({"state": "low", "strength": "resistor"}))
+        );
+        assert_eq!(
+            Drive::Analog(Microvolts(5)).to_wire().unwrap(),
+            Some(json!({"state": "analog", "microvolts": "5"}))
+        );
+        assert_eq!(Drive::Release.to_wire().unwrap(), None);
+        assert!(Drive::Raw(1).to_wire().is_err());
 
-        let wire = wire_line(3, "add", Some("J1-2"), Some("J1-1"), Some(0)).unwrap();
-        let frame = Frame::parse(&wire).unwrap();
-        assert_eq!(frame.kind, "WIRE");
-        assert_eq!(frame.str("op"), Some("add"));
-        assert_eq!(frame.str("from"), Some("J1-2"));
-
-        let fault = FaultKind::parse("short-to-ground").unwrap();
-        assert_eq!(fault.wire(), "short_gnd");
-        let line = fault.line(4, "J1-2", None, Some(20)).unwrap();
-        let frame = Frame::parse(&line).unwrap();
-        assert_eq!(frame.i64("t"), Some(20));
+        let short = FaultKind::parse("short-to-ground").unwrap();
+        assert_eq!(short.wire(), "short_gnd");
+        assert_eq!(
+            short.to_wire("dut.PA3").unwrap(),
+            json!({"kind": "stuck_low", "endpoint": "dut.PA3"})
+        );
+        assert_eq!(
+            FaultKind::None.to_wire("dut.PA3").unwrap(),
+            json!({"kind": "clear"})
+        );
+        for kind in FaultKind::SUPPORTED {
+            assert!(kind.to_wire("dut.PA3").is_ok(), "{kind:?}");
+        }
+        for kind in [FaultKind::Contention, FaultKind::AnalogOutOfRange] {
+            let err = kind.to_wire("dut.PA3").unwrap_err().to_string();
+            assert!(err.contains(kind.wire()), "{err}");
+        }
     }
 
     #[test]
-    fn wave_checks_match_the_bridge() {
+    fn wave_checks_and_ends() {
         let square = |period_ns, high_ns, count| Wave {
             shape: WaveShape::Square {
                 period_ns,
@@ -573,12 +422,5 @@ mod tests {
         assert!(sine(100, 101).validate().is_err());
         // 3 samples a period (100 / 30), 2 periods, ends one step after.
         assert_eq!(sine(100, 30).end_ns(), Some(180));
-
-        let line = sine(100, 30).line(7, "net:X", Some(55)).unwrap();
-        let frame = Frame::parse(&line).unwrap();
-        assert_eq!(frame.kind, "WAVE");
-        assert_eq!(frame.i64("t"), Some(55));
-        assert_eq!(frame.bool("release"), Some(true));
-        assert_eq!(frame.str("shape"), Some("sine"));
     }
 }

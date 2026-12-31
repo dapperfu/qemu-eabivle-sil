@@ -1,13 +1,11 @@
-// e200 fork only. Not an upstream QEMU file.
-
-//! Plant co-simulation over lockstep CONTINUE/SYNC.
+//! Plant co-simulation over lockstep runs.
 //!
-//! The controller firmware runs in QEMU; the plant runs in the caller's
+//! The controller firmware runs in the simulator; the plant runs in the caller's
 //! code. At each synchronisation point the machine is stopped: the caller
 //! reads the controller's outputs, computes the plant's response with
 //! whatever model it has (Rust, a recorded table, a bridge to another
 //! tool), applies the sensor values, and advances to the next point.
-//! There is no numerical solver here and none in QEMU.
+//! There is no numerical solver here and none in the simulator.
 //!
 //! ```no_run
 //! # async fn demo(client: &mut qsi_client::Client) -> Result<(), qsi_test::ExecError> {
@@ -112,7 +110,7 @@ impl<'c> Plant<'c> {
     ///
     /// # Errors
     ///
-    /// The connection, a free-mode session, a name READY does not have.
+    /// The connection, a free-mode session, a name the session does not have.
     pub async fn start(
         client: &'c mut Client,
         quantum_ns: i64,
@@ -184,7 +182,7 @@ impl<'c> Plant<'c> {
     ///
     /// # Errors
     ///
-    /// The connection, a name READY does not have.
+    /// The connection, a name the session does not have.
     pub async fn read(&mut self, name: &str) -> Result<Observe, ExecError> {
         let ch = self.ls.channel(name)?;
         Ok(self.ls.sample(&ch).await?.observe)
@@ -203,7 +201,7 @@ impl<'c> Plant<'c> {
     }
 
     /// Apply sensor values at virtual time `t`, which must lie before the
-    /// next synchronisation point the caller advances to; the bridge
+    /// next synchronisation point the caller advances to; the simulator
     /// applies them at exactly `t` during the run.
     ///
     /// # Errors

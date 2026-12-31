@@ -1,5 +1,3 @@
-// e200 fork only. Not an upstream QEMU file.
-
 //! Assertions evaluated on recorded events, in virtual time.
 //!
 //! Evaluation needs nothing but the events: it runs the same on a live
@@ -20,7 +18,7 @@ pub enum Outcome {
     Fail,
     /// Not enough was recorded to decide.
     Inconclusive,
-    /// Not run: READY does not have what the scenario requires.
+    /// Not run: the session does not have what the scenario requires.
     Skipped,
     /// Not run to the end: a refusal, a lost connection, no backend.
     Error,

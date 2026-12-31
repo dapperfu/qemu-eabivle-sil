@@ -4,13 +4,13 @@ Two controllers connected by one digital net.
 
 ## Prerequisites
 
-- `QEMU_BIN` pointing at the e200 `qemu-system-e200`
+- `E200_SIM` pointing at an `e200-sim` binary (or `e200-sim` on `PATH`)
 - Firmware ELFs (same images you would flash); set `FIRMWARE_A` / `FIRMWARE_B` or edit paths
-- Pin names in the YAML must match each instance's READY inventory
+- Pin names in the YAML must be names of the board (`qemu-eabivle-sil pin list`)
 
 ## Run
 
-Edit firmware paths and READY net names in `harness.yaml`, then:
+Edit firmware paths and net names in `harness.yaml`, then:
 
 ```bash
 qemu-harness validate examples/harness/gpio-loopback/harness.yaml

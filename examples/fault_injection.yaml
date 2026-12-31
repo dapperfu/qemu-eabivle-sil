@@ -1,6 +1,6 @@
-# e200 fork only. Example scenario for qemu-sil test run.
+# Example scenario for qemu-sil test run.
 #
-# Firmware: tests/e200/devkit_sil.c in the QEMU tree; J1-2 (PA3) follows
+# Firmware: devkit_sil.c (tests/e200 of the former QEMU fork); J1-2 (PA3) follows
 # J1-4 (PA4, input with pull-down). Two faults, each with a duration so
 # the runner clears it (FAULT none) on time:
 #
@@ -9,6 +9,10 @@
 #   50 ms  J1-4 driven high; at 70 ms pad PA4 opened for 20 ms: the external
 #          driver no longer reaches the pad, the pad's pull-down wins and
 #          J1-2 goes low; it goes high again when the pad reconnects.
+#
+# devkit_sil.c as it stands stops in e200-sim: it uses PIT_0 without
+# turning its clock on in MC_ME. The scenario passed on 2026-12-31 with a
+# stand-in that only copies J1-4 to J1-2.
 version: 2
 name: fault_injection
 description: Stuck and open faults on J1-4 seen through the J1-2 loopback.

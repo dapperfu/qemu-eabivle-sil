@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
-
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;
 
@@ -8,7 +6,7 @@ use std::path::PathBuf;
 #[command(
     name = "qemu-harness",
     about = "Virtual wiring harness for multi-instance e200 SIL",
-    long_about = "Connects multiple QEMU controllers through a YAML netlist. \
+    long_about = "Connects multiple simulated controllers through a YAML netlist. \
 Pin names come from each instance's READY inventory. e200 fork only."
 )]
 pub struct Cli {
@@ -18,7 +16,7 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Validate a harness YAML without starting QEMU.
+    /// Validate a harness YAML without starting a simulator.
     Validate { config: PathBuf },
     /// Launch or attach controllers and run the scheduler until Ctrl-C.
     Up { config: PathBuf },

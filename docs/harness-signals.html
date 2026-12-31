@@ -50,13 +50,13 @@ documentation shape for a future schema v2. It is not parsed yet.</p>
 <tbody>
 <tr>
 <td><strong>Board</strong></td>
-<td>One independently running controller / DEVKIT / QEMU instance</td>
+<td>One independently running controller / DEVKIT / simulator instance</td>
 <td>A PCB on the bench</td>
 <td>MCU architecture, register map</td>
 </tr>
 <tr>
 <td><strong>Terminal</strong></td>
-<td>A named attach point from that board's <code>READY</code> inventory</td>
+<td>A named attach point from that board's description</td>
 <td>A header pin you clip onto</td>
 <td>Pad mux / MSCR</td>
 </tr>
@@ -122,7 +122,7 @@ resolve to <code>X</code> and a diagnostic; the netlist does not pick a winner.<
 wire delay in this vocabulary.</li>
 </ol>
 <h2 id="idiomatic-yaml-shape-documentation-form">Idiomatic YAML shape (documentation form)</h2>
-<p>Terminal spelling here uses a <strong>dot</strong>: <code>board.READY_NAME</code>.<br />
+<p>Terminal spelling here uses a <strong>dot</strong>: <code>board.NAME</code>.<br />
 Version 1 of the parser still uses <code>board:net:NAME</code>.</p>
 <pre><code class="language-yaml">version: 2          # documentation target; not parsed yet
 name: gpio-fanout
@@ -257,7 +257,7 @@ only the version 1 field names; keep the signal view in comments or docs.</p>
 <li><a href="harness-schema.html">harness-schema.md</a> — machine-readable version 1</li>
 <li><a href="harness-timing.html">harness-timing.md</a> — free-running vs fixed-step</li>
 </ul>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>

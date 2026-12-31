@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>qemu-eabivle-sil</title>
 <meta name="description"
-      content="Host-side software-in-the-loop client for the e200 QEMU fork. Same firmware ELF, pin-level access, virtual time.">
+      content="Host-side software-in-the-loop client for the e200-sim simulator. Same firmware ELF, pin-level access, virtual time.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -28,11 +28,11 @@
 </div></nav>
 <main class="wrap">
 
-<p class="muted">Software-in-the-loop · NXP DEVKIT-MPC5744P · e200 QEMU fork · not upstream QEMU</p>
+<p class="muted">Software-in-the-loop · NXP DEVKIT-MPC5744P · e200-sim</p>
 <h1>Check the firmware you would flash, from the pins.</h1>
 <p class="lede">
-  <code>qemu-eabivle-sil</code> is the host-side laboratory client for the
-  e200 QEMU fork. QEMU runs the MPC5744P ELF you would put on the board.
+  <code>qemu-eabivle-sil</code> is the host-side laboratory client for
+  <code>e200-sim</code>, which runs the MPC5744P ELF you would put on the board.
   This client drives and samples the board nets the way a fixture would —
   buttons, LEDs, sensor voltages, PWM outputs, faults — in repeatable
   virtual time, so checkout can happen on a desk and in CI before a bench
@@ -55,21 +55,18 @@
 <section class="sisters" id="sister-projects">
 <h2>Part of the MPC5744P simulation stack</h2>
 <p class="sub">Three repositories run one unmodified firmware ELF on a desktop. This page covers <strong>qemu-eabivle-sil</strong>. The other two are linked below.</p>
-<div class="grid"><div class="card2"><div class="role">The emulator (the driver)</div><a href="https://dapperfu.github.io/qemu-powerpc-e200-eabi/">qemu-powerpc-e200-eabi</a><p style="margin:6px 0">A QEMU fork that models the e200z4 core, VLE and the MPC5744P / DEVKIT board, and maps its FlexCAN controllers straight onto Linux SocketCAN.</p><small><a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi">source</a> · <a href="https://dapperfu.github.io/qemu-powerpc-e200-eabi/">docs</a></small></div><div class="card2 here"><div class="role">The SIL harness · you are here</div><a href="https://dapperfu.github.io/qemu-eabivle-sil/">qemu-eabivle-sil</a><p style="margin:6px 0">An abstract HIL in software: it tests CAN, ADC, GPIO, PIT, PWM, UART/LIN and more through the board's pins, and benchmarks the emulator by running all of the Examples.</p><small><a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a> · <a href="https://dapperfu.github.io/qemu-eabivle-sil/">docs</a></small></div><div class="card2"><div class="role">The board GUI</div><a href="https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/">DEVKIT-MPC5744P-SIL</a><p style="margin:6px 0">A Rust desktop view of the DEVKIT with a pot slider, two user buttons and three LEDs, plus FlexCAN bridged to SocketCAN with a candump-style frame list.</p><small><a href="https://github.com/dapperfu/DEVKIT-MPC5744P-SIL">source</a> · <a href="https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/">docs</a></small></div></div>
-<p class="flow">firmware.elf → qemu-powerpc-e200-eabi (CPU + board) ⇄ sil=&lt;socket&gt; ⇄ qemu-eabivle-sil (tests, benchmarks) / DEVKIT-MPC5744P-SIL (GUI) · canbus0 ⇄ SocketCAN (can0 / vcan0)</p>
+<div class="grid"><div class="card2"><div class="role">The emulator (the driver)</div><a href="https://github.com/dapperfu/e200-rs">e200-rs</a><p style="margin:6px 0">A simulator of the e200z4 core with VLE, the MPC5744P and the DEVKIT board, with exact virtual time. Its binary is <code>e200-sim</code>.</p><small><a href="https://github.com/dapperfu/e200-rs">source</a></small></div><div class="card2 here"><div class="role">The SIL harness · you are here</div><a href="https://dapperfu.github.io/qemu-eabivle-sil/">qemu-eabivle-sil</a><p style="margin:6px 0">An abstract HIL in software: it tests CAN, ADC, GPIO, PIT, PWM, UART/LIN and more through the board's pins, and benchmarks the emulator by running all of the Examples.</p><small><a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a> · <a href="https://dapperfu.github.io/qemu-eabivle-sil/">docs</a></small></div><div class="card2"><div class="role">The board GUI</div><a href="https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/">DEVKIT-MPC5744P-SIL</a><p style="margin:6px 0">A Rust desktop view of the DEVKIT with a pot slider, two user buttons and three LEDs, plus FlexCAN bridged to SocketCAN with a candump-style frame list.</p><small><a href="https://github.com/dapperfu/DEVKIT-MPC5744P-SIL">source</a> · <a href="https://dapperfu.github.io/DEVKIT-MPC5744P-SIL/">docs</a></small></div></div>
+<p class="flow">firmware.elf → e200-sim (CPU + board) ⇄ SIL protocol v1 on a Unix socket ⇄ qemu-eabivle-sil (tests, benchmarks) · --can ⇄ SocketCAN (can0 / vcan0)</p>
 </section>
 <section class="sisters"><h2>Where the SIL fits</h2>
-<p>The emulator runs the chip, and this repository is the test bench around it: an abstract HIL done in software. It reaches the firmware only through the board's pins and buses, as a fixture would, so the same scenarios can later be pointed at a real HIL rig. Coverage spans CAN, ADC, GPIO, PIT, PWM (FlexPWM / eTimer), UART / LIN (LINFlexD) and the safety peripherals.</p>
+<p>The simulator runs the chip, and this repository is the test bench around it: an abstract HIL done in software. It reaches the firmware only through the board's pins and buses, as a fixture would, so the same scenarios can later be pointed at a real HIL rig. Coverage spans CAN, ADC, GPIO, PIT, PWM (FlexPWM / eTimer), UART / LIN (LINFlexD) and the safety peripherals.</p>
 <p><strong>Benchmarking.</strong> Running every program in the DEVKIT-MPC5744P Examples through the harness is how both the emulator and the SIL get validated. Each example's expected behaviour (duty cycle, period, CAN traffic, ADC readings) becomes a scenario, and pass/fail plus timing results become the benchmark for each release.</p></section>
 <div class="note">
-  <strong>Where things stand (2026-12-19).</strong>
-  The QEMU model now covers clocks and modes, eDMA, eTimer/CTU/ADC,
-  the safety modules and the networks (merged at <code>a68ac77cbb</code>),
-  so unmodified NXP examples run past their clock setup. An NXP FlexPWM
-  example measured <strong>50.000 % duty at 2441.406 Hz</strong> on PA10,
-  exactly as its source says, and the same run repeats bit for bit under
-  strict lockstep. Details on <a href="status.html">Status</a>; open work on
-  <a href="gaps.html">Gaps</a>.
+  <strong>Where things stand (2026-12-31).</strong>
+  The backend is now <code>e200-sim</code> instead of a QEMU fork. The smoke test and the
+  determinism check pass, and 23 of 34 programs of the DEVKIT examples pass. The
+  others are listed with their causes on <a href="status.html">Status</a>.
+  <a href="compatibility.html#moving-from-qemu">Moving from QEMU</a> lists changed commands.
 </div>
 
 <h2 id="goal">Goal</h2>
@@ -84,11 +81,11 @@
 <div class="grid">
   <article class="card">
     <h3>Same binary</h3>
-    <p>The image under test is the ELF you would flash, executed by <code>qemu-system-e200 -M devkit-mpc5744p</code>.</p>
+    <p>The image under test is the ELF you would flash, executed by <code>e200-sim</code>.</p>
   </article>
   <article class="card">
     <h3>Pin-level access</h3>
-    <p>Stimuli and measurements go through board nets and MCU pads. Pin names come only from the emulator's <code>READY</code> inventory.</p>
+    <p>Stimuli and measurements go through board nets and MCU pads. Pin names come only from the simulator's board description.</p>
   </article>
   <article class="card">
     <h3>Time you can name</h3>
@@ -97,28 +94,24 @@
 </div>
 <p>
   SIL here is a checkout instrument. The electrical model is ideal: no rise
-  time, approximate logic thresholds, an ideal ADC. A result has to be read
+  time, assumed logic thresholds, an ideal ADC. A result has to be read
   against <a href="fidelity.html">the model's limits</a>, and timing that
   matters on the product still has to be correlated on hardware.
 </p>
 
 <h2 id="how">How it works</h2>
 <p>
-  Two repositories meet on a local socket. The
-  <a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/tree/e200-vle-v3">e200 QEMU fork</a>
-  owns the cores, the MPC5744P peripherals, the SIUL2 pads, the board
-  netlist and the SIL bridge. This repository is the Rust client. They share
-  no source tree; the wire format is JSON Lines protocol version 2
+  Two repositories meet on a local socket. <a href="https://github.com/dapperfu/e200-rs">e200-rs</a>
+  owns the cores, the MPC5744P peripherals, the pads, the board and the
+  protocol. This repository is the Rust client
   (<a href="protocol.html">Protocol</a>, <a href="architecture.html">Architecture</a>).
 </p>
 <ol>
   <li>Build the firmware ELF you would flash.</li>
-  <li>Start <code>qemu-system-e200 -M devkit-mpc5744p,sil=sil</code> with that ELF
-    and a socket chardev. QMP, on its own socket, is only for lifecycle.</li>
-  <li>The client sends <code>HELLO</code>; QEMU answers <code>READY</code> with the
-    board, the netlist hash and every pad, connector and net the client may name.</li>
-  <li>A pad change in the guest drives the board net, and the bridge reports it with
-    its virtual time in nanoseconds. Host drives take the same path the other way.</li>
+  <li>Start <code>e200-sim serve firmware.elf --board DEVKIT-MPC5744P --unix /tmp/sil.sock</code>.</li>
+  <li>The client opens a session and reads the board: every pad, connector, net and part it may name.</li>
+  <li>Virtual time moves only when the client asks. Edges come back with their exact time, and
+    host drives land at exact times.</li>
   <li>From there the client lists pins, sets levels and voltages, injects faults,
     generates waveforms, captures traces, measures them and runs YAML scenarios
     that emit JUnit.</li>
@@ -131,6 +124,10 @@ executed, and against what.</p>
 <table>
   <thead><tr><th>Date</th><th>Run</th><th>Against</th><th>Result</th></tr></thead>
   <tbody>
+    <tr><td>2026-12-31</td><td><code>make check-sil</code>, <code>make check-determinism</code></td><td><code>e200-sim</code> at <code>c658774939</code></td><td class="ok">7 of 7; two identical runs</td></tr>
+    <tr><td>2026-12-31</td><td><a href="usecases/duty-cycle.html">FlexPWM duty cycle</a> with <code>examples/flexpwm_duty.yaml</code></td><td><code>e200-sim</code> at <code>c658774939</code>, SGEN registers allowed as unmodelled</td><td class="ok">PA10 50.000 %, 2441.406 Hz, zero jitter</td></tr>
+    <tr><td>2026-12-31</td><td>DEVKIT example programs</td><td><code>e200-sim</code> at <code>d34a96b</code></td><td>23 of 34 programs pass; see <a href="status.html">Status</a></td></tr>
+    <tr><td colspan="4"><em>Earlier runs, on the former QEMU backend</em></td></tr>
     <tr><td>2026-12-19</td><td><a href="usecases/duty-cycle.html">FlexPWM duty cycle</a>: NXP <code>SGEN_FlexPWM_MPC5744P</code>, <code>capture</code> + <code>measure pin</code> + <code>examples/flexpwm_duty.yaml</code></td><td><code>qemu-system-e200</code> at <code>a68ac77cbb</code></td><td class="ok">PA10 50.000 %, 2441.406 Hz, zero jitter</td></tr>
     <tr><td>2026-12-19</td><td>QEMU fork suites: <code>check-qtest-e200</code>, <code>tests/e200</code> <code>check</code>, <code>check-devkit</code>, <code>check-sil</code></td><td><code>a68ac77cbb</code></td><td class="ok">42 pass / 0 fail / 2 skip; all guest suites pass on three cores</td></tr>
     <tr><td>2026-12-19</td><td><code>make check-determinism</code></td><td><code>a68ac77cbb</code></td><td class="ok">Two strict runs, 12 195 records each, identical (after adding <code>--map-hash</code>)</td></tr>
@@ -142,7 +139,7 @@ executed, and against what.</p>
 
 <h2 id="next">Read next</h2>
 <div class="grid">
-  <article class="card"><h3><a href="getting-started.html">Getting started</a></h3><p>Build QEMU and the client; first session.</p></article>
+  <article class="card"><h3><a href="getting-started.html">Getting started</a></h3><p>Build the simulator and the client; first session.</p></article>
   <article class="card"><h3><a href="usecases/duty-cycle.html">Measure a duty cycle</a></h3><p>End to end with an unmodified NXP example ELF.</p></article>
   <article class="card"><h3><a href="status.html">Status</a></h3><p>What is modelled, what landed, what is open.</p></article>
   <article class="card"><h3><a href="peripherals/index.html">Peripherals</a></h3><p>One page per MPC5744P module: what the model does and does not do.</p></article>
@@ -168,7 +165,7 @@ executed, and against what.</p>
 <a href="logos/QEMU%20Chip%20Simulation%20Loop%20Emblem-6.png"><img src="logos/QEMU%20Chip%20Simulation%20Loop%20Emblem-6.png" alt="QEMU Chip Simulation Loop Emblem" width="128" height="128"></a>
 </div>
 
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>

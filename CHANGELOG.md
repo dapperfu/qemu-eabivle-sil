@@ -8,9 +8,28 @@ were; those trees still carry crate version 0.1.0.
 
 ## [Unreleased]
 
+### Changed
+
+- The backend is `e200-sim` of [e200-rs](https://github.com/dapperfu/e200-rs) instead
+  of the QEMU fork. The client speaks SIL protocol version 1; version 2 of the
+  QEMU bridge is no longer supported. `docs/compatibility.html` lists every
+  changed command and name.
+- `make check-sil`, `make check-determinism`, `Makefile.include`, the harness
+  and CI take the simulator from `E200_SIM` (was `QEMU_BIN`).
+- Python: `BridgeClient` is now `SimClient`. `path` of it and of
+  `ServeClient` is now `address`.
+- In Rust, connections take a `qsi_client::Address`.
+- `qemu-harness` keeps its files in the temporary folder.
+- `serve` no longer replaces a file that is not a socket.
+- `--map-hash` checks a hash of the board, jumpers and environment. The values
+  differ from those of QEMU.
+- The peripheral pages come from the simulator's own list, through
+  `tools/peripheral-docs.py`.
+
 ### Added
 
-- Windows support. `--socket`, `--qmp`, `--via` and `serve --listen` take
+- `sim status` and `sim reset`.
+- Windows support. `--socket`, `--via` and `serve --listen` take
   `tcp:HOST:PORT` on every host, and `unix:PATH` or a path where the host
   has Unix sockets. The Linux defaults are unchanged; on Windows they are
   `tcp:127.0.0.1:5744` for `--socket` and `tcp:127.0.0.1:5745` for `serve`.
@@ -19,24 +38,12 @@ were; those trees still carry crate version 0.1.0.
 - `can bridge` on Windows, through the socketcand server of vcan-rs
   (`vcan-gateway`). A stopped interface is refused.
 
-### Changed
+### Removed
 
-- `qemu-harness`, `make check-sil` and `make check-determinism` need a
-  `qemu-system-e200` whose machines take `sil=ADDRESS` and
-  `canbusN=INTERFACE` (branch `e200-vle-v3`, 2026-12-28 or later).
-- `qemu-harness` runs `qemu-system-e200` by default, keeps its files in the
-  temporary folder, and writes each QEMU's messages to `qemu.log`.
-- `serve` no longer replaces a file that is not a socket.
-- In Rust, connections take a `qsi_client::Address`. In Python,
-  `ServeClient.path` and `BridgeClient.path` are now `address`.
-
-### Fixed
-
-- `qemu-harness up` could not start a controller: QEMU refused strict mode
-  without the netlist hash, the `on_disconnect` values and the CAN
-  arguments.
-- `qemu-harness up` in free-running mode never read what QEMU sent, which
-  stopped each machine after a fraction of a second.
+- `--qmp`, the `qmp` commands, `speed` and `capture --batch`.
+- Faults `contention`, `analog_out_of_range` and `fccu:ncf:N`, and
+  `wire add --delay`. They are refused, because the simulator has no
+  counterpart.
 
 ## [0.5.2] - 2026-12-25
 

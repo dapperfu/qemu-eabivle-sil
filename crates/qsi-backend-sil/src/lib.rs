@@ -21,8 +21,8 @@
 //! use qsi_hal::{DigitalDrive, DigitalIo, DigitalLevel, LabBackend, Nanos, SignalName, When};
 //!
 //! # async fn demo() -> Result<(), qsi_hal::HalError> {
-//! let qemu: qsi_client::Address = "tcp:127.0.0.1:5744".parse().unwrap();
-//! let mut lab = SilBackend::connect(SilConfig::lockstep(qemu, Nanos::from_ms(1))).await?;
+//! let sim: qsi_client::Address = "tcp:127.0.0.1:5744".parse().unwrap();
+//! let mut lab = SilBackend::connect(SilConfig::lockstep(sim, Nanos::from_ms(1))).await?;
 //! let sw = lab.resolve(&SignalName::parse("part:SW1")?)?;
 //! let owner = lab.owner("button-test");
 //! let pin = lab.claim(&owner, &sw)?;

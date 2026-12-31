@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
 
 //! The host side of the encoder where there is no SocketCAN: an interface
 //! behind a socketcand server.
 //!
 //! On Windows that server is `vcan-gateway` of the vcan-rs project, which
-//! QEMU's `canbusN=INTERFACE` uses as well. socketcand carries CAN as text:
+//! starts next to its broker. socketcand carries CAN as text:
 //! the server greets with `< hi >`, answers `< open BUS >` and `< rawmode >`
 //! with `< ok >`, and then `< send ID LEN B0 B1 .. >` and
 //! `< frame ID SECONDS.MICROS B0B1.. >` are the frames.

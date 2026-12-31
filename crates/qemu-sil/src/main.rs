@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! qemu-sil: laboratory CLI for the e200 SIL harness.
 //!
-//! e200 fork only (github.com/dapperfu/qemu, branch e200-vle-mpc5744p).
-//! Not an upstream QEMU file. Speaks protocol version 2 on the harness
-//! chardev; QMP is only for machine lifecycle.
+//! Every command is one session of the SIL protocol, version 1, with
+//! e200-sim.
+//!
+//! Reference: plans/20261231_135615_e200-rs-backend.md, T06
 
 mod capture;
 mod cli;
@@ -22,7 +23,7 @@ use anyhow::{bail, Context, Result};
 use clap::Parser;
 use cli::{Cli, Command, WireCmd};
 use qsi_backend_sil::{SilBackend, SilConfig};
-use qsi_client::{Address, Client, DigitalState, Event, Hello, Microvolts, Qmp};
+use qsi_client::{Address, Client, DigitalState, Hello, Microvolts};
 use qsi_hal::{AnalogIo, DigitalDrive, DigitalIo, DigitalLevel, LabBackend, SignalName, When};
 use tracing_subscriber::EnvFilter;
 
@@ -46,13 +47,14 @@ pub(crate) fn json_out() -> bool {
     JSON_OUT.get().copied().unwrap_or(false)
 }
 
-/// Netlist hash every HELLO of this process carries, if the user gave one.
+/// Configuration hash every session of this process must have, if the user
+/// gave one.
 pub(crate) fn map_hash() -> Option<String> {
     MAP_HASH.get().cloned().flatten()
 }
 
-/// Connect to the harness socket with the expected netlist hash set.
-// Implements: SRS027
+/// Connect to the simulator with the expected configuration hash set.
+// Implements: SRS134
 pub(crate) async fn connect_client(socket: &Address) -> Result<Client> {
     let mut client = Client::connect(socket)
         .await
@@ -61,7 +63,7 @@ pub(crate) async fn connect_client(socket: &Address) -> Result<Client> {
     Ok(client)
 }
 
-/// A backend configuration whose HELLO carries the expected netlist hash.
+/// A backend configuration with the expected configuration hash.
 pub(crate) fn sil_config(mut config: SilConfig) -> SilConfig {
     if config.hello.map_hash.is_none() {
         config.hello.map_hash = map_hash();
@@ -90,7 +92,7 @@ async fn run() -> Result<i32> {
         Command::Trigger(cmd) => decode::trigger_cmd(cmd)?,
         Command::Test(cmd) => return test_cmd::test_cmd(&cli.socket, cmd).await,
         Command::Replay(cmd) => replay::replay_cmd(&cli.socket, cmd).await?,
-        Command::Qmp(cmd) => qmp_cmd(cli.qmp.as_ref(), cmd).await?,
+        Command::Sim(cmd) => sim_cmd(&cli.socket, cmd).await?,
         Command::Can(cmd) => can_cmd(&cli.socket, cmd).await?,
         Command::I2c(cmd) => i2c::run(&cli.socket, cmd).await?,
         Command::Spi(cmd) => spi::run(&cli.socket, cmd).await?,
@@ -103,23 +105,18 @@ async fn run() -> Result<i32> {
             lockstep,
             quantum,
         } => run_cmd(&cli.socket, &duration, lockstep, quantum.as_deref()).await?,
-        Command::Speed { spec } => speed_cmd(cli.qmp.as_ref(), &spec).await?,
         Command::Info => {
-            let c = connect_hello(&cli.socket, Hello::default()).await?;
+            let c = connect_hello(&cli.socket, unwatched()).await?;
             print_info(c.ready().unwrap());
         }
     }
     Ok(0)
 }
 
-/// Install, list or remove a pad jumper on the bridge.
-// Implements: SRS097
+/// Join two pads, list the joined ones or separate them.
+// Implements: SRS116
 async fn wire_cmd(socket: &Address, cmd: WireCmd) -> Result<()> {
-    let hello = Hello {
-        on_disconnect: Some("hold".into()),
-        ..Hello::default()
-    };
-    let mut client = connect_hello(socket, hello).await?;
+    let mut client = connect_hello(socket, unwatched()).await?;
     match cmd {
         WireCmd::Add { from, to, delay } => {
             let delay_ns = match delay {
@@ -132,12 +129,12 @@ async fn wire_cmd(socket: &Address, cmd: WireCmd) -> Result<()> {
             println!("wire {from} -> {to}");
         }
         WireCmd::List => {
-            let ack = client.wire_list().await?;
-            if let Some(wires) = ack.raw.get("wires") {
-                println!("{wires}");
-            } else {
-                println!("[]");
-            }
+            let nets = client.wire_list().await?;
+            let list: Vec<_> = nets
+                .iter()
+                .map(|n| serde_json::json!({"net": n.net, "pads": n.pads}))
+                .collect();
+            println!("{}", serde_json::Value::from(list));
         }
         WireCmd::Rm { from, to } => {
             client.wire_rm(&from, &to).await?;
@@ -147,16 +144,11 @@ async fn wire_cmd(socket: &Address, cmd: WireCmd) -> Result<()> {
     Ok(())
 }
 
-/// Print `simulation_time_ns` from a SAMPLE of the first READY net.
-// Implements: SRS101
+/// Print `simulation_time_ns`. Nothing advances.
+// Implements: SRS117
 async fn time_cmd(socket: &Address) -> Result<()> {
-    let mut client = connect_hello(socket, Hello::default()).await?;
-    let probe = client
-        .ready()
-        .and_then(|r| r.nets.first().cloned())
-        .map(|n| format!("net:{n}"))
-        .unwrap_or_else(|| "net:PA3".into());
-    let t = client.virtual_now(&probe).await?;
+    let client = connect_hello(socket, unwatched()).await?;
+    let t = client.now();
     if json_out() {
         println!("{}", serde_json::json!({ "simulation_time_ns": t }));
     } else {
@@ -165,8 +157,8 @@ async fn time_cmd(socket: &Address) -> Result<()> {
     Ok(())
 }
 
-/// Advance virtual time by `duration`.
-// Implements: SRS101
+/// Advance virtual time by exactly `duration`.
+// Implements: SRS117
 async fn run_cmd(
     socket: &Address,
     duration: &str,
@@ -179,40 +171,49 @@ async fn run_cmd(
         quantum: quantum.map(str::to_string),
         hold: false,
     };
-    let mut client = timing::connect(socket, timing::hello(&timing, false)?).await?;
-    let probe = client
-        .ready()
-        .and_then(|r| r.nets.first().cloned())
-        .map(|n| format!("net:{n}"))
-        .unwrap_or_else(|| "net:PA3".into());
-    let start = client.virtual_now(&probe).await?;
+    let mut hello = timing::hello(&timing)?;
+    hello.watch = Some(Vec::new());
+    let mut client = timing::connect(socket, hello).await?;
+    let start = client.now();
     let dur = qsi_protocol::parse_duration_ns(duration).map_err(anyhow::Error::msg)?;
-    client.wait_until(start + dur, &probe).await?;
-    let end = client.virtual_now(&probe).await?;
-    let wall = wall0.elapsed();
+    if dur < 0 {
+        bail!("--for is a virtual time from now, not negative");
+    }
+    let end = start
+        .checked_add(dur)
+        .ok_or_else(|| anyhow::anyhow!("--for ends out of range"))?;
+    client.wait_until(end).await?;
     println!(
         "wall_ns {} virtual_ns {}",
-        wall.as_nanos(),
-        end.saturating_sub(start)
+        wall0.elapsed().as_nanos(),
+        client.now() - start
     );
     Ok(())
 }
 
-/// Set machine pacing through QMP `qom-set` of the SIL bridge `speed`.
-// Implements: SRS103
-async fn speed_cmd(qmp: Option<&Address>, spec: &str) -> Result<()> {
-    let path = qmp.ok_or_else(|| anyhow::anyhow!("speed needs --qmp"))?;
-    let mut qmp = Qmp::connect(path).await?;
-    qmp.execute(
-        "qom-set",
-        Some(serde_json::json!({
-            "path": "/machine/sil-bridge",
-            "property": "speed",
-            "value": spec,
-        })),
-    )
-    .await?;
-    println!("speed {spec}");
+/// State and reset of the device over the SIL connection.
+// Implements: SRS115
+async fn sim_cmd(socket: &Address, cmd: cli::SimCmd) -> Result<()> {
+    let mut client = connect_hello(socket, unwatched()).await?;
+    match cmd {
+        cli::SimCmd::Status => {
+            let state = client.state().await?;
+            let t = client.now();
+            if json_out() {
+                println!(
+                    "{}",
+                    serde_json::json!({"state": state, "simulation_time_ns": t})
+                );
+            } else {
+                println!("state {state}");
+                println!("simulation_time_ns {t}");
+            }
+        }
+        cli::SimCmd::Reset => {
+            let done = client.reset_plant().await?;
+            println!("reset at t={} ns", done.t);
+        }
+    }
     Ok(())
 }
 
@@ -220,6 +221,14 @@ async fn connect_hello(socket: &Address, hello: Hello) -> Result<Client> {
     let mut client = connect_client(socket).await?;
     client.hello(hello).await?;
     Ok(client)
+}
+
+/// A session that records no edges.
+fn unwatched() -> Hello {
+    Hello {
+        watch: Some(Vec::new()),
+        ..Hello::default()
+    }
 }
 
 fn print_info(ready: &qsi_client::Ready) {
@@ -270,7 +279,7 @@ fn digital_drive(state: DigitalState) -> DigitalDrive {
 }
 
 /// Pin list/get/set/release/set-many through the laboratory HAL.
-// Implements: SRS002
+// Implements: SRS130
 // Implements: SRS003
 // Implements: SRS006
 async fn pin_cmd(socket: &Address, via: Option<&Address>, cmd: cli::PinCmd) -> Result<()> {
@@ -279,33 +288,26 @@ async fn pin_cmd(socket: &Address, via: Option<&Address>, cmd: cli::PinCmd) -> R
     }
     match cmd {
         cli::PinCmd::Watch { pins, seconds } => {
-            // Host wall-clock UI watchdog only; not a timed stimulus (SRS032).
-            let mut client = connect_hello(socket, Hello::default()).await?;
-            let filter: Vec<String> = pins;
-            let end = tokio::time::Instant::now() + std::time::Duration::from_secs_f64(seconds);
-            while tokio::time::Instant::now() < end {
-                match tokio::time::timeout(
-                    std::time::Duration::from_millis(200),
-                    client.next_event(),
-                )
-                .await
-                {
-                    Ok(Ok(Event::Observe(o))) => {
-                        if filter.is_empty()
-                            || filter.iter().any(|p| {
-                                o.pin_name() == p
-                                    || o.id == *p
-                                    || o.pad.as_deref() == Some(p)
-                                    || o.net.as_deref() == Some(p)
-                            })
-                        {
-                            println!("t={} seq={} {} {}", o.t, o.seq, o.pin_name(), o.value);
-                        }
+            let span = (seconds * 1e9).round();
+            if !(span >= 0.0 && span < i64::MAX as f64) {
+                bail!("--seconds is a time from now, not {seconds}");
+            }
+            let mut hello = Hello::default();
+            if !pins.is_empty() {
+                hello.watch = Some(pins.clone());
+            }
+            let mut client = connect_hello(socket, hello).await?;
+            let quantum = client.ready().map_or(1_000_000, |r| r.quantum_ns).max(1);
+            let end = client.now().saturating_add(span as i64);
+            while client.now() < end {
+                let next = client.now().saturating_add(quantum).min(end);
+                let stepped = client.step(Some(next)).await;
+                for o in client.drain_pending() {
+                    if pins.is_empty() || capture::pin_match(&o, &pins) {
+                        println!("t={} seq={} {} {}", o.t, o.seq, o.pin_name(), o.value);
                     }
-                    Ok(Ok(_)) => {}
-                    Ok(Err(e)) => return Err(e.into()),
-                    Err(_) => {}
                 }
+                stepped?;
             }
             return Ok(());
         }
@@ -544,18 +546,6 @@ fn convert_cmd(cmd: cli::ConvertCmd) -> Result<()> {
     Ok(())
 }
 
-async fn qmp_cmd(qmp: Option<&Address>, cmd: cli::QmpCmd) -> Result<()> {
-    let path = qmp.ok_or_else(|| anyhow::anyhow!("--qmp ADDRESS is required for qmp commands"))?;
-    let mut q = Qmp::connect(path).await?;
-    match cmd {
-        cli::QmpCmd::Status => println!("{}", q.query_status().await?),
-        cli::QmpCmd::Reset => q.system_reset().await?,
-        cli::QmpCmd::Cont => q.cont().await?,
-        cli::QmpCmd::Quit => q.quit().await?,
-    }
-    Ok(())
-}
-
 /// 500k, 125000, 1M: bits per second.
 pub(crate) fn parse_bitrate(text: &str) -> Result<u32> {
     let text = text.trim();
@@ -655,7 +645,11 @@ async fn can_bridge_cmd(socket: &Address, cmd: cli::CanBridgeCmd) -> Result<()> 
 
     let mut port = qsi_can::HostPort::open(&cmd.interface)
         .with_context(|| format!("join CAN interface {}", cmd.interface))?;
-    let mut client = connect_hello(socket, Hello::lockstep(quantum)).await?;
+    let hello = Hello {
+        watch: Some(vec![cfg.tx_pin.clone()]),
+        ..Hello::lockstep(quantum)
+    };
+    let mut client = connect_hello(socket, hello).await?;
     let mut log = cmd
         .log
         .as_deref()

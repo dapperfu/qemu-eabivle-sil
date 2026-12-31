@@ -1,6 +1,3 @@
-# e200 fork only. Not an upstream QEMU file.
-# Meson does not build this workspace. A QEMU build does not need Rust.
-
 [workspace]
 resolver = "2"
 members = [
@@ -9,6 +6,7 @@ members = [
     "crates/qsi-capture",
     "crates/qsi-signal",
     "crates/qsi-can",
+    "crates/qsi-fake-sim",
     "crates/qsi-test",
     "crates/qemu-sil",
     "crates/qsi-hal",
@@ -35,6 +33,7 @@ qsi-backend-sil = { path = "crates/qsi-backend-sil" }
 qsi-can = { path = "crates/qsi-can" }
 qsi-capture = { path = "crates/qsi-capture" }
 qsi-client = { path = "crates/qsi-client" }
+qsi-fake-sim = { path = "crates/qsi-fake-sim" }
 qsi-hal = { path = "crates/qsi-hal" }
 qsi-harness = { path = "crates/qsi-harness" }
 qsi-orchestrator = { path = "crates/qsi-orchestrator" }

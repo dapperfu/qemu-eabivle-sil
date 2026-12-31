@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
-
 use crate::SchedulerError;
 use qsi_capture::{export_capture, CaptureEvent, ExportOptions};
-use qsi_client::{DigitalState, Event};
+use qsi_client::DigitalState;
 use qsi_harness::{
     resolve_digital, resolve_nets, DigitalLevel, DriverContrib, NetType, OnContention,
     ResolvedGraph, SimulationMode,
@@ -63,7 +61,7 @@ impl Scheduler {
         self.state = SchedulerState::Running;
     }
 
-    /// Advance one fixed-step quantum (or free-running drain+forward).
+    /// Advance every controller by one quantum and forward the nets.
     // Implements: SRS074
     // Implements: SRS075
     pub async fn step_quantum(
@@ -88,56 +86,29 @@ impl Scheduler {
             .map(|(id, _)| id.clone())
             .collect();
 
-        match mode {
-            SimulationMode::FixedStep => {
-                for id in &live {
-                    let h = orch.controllers.get_mut(id).unwrap();
-                    let client = h.client.as_mut().unwrap();
-                    match client.step(Some(until)).await {
-                        Ok(Event::Sync { t, .. }) => {
-                            debug!(controller = %id, t, until, "SYNC");
-                            let pending = client.drain_pending();
-                            for ev in pending {
-                                if let Event::Observe(obs) = ev {
-                                    let tagged = namespaced_observe(id, obs);
-                                    self.capture
-                                        .push(CaptureEvent::from_observe(tagged.clone()));
-                                    observations += 1;
-                                }
-                            }
-                        }
-                        Ok(_) => {}
-                        Err(e) => {
-                            warn!(controller = %id, error = %e, "step failed");
-                            h.mark_failed(e.to_string());
-                        }
-                    }
-                }
+        // A simulator advances only on request, so a free session is
+        // stepped like a fixed-step one.
+        if mode == SimulationMode::Event {
+            return Err(SchedulerError::Message(
+                "unsupported simulation mode `event`".into(),
+            ));
+        }
+        for id in &live {
+            let h = orch.controllers.get_mut(id).unwrap();
+            let client = h.client.as_mut().unwrap();
+            // A simulation this harness attached to may be ahead.
+            let stepped = client.step(Some(until.max(client.now()))).await;
+            for obs in client.drain_pending() {
+                let tagged = namespaced_observe(id, obs);
+                self.capture.push(CaptureEvent::from_observe(tagged));
+                observations += 1;
             }
-            SimulationMode::Free => {
-                for id in &live {
-                    let h = orch.controllers.get_mut(id).unwrap();
-                    let client = h.client.as_mut().unwrap();
-                    let received = client.receive().await;
-                    let pending = client.drain_pending();
-                    if let Err(e) = received {
-                        warn!(controller = %id, error = %e, "connection lost");
-                        h.mark_failed(e.to_string());
-                    }
-                    for ev in pending {
-                        if let Event::Observe(obs) = ev {
-                            let tagged = namespaced_observe(id, obs);
-                            self.capture
-                                .push(CaptureEvent::from_observe(tagged.clone()));
-                            observations += 1;
-                        }
-                    }
+            match stepped {
+                Ok(t) => debug!(controller = %id, t, until, "stepped"),
+                Err(e) => {
+                    warn!(controller = %id, error = %e, "step failed");
+                    h.mark_failed(e.to_string());
                 }
-            }
-            SimulationMode::Event => {
-                return Err(SchedulerError::Message(
-                    "unsupported simulation mode `event`".into(),
-                ));
             }
         }
 
@@ -230,7 +201,7 @@ impl Scheduler {
                             continue;
                         };
                         // Never inject into the past: use max(local, t).
-                        let apply_t = t.max(0);
+                        let apply_t = t.max(client.now());
                         match client
                             .set_voltage(
                                 &ep.net_name,
@@ -333,7 +304,7 @@ impl Scheduler {
                 let Some(client) = h.client.as_mut() else {
                     continue;
                 };
-                let apply_t = t.max(0);
+                let apply_t = t.max(client.now());
                 match client.set_digital(&ep.net_name, state, Some(apply_t)).await {
                     Ok(_) => drives += 1,
                     Err(e) => warn!(

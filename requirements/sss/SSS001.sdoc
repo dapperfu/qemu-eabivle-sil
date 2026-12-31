@@ -1,7 +1,7 @@
 [DOCUMENT]
 TITLE: System/Subsystem Specification: e200 SIL Laboratory
 VERSION: 0.1
-DATE: 2026-12-08
+DATE: 2026-12-31
 
 [[SECTION]]
 TITLE: Scope
@@ -414,6 +414,109 @@ Acceptance: after each reset kind the nets match RESET_DONE ``signals``; a migra
 [[/SECTION]]
 
 [[SECTION]]
+TITLE: Simulator backend e200-sim
+
+[REQUIREMENT]
+UID: SSS052
+STATUS: Draft
+TITLE: SIL protocol version 1 of e200-sim
+STATEMENT: >>>
+The system shall exchange laboratory messages between client and simulator as version 1 of the SIL protocol defined in ``docs/protocol.md`` of e200-rs.
+<<<
+COMMENT: >>>
+Acceptance: the client completes HELLO, DESCRIBE, READY, RUN_UNTIL, DRIVE and EDGE_BATCH against ``e200-sim serve``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS007
+
+[REQUIREMENT]
+UID: SSS053
+STATUS: Draft
+TITLE: DESCRIBE is the only pin inventory
+STATEMENT: >>>
+The system shall take the name and connectivity of every connector pin, board part, LED and pad from the DESCRIBE reply of the session, and the client shall hold no second pin database.
+<<<
+COMMENT: >>>
+Acceptance: no pin table exists in the client sources; every resolved name comes from ``endpoints`` or ``nets``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS002
+
+[REQUIREMENT]
+UID: SSS054
+STATUS: Draft
+TITLE: Simulated CAN networks and UART at the pads
+STATEMENT: >>>
+The system shall keep CAN traffic in the simulated CAN networks, shall join a network to a host interface only through the simulator's CAN bridge, and shall send and receive UART characters at the pads.
+<<<
+COMMENT: >>>
+Acceptance: a frame of the firmware is read with CAN_RECEIVE, and a UART character is decoded from the edges of the TX pad.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS024
+
+[REQUIREMENT]
+UID: SSS055
+STATUS: Draft
+TITLE: Virtual time, UART helper and fault types
+STATEMENT: >>>
+The system shall report and advance virtual time, bit-bang UART on named pads, and list the accepted fault types.
+<<<
+COMMENT: >>>
+Acceptance: ``time`` prints ``simulation_time_ns``; ``run --for`` advances exactly that duration; UART send and receive work at a baud rate; ``fault types`` lists every accepted kind.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS050
+
+[REQUIREMENT]
+UID: SSS056
+STATUS: Draft
+TITLE: Unattended CI harness smoke with e200-sim
+STATEMENT: >>>
+System-level harness demos shall support unattended CI execution when ``E200_SIM`` and required host interfaces are present, and shall skip with a named dependency when they are not.
+<<<
+COMMENT: >>>
+Acceptance: a check target reports pass, fail, or skipped with the reason; a missing ``E200_SIM`` never counts as a pass.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS039
+
+[REQUIREMENT]
+UID: SSS057
+STATUS: Draft
+TITLE: Deterministic repetition on e200-sim
+STATEMENT: >>>
+The system shall produce identical canonical traces from repeated runs with the same firmware, initial state, scenario, simulator version and configuration.
+<<<
+COMMENT: >>>
+Acceptance: two runs of each determinism scenario give byte-identical canonical traces.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS009
+
+[REQUIREMENT]
+UID: SSS058
+STATUS: Draft
+TITLE: Builds independent of the simulator
+STATEMENT: >>>
+The laboratory client shall build and pass its unit and component tests without the e200-rs source tree and without a simulator binary.
+<<<
+COMMENT: >>>
+Acceptance: ``cargo test --workspace`` passes in a checkout with neither.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS017
+
+[[/SECTION]]
+
+[[SECTION]]
 TITLE: Distributed harness
 
 [REQUIREMENT]
@@ -650,7 +753,7 @@ TITLE: System external interface requirements
 
 [TEXT]
 STATEMENT: >>>
-The client and QEMU interface is the SIL protocol of SSS007 on a local TCP port or a Unix socket. Machine lifecycle uses a separate QMP socket (SSS001). UART, CAN and network use QEMU's own backends (SSS019).
+The interface between the client and ``e200-sim`` is the SIL protocol of SSS007 on a local TCP port or a Unix socket. It also carries the machine lifecycle (SSS001). CAN uses the simulator's own host bridge (SSS019).
 <<<
 
 [[/SECTION]]
@@ -700,7 +803,7 @@ TITLE: Security and privacy requirements
 
 [TEXT]
 STATEMENT: >>>
-The SIL and QMP have no authentication. As Unix sockets, the default on hosts that have them, they are protected by file permissions. As TCP ports of 127.0.0.1 they are open to every user and program on the computer, and QMP can open files with the rights of the user who started QEMU; the software never listens on another address.
+The SIL has no authentication. As a Unix socket, the default on hosts that have them, it is protected by file permissions. As a TCP port of 127.0.0.1 it is open to every user and program on the computer; the software never listens on another address.
 <<<
 
 [[/SECTION]]
