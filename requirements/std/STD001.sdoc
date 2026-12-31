@@ -1,7 +1,7 @@
 [DOCUMENT]
 TITLE: Software Test Description: e200 SIL Laboratory Software
 VERSION: 0.1
-DATE: 2026-12-08
+DATE: 2026-12-31
 
 [[SECTION]]
 TITLE: Scope
@@ -1232,6 +1232,319 @@ Level: headless smoke against a connected slave; skip if the slave is absent.
 RELATIONS:
 - TYPE: Parent
   VALUE: SRS108
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Simulator backend e200-sim
+
+[REQUIREMENT]
+UID: STD109
+STATUS: Draft
+TITLE: Version 1 request framing
+STATEMENT: >>>
+The test shall show: unit tests of the request lines, and refusal of an over-length request before it is sent.
+<<<
+COMMENT: >>>
+Level: unit.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS109
+
+[REQUIREMENT]
+UID: STD110
+STATUS: Draft
+TITLE: Malformed replies reported, not fatal
+STATEMENT: >>>
+The test shall show: each malformed line in a scripted session gives a structured error.
+<<<
+COMMENT: >>>
+Level: component with a scripted peer.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS110
+
+[REQUIREMENT]
+UID: STD111
+STATUS: Draft
+TITLE: Replies matched by id
+STATEMENT: >>>
+The test shall show: a scripted reply with a foreign ``id`` is an error; a reply left over from a cancelled wait is consumed.
+<<<
+COMMENT: >>>
+Level: component with a scripted peer.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS111
+
+[REQUIREMENT]
+UID: STD112
+STATUS: Draft
+TITLE: Session identity checks
+STATEMENT: >>>
+The test shall show: the same configuration gives the same hash; another hash makes the connection fail and names both.
+<<<
+COMMENT: >>>
+Level: component with the fake simulator.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS112
+
+[REQUIREMENT]
+UID: STD113
+STATUS: Draft
+TITLE: Waveforms sent as points
+STATEMENT: >>>
+The test shall show: the points of square, sine, triangle, sawtooth and ramp waves are compared with their formulas; a long wave is split.
+<<<
+COMMENT: >>>
+Level: unit.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS113
+
+[REQUIREMENT]
+UID: STD114
+STATUS: Draft
+TITLE: Edges read after each run
+STATEMENT: >>>
+The test shall show: a session with edges in several batches yields each edge once and in order; ``lost`` above 0 fails.
+<<<
+COMMENT: >>>
+Level: component with the fake simulator.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS114
+
+[REQUIREMENT]
+UID: STD115
+STATUS: Draft
+TITLE: Lifecycle on the SIL connection
+STATEMENT: >>>
+The test shall show: ``sim status`` prints state and virtual time; ``sim reset`` resets the device; the QMP options are refused.
+<<<
+COMMENT: >>>
+Level: component with the fake simulator.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS115
+
+[REQUIREMENT]
+UID: STD116
+STATUS: Draft
+TITLE: Pad jumpers through CONNECT
+STATEMENT: >>>
+The test shall show: after ``wire add`` a level driven on one pad is observed on the other; ``wire rm`` ends that; ``--delay`` is an error.
+<<<
+COMMENT: >>>
+Level: component with the fake simulator.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS116
+
+[REQUIREMENT]
+UID: STD117
+STATUS: Draft
+TITLE: Virtual time moves only on request
+STATEMENT: >>>
+The test shall show: ``time`` before and after ``run --for 10ms`` differs by 10 ms.
+<<<
+COMMENT: >>>
+Level: component with the fake simulator.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS117
+
+[REQUIREMENT]
+UID: STD118
+STATUS: Draft
+TITLE: Fault types of the simulator
+STATEMENT: >>>
+The test shall show: ``fault types`` prints those five names; the two others are refused before anything is sent.
+<<<
+COMMENT: >>>
+Level: unit.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS118
+
+[REQUIREMENT]
+UID: STD119
+STATUS: Draft
+TITLE: FCCU fault inputs refused
+STATEMENT: >>>
+The test shall show: resolving ``fccu:ncf:3`` is an error with that reason.
+<<<
+COMMENT: >>>
+Level: unit.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS119
+
+[REQUIREMENT]
+UID: STD120
+STATUS: Draft
+TITLE: Release or hold on exit by the client
+STATEMENT: >>>
+The test shall show: after a session without hold the next client sees the undriven level; with hold it sees the driven level.
+<<<
+COMMENT: >>>
+Level: component with the fake simulator.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS120
+
+[REQUIREMENT]
+UID: STD121
+STATUS: Draft
+TITLE: CAN via the simulator's host bridge
+STATEMENT: >>>
+The test shall show: argument test: each socketcan endpoint gives one ``--can dut.CANn=IFACE``.
+<<<
+COMMENT: >>>
+Level: unit.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS121
+
+[REQUIREMENT]
+UID: STD122
+STATUS: Draft
+TITLE: Harness smoke skips without E200_SIM
+STATEMENT: >>>
+The test shall show: without ``E200_SIM`` the smoke run prints the skip and its reason.
+<<<
+COMMENT: >>>
+Level: integration.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS122
+
+[REQUIREMENT]
+UID: STD123
+STATUS: Draft
+TITLE: Client builds without the simulator
+STATEMENT: >>>
+The test shall show: the workspace tests pass with ``E200_SIM`` unset.
+<<<
+COMMENT: >>>
+Level: build.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS123
+
+[REQUIREMENT]
+UID: STD124
+STATUS: Draft
+TITLE: Repeated runs on e200-sim give identical traces
+STATEMENT: >>>
+The test shall show: ``make check-determinism`` runs each scenario twice and compares the traces.
+<<<
+COMMENT: >>>
+Level: end-to-end with ``E200_SIM``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS124
+
+[REQUIREMENT]
+UID: STD125
+STATUS: Draft
+TITLE: Nanoseconds at the tools, picoseconds on the wire
+STATEMENT: >>>
+The test shall show: unit tests with 0, a sub-nanosecond time and the largest representable time.
+<<<
+COMMENT: >>>
+Level: unit.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS125
+
+[REQUIREMENT]
+UID: STD126
+STATUS: Draft
+TITLE: An early stop is an error
+STATEMENT: >>>
+The test shall show: a scripted stop for an unmodeled register fails the wait and names the register.
+<<<
+COMMENT: >>>
+Level: component with the fake simulator.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS126
+
+[REQUIREMENT]
+UID: STD127
+STATUS: Draft
+TITLE: No UART or network payload in the SIL requests
+STATEMENT: >>>
+The test shall show: the request log of a UART session holds no other operation that carries characters.
+<<<
+COMMENT: >>>
+Level: component with the fake simulator.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS127
+
+[REQUIREMENT]
+UID: STD128
+STATUS: Draft
+TITLE: Serve multiplexes one simulator session
+STATEMENT: >>>
+The test shall show: while serve holds a drive, a second client ``get`` succeeds.
+<<<
+COMMENT: >>>
+Level: end-to-end with ``E200_SIM``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS128
+
+[REQUIREMENT]
+UID: STD129
+STATUS: Draft
+TITLE: Lockstep by RUN_UNTIL
+STATEMENT: >>>
+The test shall show: the request log of a three-quantum session holds three RUN_UNTIL requests with increasing ends.
+<<<
+COMMENT: >>>
+Level: component with the fake simulator.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS129
+
+[REQUIREMENT]
+UID: STD130
+STATUS: Draft
+TITLE: Names resolved against DESCRIBE
+STATEMENT: >>>
+The test shall show: unit tests with a DESCRIBE fixture: the connector, pad and part names of one pad give one signal; an unknown name is an error that names it.
+<<<
+COMMENT: >>>
+Level: unit.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS130
 
 [[/SECTION]]
 

@@ -1284,206 +1284,414 @@
             </a></li></ul>
             </li><li data-nodeid="000000000000000000000000000000a2">
         <a
-          href="#3.2.14-Distributed-harness"
-          anchor="3.2.14-Distributed-harness"
+          href="#3.2.14-Simulator-backend-e200-sim"
+          anchor="3.2.14-Simulator-backend-e200-sim"
           data-turbo="false"
         >
           <span class="toc-section-number">
             3.2.14
-          </span>Distributed harness
+          </span>Simulator backend e200-sim
             </a><ul><li data-nodeid="000000000000000000000000000000a3">
+        <a
+          href="#SRS109"
+          anchor="SRS109"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.1
+          </span>Version 1 request framing
+            </a></li><li data-nodeid="000000000000000000000000000000a4">
+        <a
+          href="#SRS110"
+          anchor="SRS110"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.2
+          </span>Malformed replies reported, not fatal
+            </a></li><li data-nodeid="000000000000000000000000000000a5">
+        <a
+          href="#SRS111"
+          anchor="SRS111"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.3
+          </span>Replies matched by id
+            </a></li><li data-nodeid="000000000000000000000000000000a6">
+        <a
+          href="#SRS112"
+          anchor="SRS112"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.4
+          </span>Session identity checks
+            </a></li><li data-nodeid="000000000000000000000000000000a7">
+        <a
+          href="#SRS113"
+          anchor="SRS113"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.5
+          </span>Waveforms sent as points
+            </a></li><li data-nodeid="000000000000000000000000000000a8">
+        <a
+          href="#SRS114"
+          anchor="SRS114"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.6
+          </span>Edges read after each run
+            </a></li><li data-nodeid="000000000000000000000000000000a9">
+        <a
+          href="#SRS115"
+          anchor="SRS115"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.7
+          </span>Lifecycle on the SIL connection
+            </a></li><li data-nodeid="000000000000000000000000000000aa">
+        <a
+          href="#SRS116"
+          anchor="SRS116"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.8
+          </span>Pad jumpers through CONNECT
+            </a></li><li data-nodeid="000000000000000000000000000000ab">
+        <a
+          href="#SRS117"
+          anchor="SRS117"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.9
+          </span>Virtual time moves only on request
+            </a></li><li data-nodeid="000000000000000000000000000000ac">
+        <a
+          href="#SRS118"
+          anchor="SRS118"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.10
+          </span>Fault types of the simulator
+            </a></li><li data-nodeid="000000000000000000000000000000ad">
+        <a
+          href="#SRS119"
+          anchor="SRS119"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.11
+          </span>FCCU fault inputs refused
+            </a></li><li data-nodeid="000000000000000000000000000000ae">
+        <a
+          href="#SRS120"
+          anchor="SRS120"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.12
+          </span>Release or hold on exit by the client
+            </a></li><li data-nodeid="000000000000000000000000000000af">
+        <a
+          href="#SRS121"
+          anchor="SRS121"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.13
+          </span>CAN via the simulator&#39;s host bridge
+            </a></li><li data-nodeid="000000000000000000000000000000b0">
+        <a
+          href="#SRS122"
+          anchor="SRS122"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.14
+          </span>Harness smoke skips without E200_SIM
+            </a></li><li data-nodeid="000000000000000000000000000000b1">
+        <a
+          href="#SRS123"
+          anchor="SRS123"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.15
+          </span>Client builds without the simulator
+            </a></li><li data-nodeid="000000000000000000000000000000b2">
+        <a
+          href="#SRS124"
+          anchor="SRS124"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.16
+          </span>Repeated runs on e200-sim give identical traces
+            </a></li><li data-nodeid="000000000000000000000000000000b3">
+        <a
+          href="#SRS125"
+          anchor="SRS125"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.17
+          </span>Nanoseconds at the tools, picoseconds on the wire
+            </a></li><li data-nodeid="000000000000000000000000000000b4">
+        <a
+          href="#SRS126"
+          anchor="SRS126"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.18
+          </span>An early stop is an error
+            </a></li><li data-nodeid="000000000000000000000000000000b5">
+        <a
+          href="#SRS127"
+          anchor="SRS127"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.19
+          </span>No UART or network payload in the SIL requests
+            </a></li><li data-nodeid="000000000000000000000000000000b6">
+        <a
+          href="#SRS128"
+          anchor="SRS128"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.20
+          </span>Serve multiplexes one simulator session
+            </a></li><li data-nodeid="000000000000000000000000000000b7">
+        <a
+          href="#SRS129"
+          anchor="SRS129"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.21
+          </span>Lockstep by RUN_UNTIL
+            </a></li><li data-nodeid="000000000000000000000000000000b8">
+        <a
+          href="#SRS130"
+          anchor="SRS130"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.14.22
+          </span>Names resolved against DESCRIBE
+            </a></li></ul>
+            </li><li data-nodeid="000000000000000000000000000000b9">
+        <a
+          href="#3.2.15-Distributed-harness"
+          anchor="3.2.15-Distributed-harness"
+          data-turbo="false"
+        >
+          <span class="toc-section-number">
+            3.2.15
+          </span>Distributed harness
+            </a><ul><li data-nodeid="000000000000000000000000000000ba">
         <a
           href="#SRS066"
           anchor="SRS066"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.1
+            3.2.15.1
           </span>Separate emulator process per controller
-            </a></li><li data-nodeid="000000000000000000000000000000a4">
+            </a></li><li data-nodeid="000000000000000000000000000000bb">
         <a
           href="#SRS067"
           anchor="SRS067"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.2
+            3.2.15.2
           </span>No harness-specific firmware changes
-            </a></li><li data-nodeid="000000000000000000000000000000a5">
+            </a></li><li data-nodeid="000000000000000000000000000000bc">
         <a
           href="#SRS068"
           anchor="SRS068"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.3
+            3.2.15.3
           </span>Pin I/O through modeled interfaces only
-            </a></li><li data-nodeid="000000000000000000000000000000a6">
+            </a></li><li data-nodeid="000000000000000000000000000000bd">
         <a
           href="#SRS069"
           anchor="SRS069"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.4
+            3.2.15.4
           </span>Arbitrary endpoints per net
-            </a></li><li data-nodeid="000000000000000000000000000000a7">
+            </a></li><li data-nodeid="000000000000000000000000000000be">
         <a
           href="#SRS070"
           anchor="SRS070"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.5
+            3.2.15.5
           </span>Architecture-independent connections
-            </a></li><li data-nodeid="000000000000000000000000000000a8">
+            </a></li><li data-nodeid="000000000000000000000000000000bf">
         <a
           href="#SRS071"
           anchor="SRS071"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.6
+            3.2.15.6
           </span>Pin identities from emulator discovery
-            </a></li><li data-nodeid="000000000000000000000000000000a9">
+            </a></li><li data-nodeid="000000000000000000000000000000c0">
         <a
           href="#SRS072"
           anchor="SRS072"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.7
+            3.2.15.7
           </span>Conflicting digital drivers diagnosed
-            </a></li><li data-nodeid="000000000000000000000000000000aa">
+            </a></li><li data-nodeid="000000000000000000000000000000c1">
         <a
           href="#SRS073"
           anchor="SRS073"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.8
+            3.2.15.8
           </span>CAN via host SocketCAN
-            </a></li><li data-nodeid="000000000000000000000000000000ab">
+            </a></li><li data-nodeid="000000000000000000000000000000c2">
         <a
           href="#SRS074"
           anchor="SRS074"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.9
+            3.2.15.9
           </span>Coordinated events carry virtual timestamps
-            </a></li><li data-nodeid="000000000000000000000000000000ac">
+            </a></li><li data-nodeid="000000000000000000000000000000c3">
         <a
           href="#SRS075"
           anchor="SRS075"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.10
+            3.2.15.10
           </span>Deterministic fixed-step ordering
-            </a></li><li data-nodeid="000000000000000000000000000000ad">
+            </a></li><li data-nodeid="000000000000000000000000000000c4">
         <a
           href="#SRS076"
           anchor="SRS076"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.11
+            3.2.15.11
           </span>Controller failure isolation
-            </a></li><li data-nodeid="000000000000000000000000000000ae">
+            </a></li><li data-nodeid="000000000000000000000000000000c5">
         <a
           href="#SRS077"
           anchor="SRS077"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.12
+            3.2.15.12
           </span>Individual and global controller reset
-            </a></li><li data-nodeid="000000000000000000000000000000af">
+            </a></li><li data-nodeid="000000000000000000000000000000c6">
         <a
           href="#SRS078"
           anchor="SRS078"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.13
+            3.2.15.13
           </span>Unified system capture
-            </a></li><li data-nodeid="000000000000000000000000000000b0">
+            </a></li><li data-nodeid="000000000000000000000000000000c7">
         <a
           href="#SRS079"
           anchor="SRS079"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.14
+            3.2.15.14
           </span>Machine-validatable harness configuration
-            </a></li><li data-nodeid="000000000000000000000000000000b1">
+            </a></li><li data-nodeid="000000000000000000000000000000c8">
         <a
           href="#SRS080"
           anchor="SRS080"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.15
+            3.2.15.15
           </span>Unattended CI harness smoke
-            </a></li><li data-nodeid="000000000000000000000000000000b2">
+            </a></li><li data-nodeid="000000000000000000000000000000c9">
         <a
           href="#SRS081"
           anchor="SRS081"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.16
+            3.2.15.16
           </span>Harness requirements traceability
-            </a></li><li data-nodeid="000000000000000000000000000000b3">
+            </a></li><li data-nodeid="000000000000000000000000000000ca">
         <a
           href="#SRS082"
           anchor="SRS082"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.17
+            3.2.15.17
           </span>Unsupported harness behaviour refused
-            </a></li><li data-nodeid="000000000000000000000000000000b4">
+            </a></li><li data-nodeid="000000000000000000000000000000cb">
         <a
           href="#SRS083"
           anchor="SRS083"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.14.18
+            3.2.15.18
           </span>No electrical circuit simulation required
             </a></li></ul>
-            </li><li data-nodeid="000000000000000000000000000000b5">
+            </li><li data-nodeid="000000000000000000000000000000cc">
         <a
-          href="#3.2.15-Unsupported-operations-and-test-outcomes"
-          anchor="3.2.15-Unsupported-operations-and-test-outcomes"
+          href="#3.2.16-Unsupported-operations-and-test-outcomes"
+          anchor="3.2.16-Unsupported-operations-and-test-outcomes"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.15
+            3.2.16
           </span>Unsupported operations and test outcomes
-            </a><ul><li data-nodeid="000000000000000000000000000000b6">
+            </a><ul><li data-nodeid="000000000000000000000000000000cd">
         <a
           href="#SRS055"
           anchor="SRS055"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.15.1
+            3.2.16.1
           </span>Unsupported operations return explicit errors
-            </a></li><li data-nodeid="000000000000000000000000000000b7">
+            </a></li><li data-nodeid="000000000000000000000000000000ce">
         <a
           href="#SRS056"
           anchor="SRS056"
           data-turbo="false"
         >
           <span class="toc-section-number">
-            3.2.15.2
+            3.2.16.2
           </span>Regression outcomes distinguished
             </a></li></ul>
             </li></ul>
-            </li><li data-nodeid="000000000000000000000000000000b8">
+            </li><li data-nodeid="000000000000000000000000000000cf">
         <a
           href="#3.3-CSCI-external-interface-requirements"
           anchor="3.3-CSCI-external-interface-requirements"
@@ -1492,7 +1700,7 @@
           <span class="toc-section-number">
             3.3
           </span>CSCI external interface requirements
-            </a></li><li data-nodeid="000000000000000000000000000000b9">
+            </a></li><li data-nodeid="000000000000000000000000000000d0">
         <a
           href="#3.4-CSCI-internal-interface-requirements"
           anchor="3.4-CSCI-internal-interface-requirements"
@@ -1501,7 +1709,7 @@
           <span class="toc-section-number">
             3.4
           </span>CSCI internal interface requirements
-            </a></li><li data-nodeid="000000000000000000000000000000ba">
+            </a></li><li data-nodeid="000000000000000000000000000000d1">
         <a
           href="#3.5-CSCI-internal-data-requirements"
           anchor="3.5-CSCI-internal-data-requirements"
@@ -1510,7 +1718,7 @@
           <span class="toc-section-number">
             3.5
           </span>CSCI internal data requirements
-            </a></li><li data-nodeid="000000000000000000000000000000bb">
+            </a></li><li data-nodeid="000000000000000000000000000000d2">
         <a
           href="#3.6-Adaptation-requirements"
           anchor="3.6-Adaptation-requirements"
@@ -1519,7 +1727,7 @@
           <span class="toc-section-number">
             3.6
           </span>Adaptation requirements
-            </a></li><li data-nodeid="000000000000000000000000000000bc">
+            </a></li><li data-nodeid="000000000000000000000000000000d3">
         <a
           href="#3.7-Safety-requirements"
           anchor="3.7-Safety-requirements"
@@ -1528,7 +1736,7 @@
           <span class="toc-section-number">
             3.7
           </span>Safety requirements
-            </a></li><li data-nodeid="000000000000000000000000000000bd">
+            </a></li><li data-nodeid="000000000000000000000000000000d4">
         <a
           href="#3.8-Security-and-privacy-requirements"
           anchor="3.8-Security-and-privacy-requirements"
@@ -1537,7 +1745,7 @@
           <span class="toc-section-number">
             3.8
           </span>Security and privacy requirements
-            </a></li><li data-nodeid="000000000000000000000000000000be">
+            </a></li><li data-nodeid="000000000000000000000000000000d5">
         <a
           href="#3.9-CSCI-environment-requirements"
           anchor="3.9-CSCI-environment-requirements"
@@ -1546,7 +1754,7 @@
           <span class="toc-section-number">
             3.9
           </span>CSCI environment requirements
-            </a></li><li data-nodeid="000000000000000000000000000000bf">
+            </a></li><li data-nodeid="000000000000000000000000000000d6">
         <a
           href="#3.10-Computer-resource-requirements"
           anchor="3.10-Computer-resource-requirements"
@@ -1555,7 +1763,7 @@
           <span class="toc-section-number">
             3.10
           </span>Computer resource requirements
-            </a></li><li data-nodeid="000000000000000000000000000000c0">
+            </a></li><li data-nodeid="000000000000000000000000000000d7">
         <a
           href="#3.11-Software-quality-factors"
           anchor="3.11-Software-quality-factors"
@@ -1564,7 +1772,7 @@
           <span class="toc-section-number">
             3.11
           </span>Software quality factors
-            </a></li><li data-nodeid="000000000000000000000000000000c1">
+            </a></li><li data-nodeid="000000000000000000000000000000d8">
         <a
           href="#3.12-Design-and-implementation-constraints"
           anchor="3.12-Design-and-implementation-constraints"
@@ -1573,7 +1781,7 @@
           <span class="toc-section-number">
             3.12
           </span>Design and implementation constraints
-            </a><ul><li data-nodeid="000000000000000000000000000000c2">
+            </a><ul><li data-nodeid="000000000000000000000000000000d9">
         <a
           href="#SRS057"
           anchor="SRS057"
@@ -1582,7 +1790,7 @@
           <span class="toc-section-number">
             3.12.1
           </span>Client builds without QEMU
-            </a></li><li data-nodeid="000000000000000000000000000000c3">
+            </a></li><li data-nodeid="000000000000000000000000000000da">
         <a
           href="#SRS058"
           anchor="SRS058"
@@ -1591,7 +1799,7 @@
           <span class="toc-section-number">
             3.12.2
           </span>No firmware cooperation
-            </a></li><li data-nodeid="000000000000000000000000000000c4">
+            </a></li><li data-nodeid="000000000000000000000000000000db">
         <a
           href="#SRS059"
           anchor="SRS059"
@@ -1601,7 +1809,7 @@
             3.12.3
           </span>Reference comments on hardware-dependent code
             </a></li></ul>
-            </li><li data-nodeid="000000000000000000000000000000c5">
+            </li><li data-nodeid="000000000000000000000000000000dc">
         <a
           href="#3.13-Personnel-related-requirements"
           anchor="3.13-Personnel-related-requirements"
@@ -1610,7 +1818,7 @@
           <span class="toc-section-number">
             3.13
           </span>Personnel-related requirements
-            </a></li><li data-nodeid="000000000000000000000000000000c6">
+            </a></li><li data-nodeid="000000000000000000000000000000dd">
         <a
           href="#3.14-Training-related-requirements"
           anchor="3.14-Training-related-requirements"
@@ -1619,7 +1827,7 @@
           <span class="toc-section-number">
             3.14
           </span>Training-related requirements
-            </a></li><li data-nodeid="000000000000000000000000000000c7">
+            </a></li><li data-nodeid="000000000000000000000000000000de">
         <a
           href="#3.15-Logistics-related-requirements"
           anchor="3.15-Logistics-related-requirements"
@@ -1628,7 +1836,7 @@
           <span class="toc-section-number">
             3.15
           </span>Logistics-related requirements
-            </a></li><li data-nodeid="000000000000000000000000000000c8">
+            </a></li><li data-nodeid="000000000000000000000000000000df">
         <a
           href="#3.16-Other-requirements"
           anchor="3.16-Other-requirements"
@@ -1637,7 +1845,7 @@
           <span class="toc-section-number">
             3.16
           </span>Other requirements
-            </a></li><li data-nodeid="000000000000000000000000000000c9">
+            </a></li><li data-nodeid="000000000000000000000000000000e0">
         <a
           href="#3.17-Packaging-requirements"
           anchor="3.17-Packaging-requirements"
@@ -1646,7 +1854,7 @@
           <span class="toc-section-number">
             3.17
           </span>Packaging requirements
-            </a></li><li data-nodeid="000000000000000000000000000000ca">
+            </a></li><li data-nodeid="000000000000000000000000000000e1">
         <a
           href="#3.18-Precedence-and-criticality-of-requirements"
           anchor="3.18-Precedence-and-criticality-of-requirements"
@@ -1656,7 +1864,7 @@
             3.18
           </span>Precedence and criticality of requirements
             </a></li></ul>
-            </li><li data-nodeid="000000000000000000000000000000cb">
+            </li><li data-nodeid="000000000000000000000000000000e2">
         <a
           href="#4-Qualification-provisions"
           anchor="4-Qualification-provisions"
@@ -1665,7 +1873,7 @@
           <span class="toc-section-number">
             4
           </span>Qualification provisions
-            </a></li><li data-nodeid="000000000000000000000000000000cc">
+            </a></li><li data-nodeid="000000000000000000000000000000e3">
         <a
           href="#5-Requirements-traceability"
           anchor="5-Requirements-traceability"
@@ -1674,7 +1882,7 @@
           <span class="toc-section-number">
             5
           </span>Requirements traceability
-            </a></li><li data-nodeid="000000000000000000000000000000cd">
+            </a></li><li data-nodeid="000000000000000000000000000000e4">
         <a
           href="#6-Notes"
           anchor="6-Notes"
@@ -2892,9 +3100,9 @@
             3.2.14
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#3.2.14-Distributed-harness" data-turbo="false">Distributed harness</a>
+            <a href="#3.2.14-Simulator-backend-e200-sim" data-turbo="false">Simulator backend e200-sim</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.2.14-Distributed-harness"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.2.14-Simulator-backend-e200-sim"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000a3">
 
@@ -2902,9 +3110,9 @@
             3.2.14.1
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS066" data-turbo="false">Separate emulator process per controller</a>
+            <a href="#SRS109" data-turbo="false">Version 1 request framing</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS066"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS109"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000a4">
 
@@ -2912,9 +3120,9 @@
             3.2.14.2
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS067" data-turbo="false">No harness-specific firmware changes</a>
+            <a href="#SRS110" data-turbo="false">Malformed replies reported, not fatal</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS067"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS110"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000a5">
 
@@ -2922,9 +3130,9 @@
             3.2.14.3
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS068" data-turbo="false">Pin I/O through modeled interfaces only</a>
+            <a href="#SRS111" data-turbo="false">Replies matched by id</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS068"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS111"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000a6">
 
@@ -2932,9 +3140,9 @@
             3.2.14.4
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS069" data-turbo="false">Arbitrary endpoints per net</a>
+            <a href="#SRS112" data-turbo="false">Session identity checks</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS069"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS112"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000a7">
 
@@ -2942,9 +3150,9 @@
             3.2.14.5
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS070" data-turbo="false">Architecture-independent connections</a>
+            <a href="#SRS113" data-turbo="false">Waveforms sent as points</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS070"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS113"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000a8">
 
@@ -2952,9 +3160,9 @@
             3.2.14.6
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS071" data-turbo="false">Pin identities from emulator discovery</a>
+            <a href="#SRS114" data-turbo="false">Edges read after each run</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS071"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS114"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000a9">
 
@@ -2962,9 +3170,9 @@
             3.2.14.7
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS072" data-turbo="false">Conflicting digital drivers diagnosed</a>
+            <a href="#SRS115" data-turbo="false">Lifecycle on the SIL connection</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS072"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS115"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000aa">
 
@@ -2972,9 +3180,9 @@
             3.2.14.8
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS073" data-turbo="false">CAN via host SocketCAN</a>
+            <a href="#SRS116" data-turbo="false">Pad jumpers through CONNECT</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS073"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS116"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000ab">
 
@@ -2982,9 +3190,9 @@
             3.2.14.9
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS074" data-turbo="false">Coordinated events carry virtual timestamps</a>
+            <a href="#SRS117" data-turbo="false">Virtual time moves only on request</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS074"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS117"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000ac">
 
@@ -2992,9 +3200,9 @@
             3.2.14.10
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS075" data-turbo="false">Deterministic fixed-step ordering</a>
+            <a href="#SRS118" data-turbo="false">Fault types of the simulator</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS075"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS118"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000ad">
 
@@ -3002,9 +3210,9 @@
             3.2.14.11
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS076" data-turbo="false">Controller failure isolation</a>
+            <a href="#SRS119" data-turbo="false">FCCU fault inputs refused</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS076"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS119"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000ae">
 
@@ -3012,9 +3220,9 @@
             3.2.14.12
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS077" data-turbo="false">Individual and global controller reset</a>
+            <a href="#SRS120" data-turbo="false">Release or hold on exit by the client</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS077"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS120"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000af">
 
@@ -3022,9 +3230,9 @@
             3.2.14.13
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS078" data-turbo="false">Unified system capture</a>
+            <a href="#SRS121" data-turbo="false">CAN via the simulator&#39;s host bridge</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS078"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS121"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b0">
 
@@ -3032,9 +3240,9 @@
             3.2.14.14
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS079" data-turbo="false">Machine-validatable harness configuration</a>
+            <a href="#SRS122" data-turbo="false">Harness smoke skips without E200_SIM</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS079"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS122"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b1">
 
@@ -3042,9 +3250,9 @@
             3.2.14.15
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS080" data-turbo="false">Unattended CI harness smoke</a>
+            <a href="#SRS123" data-turbo="false">Client builds without the simulator</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS080"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS123"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b2">
 
@@ -3052,9 +3260,9 @@
             3.2.14.16
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS081" data-turbo="false">Harness requirements traceability</a>
+            <a href="#SRS124" data-turbo="false">Repeated runs on e200-sim give identical traces</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS081"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS124"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b3">
 
@@ -3062,9 +3270,9 @@
             3.2.14.17
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS082" data-turbo="false">Unsupported harness behaviour refused</a>
+            <a href="#SRS125" data-turbo="false">Nanoseconds at the tools, picoseconds on the wire</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS082"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS125"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b4">
 
@@ -3072,41 +3280,271 @@
             3.2.14.18
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#SRS083" data-turbo="false">No electrical circuit simulation required</a>
+            <a href="#SRS126" data-turbo="false">An early stop is an error</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS083"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS126"></html2pdf-toc-page-number></span>
 
       </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b5">
+
+          <span class="pdf-toc-cell">
+            3.2.14.19
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS127" data-turbo="false">No UART or network payload in the SIL requests</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS127"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b6">
+
+          <span class="pdf-toc-cell">
+            3.2.14.20
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS128" data-turbo="false">Serve multiplexes one simulator session</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS128"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b7">
+
+          <span class="pdf-toc-cell">
+            3.2.14.21
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS129" data-turbo="false">Lockstep by RUN_UNTIL</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS129"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b8">
+
+          <span class="pdf-toc-cell">
+            3.2.14.22
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS130" data-turbo="false">Names resolved against DESCRIBE</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS130"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b9">
 
           <span class="pdf-toc-cell">
             3.2.15
           </span>
           <span dotted class="pdf-toc-cell">
-            <a href="#3.2.15-Unsupported-operations-and-test-outcomes" data-turbo="false">Unsupported operations and test outcomes</a>
+            <a href="#3.2.15-Distributed-harness" data-turbo="false">Distributed harness</a>
           </span>
-          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.2.15-Unsupported-operations-and-test-outcomes"></html2pdf-toc-page-number></span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.2.15-Distributed-harness"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b6">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000ba">
 
           <span class="pdf-toc-cell">
             3.2.15.1
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS066" data-turbo="false">Separate emulator process per controller</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS066"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000bb">
+
+          <span class="pdf-toc-cell">
+            3.2.15.2
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS067" data-turbo="false">No harness-specific firmware changes</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS067"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000bc">
+
+          <span class="pdf-toc-cell">
+            3.2.15.3
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS068" data-turbo="false">Pin I/O through modeled interfaces only</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS068"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000bd">
+
+          <span class="pdf-toc-cell">
+            3.2.15.4
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS069" data-turbo="false">Arbitrary endpoints per net</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS069"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000be">
+
+          <span class="pdf-toc-cell">
+            3.2.15.5
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS070" data-turbo="false">Architecture-independent connections</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS070"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000bf">
+
+          <span class="pdf-toc-cell">
+            3.2.15.6
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS071" data-turbo="false">Pin identities from emulator discovery</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS071"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c0">
+
+          <span class="pdf-toc-cell">
+            3.2.15.7
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS072" data-turbo="false">Conflicting digital drivers diagnosed</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS072"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c1">
+
+          <span class="pdf-toc-cell">
+            3.2.15.8
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS073" data-turbo="false">CAN via host SocketCAN</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS073"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c2">
+
+          <span class="pdf-toc-cell">
+            3.2.15.9
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS074" data-turbo="false">Coordinated events carry virtual timestamps</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS074"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c3">
+
+          <span class="pdf-toc-cell">
+            3.2.15.10
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS075" data-turbo="false">Deterministic fixed-step ordering</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS075"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c4">
+
+          <span class="pdf-toc-cell">
+            3.2.15.11
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS076" data-turbo="false">Controller failure isolation</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS076"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c5">
+
+          <span class="pdf-toc-cell">
+            3.2.15.12
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS077" data-turbo="false">Individual and global controller reset</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS077"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c6">
+
+          <span class="pdf-toc-cell">
+            3.2.15.13
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS078" data-turbo="false">Unified system capture</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS078"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c7">
+
+          <span class="pdf-toc-cell">
+            3.2.15.14
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS079" data-turbo="false">Machine-validatable harness configuration</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS079"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c8">
+
+          <span class="pdf-toc-cell">
+            3.2.15.15
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS080" data-turbo="false">Unattended CI harness smoke</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS080"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c9">
+
+          <span class="pdf-toc-cell">
+            3.2.15.16
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS081" data-turbo="false">Harness requirements traceability</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS081"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000ca">
+
+          <span class="pdf-toc-cell">
+            3.2.15.17
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS082" data-turbo="false">Unsupported harness behaviour refused</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS082"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000cb">
+
+          <span class="pdf-toc-cell">
+            3.2.15.18
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#SRS083" data-turbo="false">No electrical circuit simulation required</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS083"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000cc">
+
+          <span class="pdf-toc-cell">
+            3.2.16
+          </span>
+          <span dotted class="pdf-toc-cell">
+            <a href="#3.2.16-Unsupported-operations-and-test-outcomes" data-turbo="false">Unsupported operations and test outcomes</a>
+          </span>
+          <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.2.16-Unsupported-operations-and-test-outcomes"></html2pdf-toc-page-number></span>
+
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000cd">
+
+          <span class="pdf-toc-cell">
+            3.2.16.1
           </span>
           <span dotted class="pdf-toc-cell">
             <a href="#SRS055" data-turbo="false">Unsupported operations return explicit errors</a>
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS055"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b7">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000ce">
 
           <span class="pdf-toc-cell">
-            3.2.15.2
+            3.2.16.2
           </span>
           <span dotted class="pdf-toc-cell">
             <a href="#SRS056" data-turbo="false">Regression outcomes distinguished</a>
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS056"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b8">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000cf">
 
           <span class="pdf-toc-cell">
             3.3
@@ -3116,7 +3554,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.3-CSCI-external-interface-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000b9">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000d0">
 
           <span class="pdf-toc-cell">
             3.4
@@ -3126,7 +3564,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.4-CSCI-internal-interface-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000ba">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000d1">
 
           <span class="pdf-toc-cell">
             3.5
@@ -3136,7 +3574,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.5-CSCI-internal-data-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000bb">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000d2">
 
           <span class="pdf-toc-cell">
             3.6
@@ -3146,7 +3584,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.6-Adaptation-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000bc">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000d3">
 
           <span class="pdf-toc-cell">
             3.7
@@ -3156,7 +3594,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.7-Safety-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000bd">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000d4">
 
           <span class="pdf-toc-cell">
             3.8
@@ -3166,7 +3604,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.8-Security-and-privacy-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000be">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000d5">
 
           <span class="pdf-toc-cell">
             3.9
@@ -3176,7 +3614,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.9-CSCI-environment-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000bf">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000d6">
 
           <span class="pdf-toc-cell">
             3.10
@@ -3186,7 +3624,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.10-Computer-resource-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c0">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000d7">
 
           <span class="pdf-toc-cell">
             3.11
@@ -3196,7 +3634,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.11-Software-quality-factors"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c1">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000d8">
 
           <span class="pdf-toc-cell">
             3.12
@@ -3206,7 +3644,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.12-Design-and-implementation-constraints"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c2">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000d9">
 
           <span class="pdf-toc-cell">
             3.12.1
@@ -3216,7 +3654,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS057"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c3">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000da">
 
           <span class="pdf-toc-cell">
             3.12.2
@@ -3226,7 +3664,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS058"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c4">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000db">
 
           <span class="pdf-toc-cell">
             3.12.3
@@ -3236,7 +3674,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="SRS059"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c5">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000dc">
 
           <span class="pdf-toc-cell">
             3.13
@@ -3246,7 +3684,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.13-Personnel-related-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c6">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000dd">
 
           <span class="pdf-toc-cell">
             3.14
@@ -3256,7 +3694,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.14-Training-related-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c7">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000de">
 
           <span class="pdf-toc-cell">
             3.15
@@ -3266,7 +3704,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.15-Logistics-related-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c8">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000df">
 
           <span class="pdf-toc-cell">
             3.16
@@ -3276,7 +3714,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.16-Other-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000c9">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000e0">
 
           <span class="pdf-toc-cell">
             3.17
@@ -3286,7 +3724,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.17-Packaging-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000ca">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000e1">
 
           <span class="pdf-toc-cell">
             3.18
@@ -3296,7 +3734,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="3.18-Precedence-and-criticality-of-requirements"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000cb">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000e2">
 
           <span class="pdf-toc-cell">
             4
@@ -3306,7 +3744,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="4-Qualification-provisions"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000cc">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000e3">
 
           <span class="pdf-toc-cell">
             5
@@ -3316,7 +3754,7 @@
           </span>
           <span class="pdf-toc-cell"><html2pdf-toc-page-number data-id="5-Requirements-traceability"></html2pdf-toc-page-number></span>
 
-      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000cd">
+      </div><div class="pdf-toc-row" data-nodeid="000000000000000000000000000000e4">
 
           <span class="pdf-toc-cell">
             6
@@ -4243,6 +4681,13 @@
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
         <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS129">
+            <span class="requirement__child-uid">SRS129</span>
+            Lockstep by RUN_UNTIL
+            
+          </a>
+        </li>
+        <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD001">
             <span class="requirement__child-uid">STD001</span>
             Lockstep requests precede CONTINUE
@@ -4558,6 +5003,13 @@
     <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS130">
+            <span class="requirement__child-uid">SRS130</span>
+            Names resolved against DESCRIBE
+            
+          </a>
+        </li>
         <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD002">
             <span class="requirement__child-uid">STD002</span>
@@ -5707,6 +6159,13 @@
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
         <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS115">
+            <span class="requirement__child-uid">SRS115</span>
+            Lifecycle on the SIL connection
+            
+          </a>
+        </li>
+        <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD008">
             <span class="requirement__child-uid">STD008</span>
             QMP commands outside lifecycle refused
@@ -5886,6 +6345,13 @@
     <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS127">
+            <span class="requirement__child-uid">SRS127</span>
+            No UART or network payload in the SIL requests
+            
+          </a>
+        </li>
         <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD009">
             <span class="requirement__child-uid">STD009</span>
@@ -9841,6 +10307,13 @@
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
         <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS109">
+            <span class="requirement__child-uid">SRS109</span>
+            Version 1 request framing
+            
+          </a>
+        </li>
+        <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD023">
             <span class="requirement__child-uid">STD023</span>
             Request framing and length limit
@@ -10021,6 +10494,13 @@
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
         <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS110">
+            <span class="requirement__child-uid">SRS110</span>
+            Malformed replies reported, not fatal
+            
+          </a>
+        </li>
+        <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD024">
             <span class="requirement__child-uid">STD024</span>
             Malformed lines reported without panic
@@ -10200,6 +10680,13 @@
     <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS111">
+            <span class="requirement__child-uid">SRS111</span>
+            Replies matched by id
+            
+          </a>
+        </li>
         <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD025">
             <span class="requirement__child-uid">STD025</span>
@@ -10561,6 +11048,13 @@
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
         <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS112">
+            <span class="requirement__child-uid">SRS112</span>
+            Session identity checks
+            
+          </a>
+        </li>
+        <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD027">
             <span class="requirement__child-uid">STD027</span>
             HELLO mismatches fail the connection
@@ -10741,6 +11235,13 @@
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
         <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS113">
+            <span class="requirement__child-uid">SRS113</span>
+            Waveforms sent as points
+            
+          </a>
+        </li>
+        <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD028">
             <span class="requirement__child-uid">STD028</span>
             Long waveforms sent as WAVE
@@ -10920,6 +11421,13 @@
     <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS114">
+            <span class="requirement__child-uid">SRS114</span>
+            Edges read after each run
+            
+          </a>
+        </li>
         <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD029">
             <span class="requirement__child-uid">STD029</span>
@@ -11708,6 +12216,13 @@
     <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS124">
+            <span class="requirement__child-uid">SRS124</span>
+            Repeated runs on e200-sim give identical traces
+            
+          </a>
+        </li>
         <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD033">
             <span class="requirement__child-uid">STD033</span>
@@ -17304,6 +17819,13 @@
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
         <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS119">
+            <span class="requirement__child-uid">SRS119</span>
+            FCCU fault inputs refused
+            
+          </a>
+        </li>
+        <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD085">
             <span class="requirement__child-uid">STD085</span>
             FCCU fault input names resolve
@@ -17483,6 +18005,13 @@
     <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS120">
+            <span class="requirement__child-uid">SRS120</span>
+            Release or hold on exit by the client
+            
+          </a>
+        </li>
         <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD092">
             <span class="requirement__child-uid">STD092</span>
@@ -17843,6 +18372,13 @@
     <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS128">
+            <span class="requirement__child-uid">SRS128</span>
+            Serve multiplexes one simulator session
+            
+          </a>
+        </li>
         <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD094">
             <span class="requirement__child-uid">STD094</span>
@@ -18383,6 +18919,13 @@
     <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS116">
+            <span class="requirement__child-uid">SRS116</span>
+            Pad jumpers through CONNECT
+            
+          </a>
+        </li>
         <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD097">
             <span class="requirement__child-uid">STD097</span>
@@ -19104,6 +19647,13 @@
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
         <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS117">
+            <span class="requirement__child-uid">SRS117</span>
+            Virtual time moves only on request
+            
+          </a>
+        </li>
+        <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD101">
             <span class="requirement__child-uid">STD101</span>
             Run advances virtual time
@@ -19464,6 +20014,13 @@
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
         <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS117">
+            <span class="requirement__child-uid">SRS117</span>
+            Virtual time moves only on request
+            
+          </a>
+        </li>
+        <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD103">
             <span class="requirement__child-uid">STD103</span>
             QMP speed without restart
@@ -19643,6 +20200,13 @@
     <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS118">
+            <span class="requirement__child-uid">SRS118</span>
+            Fault types of the simulator
+            
+          </a>
+        </li>
         <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD104">
             <span class="requirement__child-uid">STD104</span>
@@ -20428,8 +20992,8 @@
   >
 
     <sdoc-anchor
-  id="3.2.14-Distributed-harness"
-  data-anchor="3.2.14-Distributed-harness"
+  id="3.2.14-Simulator-backend-e200-sim"
+  data-anchor="3.2.14-Simulator-backend-e200-sim"
   node-role="requirement"
   
   
@@ -20460,7 +21024,4182 @@
   <sdoc-node-title
     data-level="3.2.14"
   >
-    <h4><sdoc-autogen>3.2.14.&nbsp;Distributed harness</sdoc-autogen></h4>
+    <h4><sdoc-autogen>3.2.14.&nbsp;Simulator backend e200-sim</sdoc-autogen></h4>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+      
+      
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS109"
+  data-anchor="SRS109"
+  node-role="requirement"
+  data-uid="SRS109"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS109"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS109</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.1"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.1"
+  >
+    <sdoc-autogen>3.2.14.1.&nbsp;Version 1 request framing</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS109</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS023">
+            <span class="requirement__parent-uid">SRS023</span>
+            Request framing
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS052">
+            <span class="requirement__parent-uid">SSS052</span>
+            SIL protocol version 1 of e200-sim
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD109">
+            <span class="requirement__child-uid">STD109</span>
+            Version 1 request framing
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>Each request the client sends shall be one JSON object on one UTF-8 line ending in a line feed, carrying <tt class="docutils literal">v</tt> 1, a string <tt class="docutils literal">id</tt>, <tt class="docutils literal">op</tt> and <tt class="docutils literal">params</tt>, and no longer than <tt class="docutils literal">max_line</tt> of the session limits.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: unit tests of the request lines, and refusal of an over-length request before it is sent.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS110"
+  data-anchor="SRS110"
+  node-role="requirement"
+  data-uid="SRS110"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS110"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS110</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.2"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.2"
+  >
+    <sdoc-autogen>3.2.14.2.&nbsp;Malformed replies reported, not fatal</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS110</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS024">
+            <span class="requirement__parent-uid">SRS024</span>
+            Malformed input reported, not fatal
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS052">
+            <span class="requirement__parent-uid">SSS052</span>
+            SIL protocol version 1 of e200-sim
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD110">
+            <span class="requirement__child-uid">STD110</span>
+            Malformed replies reported, not fatal
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>The client shall report a line from the simulator that is not UTF-8, not a JSON object, over-length, not a reply or without <tt class="docutils literal">v</tt> 1 as a protocol error, without panicking.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: each malformed line in a scripted session gives a structured error.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS111"
+  data-anchor="SRS111"
+  node-role="requirement"
+  data-uid="SRS111"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS111"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS111</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.3"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.3"
+  >
+    <sdoc-autogen>3.2.14.3.&nbsp;Replies matched by id</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS111</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS025">
+            <span class="requirement__parent-uid">SRS025</span>
+            Sequence and reference numbers
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS052">
+            <span class="requirement__parent-uid">SSS052</span>
+            SIL protocol version 1 of e200-sim
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD111">
+            <span class="requirement__child-uid">STD111</span>
+            Replies matched by id
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>The client shall send a new <tt class="docutils literal">id</tt> with each request on a connection, match each reply to its request by <tt class="docutils literal">id</tt>, and report a reply whose <tt class="docutils literal">id</tt> names no outstanding request as a protocol error.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: a scripted reply with a foreign <tt class="docutils literal">id</tt> is an error; a reply left over from a cancelled wait is consumed.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS112"
+  data-anchor="SRS112"
+  node-role="requirement"
+  data-uid="SRS112"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS112"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS112</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.4"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.4"
+  >
+    <sdoc-autogen>3.2.14.4.&nbsp;Session identity checks</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS112</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS027">
+            <span class="requirement__parent-uid">SRS027</span>
+            HELLO identity checks
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS052">
+            <span class="requirement__parent-uid">SSS052</span>
+            SIL protocol version 1 of e200-sim
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD112">
+            <span class="requirement__child-uid">STD112</span>
+            Session identity checks
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>The client shall open each session with HELLO for version 1, then DESCRIBE and READY, shall derive a 16-digit configuration hash from <tt class="docutils literal">config</tt> and <tt class="docutils literal">endpoints</tt>, and shall report <tt class="docutils literal">map_mismatch</tt>, <tt class="docutils literal">board_mismatch</tt> or <tt class="docutils literal">unsupported_version</tt> as a connection failure when the board or hash differs from the one the user gives or the version is refused.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: the same configuration gives the same hash; another hash makes the connection fail and names both.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS113"
+  data-anchor="SRS113"
+  node-role="requirement"
+  data-uid="SRS113"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS113"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS113</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.5"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.5"
+  >
+    <sdoc-autogen>3.2.14.5.&nbsp;Waveforms sent as points</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS113</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS028">
+            <span class="requirement__parent-uid">SRS028</span>
+            WAVE for waveforms that overflow the queue
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS010">
+            <span class="requirement__parent-uid">SSS010</span>
+            Signal generation
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD113">
+            <span class="requirement__child-uid">STD113</span>
+            Waveforms sent as points
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>The client shall send a waveform as WAVE requests holding its computed points, each request within the <tt class="docutils literal">max_points</tt> of the session limits, and shall release the endpoint after the last point when asked.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: the points of square, sine, triangle, sawtooth and ramp waves are compared with their formulas; a long wave is split.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS114"
+  data-anchor="SRS114"
+  node-role="requirement"
+  data-uid="SRS114"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS114"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS114</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.6"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.6"
+  >
+    <sdoc-autogen>3.2.14.6.&nbsp;Edges read after each run</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS114</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS029">
+            <span class="requirement__parent-uid">SRS029</span>
+            EDGE_BATCH preserves timestamps
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS013">
+            <span class="requirement__parent-uid">SSS013</span>
+            Capture and measurement
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD114">
+            <span class="requirement__child-uid">STD114</span>
+            Edges read after each run
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>The client shall CAPTURE the signals a command watches, read every edge with EDGE_BATCH after each run, deliver them in order with time, state, voltage and contention, and report <tt class="docutils literal">lost</tt> edges as an error.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: a session with edges in several batches yields each edge once and in order; <tt class="docutils literal">lost</tt> above 0 fails.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS115"
+  data-anchor="SRS115"
+  node-role="requirement"
+  data-uid="SRS115"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS115"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS115</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.7"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.7"
+  >
+    <sdoc-autogen>3.2.14.7.&nbsp;Lifecycle on the SIL connection</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS115</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS008">
+            <span class="requirement__parent-uid">SRS008</span>
+            QMP restricted to lifecycle
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS052">
+            <span class="requirement__parent-uid">SSS052</span>
+            SIL protocol version 1 of e200-sim
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD115">
+            <span class="requirement__child-uid">STD115</span>
+            Lifecycle on the SIL connection
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>The CLI shall offer <tt class="docutils literal">sim status</tt> and <tt class="docutils literal">sim reset</tt> over the SIL connection, using READY and RESET, and shall have no QMP client.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: <tt class="docutils literal">sim status</tt> prints state and virtual time; <tt class="docutils literal">sim reset</tt> resets the device; the QMP options are refused.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS116"
+  data-anchor="SRS116"
+  node-role="requirement"
+  data-uid="SRS116"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS116"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS116</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.8"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.8"
+  >
+    <sdoc-autogen>3.2.14.8.&nbsp;Pad jumpers through CONNECT</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS116</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS097">
+            <span class="requirement__parent-uid">SRS097</span>
+            Bridge pad jumpers
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS048">
+            <span class="requirement__parent-uid">SSS048</span>
+            Virtual-time pad jumpers
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD116">
+            <span class="requirement__child-uid">STD116</span>
+            Pad jumpers through CONNECT
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p><tt class="docutils literal">wire add</tt>, <tt class="docutils literal">wire list</tt> and <tt class="docutils literal">wire rm</tt> shall join, list and separate pads with CONNECT, DESCRIBE and DISCONNECT, and shall refuse a delay.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: after <tt class="docutils literal">wire add</tt> a level driven on one pad is observed on the other; <tt class="docutils literal">wire rm</tt> ends that; <tt class="docutils literal"><span class="pre">--delay</span></tt> is an error.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS117"
+  data-anchor="SRS117"
+  node-role="requirement"
+  data-uid="SRS117"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS117"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS117</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.9"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.9"
+  >
+    <sdoc-autogen>3.2.14.9.&nbsp;Virtual time moves only on request</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS117</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS101">
+            <span class="requirement__parent-uid">SRS101</span>
+            Read and advance virtual time
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS103">
+            <span class="requirement__parent-uid">SRS103</span>
+            Runtime machine speed
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS055">
+            <span class="requirement__parent-uid">SSS055</span>
+            Virtual time, UART helper and fault types
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD117">
+            <span class="requirement__child-uid">STD117</span>
+            Virtual time moves only on request
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p><tt class="docutils literal">time</tt> shall print the current <tt class="docutils literal">simulation_time_ns</tt> without advancing it, <tt class="docutils literal">run <span class="pre">--for</span></tt> shall advance virtual time by exactly the given duration and report wall and virtual time, and no pacing command shall exist.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: <tt class="docutils literal">time</tt> before and after <tt class="docutils literal">run <span class="pre">--for</span> 10ms</tt> differs by 10 ms.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS118"
+  data-anchor="SRS118"
+  node-role="requirement"
+  data-uid="SRS118"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS118"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS118</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.10"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.10"
+  >
+    <sdoc-autogen>3.2.14.10.&nbsp;Fault types of the simulator</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS118</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS104">
+            <span class="requirement__parent-uid">SRS104</span>
+            List accepted fault types
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS055">
+            <span class="requirement__parent-uid">SSS055</span>
+            Virtual time, UART helper and fault types
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD118">
+            <span class="requirement__child-uid">STD118</span>
+            Fault types of the simulator
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p><tt class="docutils literal">fault types</tt> and <tt class="docutils literal">fault inject <span class="pre">--help</span></tt> shall list <tt class="docutils literal">stuck_low</tt>, <tt class="docutils literal">stuck_high</tt>, <tt class="docutils literal">short_gnd</tt>, <tt class="docutils literal">short_supply</tt> and <tt class="docutils literal">open</tt>, and the client shall refuse <tt class="docutils literal">contention</tt> and <tt class="docutils literal">analog_out_of_range</tt> with an error naming the kind.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: <tt class="docutils literal">fault types</tt> prints those five names; the two others are refused before anything is sent.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS119"
+  data-anchor="SRS119"
+  node-role="requirement"
+  data-uid="SRS119"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS119"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS119</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.11"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.11"
+  >
+    <sdoc-autogen>3.2.14.11.&nbsp;FCCU fault inputs refused</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS119</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS085">
+            <span class="requirement__parent-uid">SRS085</span>
+            FCCU fault inputs as scenario fault targets
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS015">
+            <span class="requirement__parent-uid">SSS015</span>
+            Unsupported operations are explicit
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD119">
+            <span class="requirement__child-uid">STD119</span>
+            FCCU fault inputs refused
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>The client shall refuse <tt class="docutils literal">fccu:ncf:N</tt> as a signal, with an error that says the simulator has no operation for FCCU fault inputs.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: resolving <tt class="docutils literal">fccu:ncf:3</tt> is an error with that reason.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS120"
+  data-anchor="SRS120"
+  node-role="requirement"
+  data-uid="SRS120"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS120"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS120</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.12"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.12"
+  >
+    <sdoc-autogen>3.2.14.12.&nbsp;Release or hold on exit by the client</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS120</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS092">
+            <span class="requirement__parent-uid">SRS092</span>
+            Hold pin and analog drives after exit
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS045">
+            <span class="requirement__parent-uid">SSS045</span>
+            Hold driven levels after a command exits
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD120">
+            <span class="requirement__child-uid">STD120</span>
+            Release or hold on exit by the client
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>The client shall release every signal it drives and clear every fault it set when its session ends, unless <tt class="docutils literal"><span class="pre">--hold</span></tt> is given, in which case drives and faults stay in the simulation.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: after a session without hold the next client sees the undriven level; with hold it sees the driven level.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS121"
+  data-anchor="SRS121"
+  node-role="requirement"
+  data-uid="SRS121"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS121"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS121</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.13"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.13"
+  >
+    <sdoc-autogen>3.2.14.13.&nbsp;CAN via the simulator&#39;s host bridge</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS121</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS073">
+            <span class="requirement__parent-uid">SRS073</span>
+            CAN via host SocketCAN
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS032">
+            <span class="requirement__parent-uid">SSS032</span>
+            CAN via host SocketCAN
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD121">
+            <span class="requirement__child-uid">STD121</span>
+            CAN via the simulator&#39;s host bridge
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>When a harness bus is <tt class="docutils literal">type: socketcan</tt>, the orchestrator shall require the named host interface to exist and be up, pass it to <tt class="docutils literal"><span class="pre">e200-sim</span> serve</tt> with <tt class="docutils literal"><span class="pre">--can</span></tt>, and shall not create or delete the interface.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: argument test: each socketcan endpoint gives one <tt class="docutils literal"><span class="pre">--can</span> dut.CANn=IFACE</tt>.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS122"
+  data-anchor="SRS122"
+  node-role="requirement"
+  data-uid="SRS122"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS122"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS122</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.14"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.14"
+  >
+    <sdoc-autogen>3.2.14.14.&nbsp;Harness smoke skips without E200_SIM</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS122</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS080">
+            <span class="requirement__parent-uid">SRS080</span>
+            Unattended CI harness smoke
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS056">
+            <span class="requirement__parent-uid">SSS056</span>
+            Unattended CI harness smoke with e200-sim
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD122">
+            <span class="requirement__child-uid">STD122</span>
+            Harness smoke skips without E200_SIM
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>Harness smoke tests shall skip with a named missing dependency when <tt class="docutils literal">E200_SIM</tt> or a required SocketCAN interface is absent, and shall never count that skip as a pass.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: without <tt class="docutils literal">E200_SIM</tt> the smoke run prints the skip and its reason.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS123"
+  data-anchor="SRS123"
+  node-role="requirement"
+  data-uid="SRS123"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS123"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS123</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.15"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.15"
+  >
+    <sdoc-autogen>3.2.14.15.&nbsp;Client builds without the simulator</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS123</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS057">
+            <span class="requirement__parent-uid">SRS057</span>
+            Client builds without QEMU
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS058">
+            <span class="requirement__parent-uid">SSS058</span>
+            Builds independent of the simulator
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD123">
+            <span class="requirement__child-uid">STD123</span>
+            Client builds without the simulator
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>The client workspace shall build and pass <tt class="docutils literal">cargo test <span class="pre">--workspace</span></tt> with no e200-rs source tree present, and tests that need the simulator shall take it only from an explicit <tt class="docutils literal">E200_SIM</tt>.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: the workspace tests pass with <tt class="docutils literal">E200_SIM</tt> unset.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS124"
+  data-anchor="SRS124"
+  node-role="requirement"
+  data-uid="SRS124"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS124"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS124</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.16"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.16"
+  >
+    <sdoc-autogen>3.2.14.16.&nbsp;Repeated runs on e200-sim give identical traces</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS124</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS033">
+            <span class="requirement__parent-uid">SRS033</span>
+            Repeated runs give identical traces
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS057">
+            <span class="requirement__parent-uid">SSS057</span>
+            Deterministic repetition on e200-sim
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD124">
+            <span class="requirement__child-uid">STD124</span>
+            Repeated runs on e200-sim give identical traces
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>Two runs of the same scenario with the same firmware, initial state, simulator version and configuration shall produce byte-identical canonical traces.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: <tt class="docutils literal">make <span class="pre">check-determinism</span></tt> runs each scenario twice and compares the traces.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS125"
+  data-anchor="SRS125"
+  node-role="requirement"
+  data-uid="SRS125"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS125"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS125</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.17"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.17"
+  >
+    <sdoc-autogen>3.2.14.17.&nbsp;Nanoseconds at the tools, picoseconds on the wire</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS125</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS008">
+            <span class="requirement__parent-uid">SSS008</span>
+            Timed behaviour in virtual time
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD125">
+            <span class="requirement__child-uid">STD125</span>
+            Nanoseconds at the tools, picoseconds on the wire
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>The client shall convert its nanosecond times to the picoseconds of the protocol exactly, shall round received times down to whole nanoseconds, and shall refuse a time that does not fit.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: unit tests with 0, a sub-nanosecond time and the largest representable time.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS126"
+  data-anchor="SRS126"
+  node-role="requirement"
+  data-uid="SRS126"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS126"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS126</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.18"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.18"
+  >
+    <sdoc-autogen>3.2.14.18.&nbsp;An early stop is an error</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS126</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS052">
+            <span class="requirement__parent-uid">SSS052</span>
+            SIL protocol version 1 of e200-sim
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD126">
+            <span class="requirement__child-uid">STD126</span>
+            An early stop is an error
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>The client shall report a run whose <tt class="docutils literal">stop.reason</tt> is not <tt class="docutils literal">time_reached</tt> as an error with the reason, its details and the virtual time reached.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: a scripted stop for an unmodeled register fails the wait and names the register.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS127"
+  data-anchor="SRS127"
+  node-role="requirement"
+  data-uid="SRS127"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS127"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS127</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.19"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.19"
+  >
+    <sdoc-autogen>3.2.14.19.&nbsp;No UART or network payload in the SIL requests</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS127</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS009">
+            <span class="requirement__parent-uid">SRS009</span>
+            No serial or network payload on the SIL socket
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS054">
+            <span class="requirement__parent-uid">SSS054</span>
+            Simulated CAN networks and UART at the pads
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD127">
+            <span class="requirement__child-uid">STD127</span>
+            No UART or network payload in the SIL requests
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>The client shall send UART and pin-level CAN traffic only as DRIVE and WAVE requests on pads.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: the request log of a UART session holds no other operation that carries characters.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS128"
+  data-anchor="SRS128"
+  node-role="requirement"
+  data-uid="SRS128"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS128"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS128</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.20"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.20"
+  >
+    <sdoc-autogen>3.2.14.20.&nbsp;Serve multiplexes one simulator session</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS128</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS094">
+            <span class="requirement__parent-uid">SRS094</span>
+            Serve multiplexes one bridge session
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS046">
+            <span class="requirement__parent-uid">SSS046</span>
+            Shared laboratory session for concurrent clients
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD128">
+            <span class="requirement__child-uid">STD128</span>
+            Serve multiplexes one simulator session
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p><tt class="docutils literal"><span class="pre">qemu-eabivle-sil</span> serve</tt> shall keep one session to the simulator and accept JSON-RPC <tt class="docutils literal">drive</tt>, <tt class="docutils literal">get</tt>, <tt class="docutils literal">capture</tt>, <tt class="docutils literal">release</tt>, <tt class="docutils literal">time</tt> and <tt class="docutils literal">run</tt> from more than one Unix client; CLI <tt class="docutils literal"><span class="pre">--via</span></tt> shall send those operations through it.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: while serve holds a drive, a second client <tt class="docutils literal">get</tt> succeeds.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS129"
+  data-anchor="SRS129"
+  node-role="requirement"
+  data-uid="SRS129"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS129"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS129</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.21"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.21"
+  >
+    <sdoc-autogen>3.2.14.21.&nbsp;Lockstep by RUN_UNTIL</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS129</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS001">
+            <span class="requirement__parent-uid">SRS001</span>
+            Lockstep quantum handshake
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS008">
+            <span class="requirement__parent-uid">SSS008</span>
+            Timed behaviour in virtual time
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD129">
+            <span class="requirement__child-uid">STD129</span>
+            Lockstep by RUN_UNTIL
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>In lockstep mode the client shall send every request for a quantum before the RUN_UNTIL that ends the quantum, and shall send one RUN_UNTIL per quantum with an absolute end time.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: the request log of a three-quantum session holds three RUN_UNTIL requests with increasing ends.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class=""
+    node-style="readonly"
+    node-role="requirement"
+      node-type="REQUIREMENT"
+      show-node-type-name="REQUIREMENT"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="SRS130"
+  data-anchor="SRS130"
+  node-role="requirement"
+  data-uid="SRS130"
+  
+  
+>
+  
+  <div class="anchor_block" data-testid="anchor_hover_button">
+    
+      
+<div
+  class="anchor_button"
+  title="Click to copy"
+  data-testid="section-anchor-button"
+  data-copy-clipboard-target="button"
+  data-anchor-id="SRS130"
+>
+  <span class="anchor_base_icon" data-copy-clipboard-target="copyIcon">
+    <span class="svg_icon_not_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <circle cx="8" cy="3" r="1"></circle>
+  <line x1="8" y1="4" x2="8" y2="14.5"></line>
+  <path d="M5.5,6 C5.5,6 7,6 10.5,6 C10.5,6 5.5,6 5.5,6 Z"/>
+  <path d="M2,11 C3,10 3.5,9.5 3.5,9.5 C3.5,12 5,13 8,13 C11,13 12.5,12 12.5,9.5 C12.5,9.5 13,10 14,11"/>
+</svg></span>
+    <span class="svg_icon_hover_visible"><svg
+  class="svg_icon"
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M8,2 L12,2 C13,2 14,3 14,4 L14,8 C14,9 13,10 12,10 L8,10 C7,10 6,9 6,8 L6,4 C6,3 7,2 8,2 Z"/>
+  <path d="M10,12 C10,13 9,14 8,14 L4,14 C3,14 2,13 2,12 L2,8 C2,7 3,6 4,6"/>
+</svg></span>
+  </span>
+  <div class="copy_to_clipboard-cover" data-copy-clipboard-target="cover"></div>
+  <span class="anchor_button_text">SRS130</span>
+</div>
+    </div></sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.14.22"
+    data-status='draft'
+  show-node-type-name="REQUIREMENT"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.14.22"
+  >
+    <sdoc-autogen>3.2.14.22.&nbsp;Names resolved against DESCRIBE</sdoc-autogen>
+  </sdoc-node-title>
+
+
+
+  
+    
+    <sdoc-scope class="node_fields_group-secondary">
+      
+    <sdoc-node-field-label>UID:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="UID"
+    ><sdoc-autogen>SRS130</sdoc-autogen></sdoc-node-field>
+    
+  
+    <sdoc-node-field-label>STATUS:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-type="singleline"
+      data-field-label="STATUS"
+    ><sdoc-autogen>Draft</sdoc-autogen></sdoc-node-field>
+    
+  
+      
+    <sdoc-node-field-label>RELATIONS (Parent):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="parent relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="#SRS002">
+            <span class="requirement__parent-uid">SRS002</span>
+            Names resolved against READY
+            
+          </a>
+        </li>
+        <li>
+          <a data-turbo="false" class="requirement__link-parent" href="../sss/SSS001-PDF.html#SSS053">
+            <span class="requirement__parent-uid">SSS053</span>
+            DESCRIBE is the only pin inventory
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+    <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
+    <sdoc-node-field data-field-label="child relations">
+      <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD130">
+            <span class="requirement__child-uid">STD130</span>
+            Names resolved against DESCRIBE
+            
+          </a>
+        </li>
+      </ul>
+    </sdoc-node-field>
+      
+    </sdoc-scope>
+    
+    <sdoc-scope class="node_fields_group-primary">
+      
+    <sdoc-node-field-label>STATEMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="statement"
+    ><sdoc-autogen><div class="document">
+<p>The client shall resolve connector-pin, <tt class="docutils literal">net:</tt>, <tt class="docutils literal">pad:</tt>, <tt class="docutils literal">part:</tt> and <tt class="docutils literal">led:</tt> signal names only against the DESCRIBE reply of the connected session, resolving every alias of one pad to that pad.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+    
+      
+      
+
+
+
+    <sdoc-node-field-label>COMMENT:</sdoc-node-field-label>
+    <sdoc-node-field
+      data-field-label="comment"
+    ><sdoc-autogen><div class="document">
+<p>Acceptance: unit tests with a DESCRIBE fixture: the connector, pad and part names of one pad give one signal; an unknown name is an error that names it.</p>
+</div>
+</sdoc-autogen></sdoc-node-field>
+  
+      
+
+
+
+  
+    </sdoc-scope>
+    
+  
+
+</sdoc-node-content>
+
+
+  </sdoc-node>
+          
+            
+
+
+
+  <sdoc-node
+    class="html2pdf4doc-no-break html2pdf4doc-no-hanging"
+    node-style="readonly"
+    node-role="requirement"
+      node-type="SECTION"
+      show-node-type-name="SECTION"
+    
+    node-view="narrative"
+    data-testid="node-requirement"
+  >
+
+    <sdoc-anchor
+  id="3.2.15-Distributed-harness"
+  data-anchor="3.2.15-Distributed-harness"
+  node-role="requirement"
+  
+  
+>
+  </sdoc-anchor>
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+<sdoc-node-content
+  node-view="narrative"
+  data-level="3.2.15"
+  show-node-type-name="SECTION"
+  data-testid="requirement-style-narrative"
+>
+  
+  
+  
+  <sdoc-node-title
+    data-level="3.2.15"
+  >
+    <h4><sdoc-autogen>3.2.15.&nbsp;Distributed harness</sdoc-autogen></h4>
   </sdoc-node-title>
 
 
@@ -20561,7 +25300,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.1"
+  data-level="3.2.15.1"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -20570,9 +25309,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.1"
+    data-level="3.2.15.1"
   >
-    <sdoc-autogen>3.2.14.1.&nbsp;Separate emulator process per controller</sdoc-autogen>
+    <sdoc-autogen>3.2.15.1.&nbsp;Separate emulator process per controller</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -20741,7 +25480,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.2"
+  data-level="3.2.15.2"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -20750,9 +25489,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.2"
+    data-level="3.2.15.2"
   >
-    <sdoc-autogen>3.2.14.2.&nbsp;No harness-specific firmware changes</sdoc-autogen>
+    <sdoc-autogen>3.2.15.2.&nbsp;No harness-specific firmware changes</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -20921,7 +25660,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.3"
+  data-level="3.2.15.3"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -20930,9 +25669,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.3"
+    data-level="3.2.15.3"
   >
-    <sdoc-autogen>3.2.14.3.&nbsp;Pin I/O through modeled interfaces only</sdoc-autogen>
+    <sdoc-autogen>3.2.15.3.&nbsp;Pin I/O through modeled interfaces only</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -21101,7 +25840,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.4"
+  data-level="3.2.15.4"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -21110,9 +25849,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.4"
+    data-level="3.2.15.4"
   >
-    <sdoc-autogen>3.2.14.4.&nbsp;Arbitrary endpoints per net</sdoc-autogen>
+    <sdoc-autogen>3.2.15.4.&nbsp;Arbitrary endpoints per net</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -21281,7 +26020,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.5"
+  data-level="3.2.15.5"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -21290,9 +26029,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.5"
+    data-level="3.2.15.5"
   >
-    <sdoc-autogen>3.2.14.5.&nbsp;Architecture-independent connections</sdoc-autogen>
+    <sdoc-autogen>3.2.15.5.&nbsp;Architecture-independent connections</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -21461,7 +26200,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.6"
+  data-level="3.2.15.6"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -21470,9 +26209,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.6"
+    data-level="3.2.15.6"
   >
-    <sdoc-autogen>3.2.14.6.&nbsp;Pin identities from emulator discovery</sdoc-autogen>
+    <sdoc-autogen>3.2.15.6.&nbsp;Pin identities from emulator discovery</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -21641,7 +26380,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.7"
+  data-level="3.2.15.7"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -21650,9 +26389,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.7"
+    data-level="3.2.15.7"
   >
-    <sdoc-autogen>3.2.14.7.&nbsp;Conflicting digital drivers diagnosed</sdoc-autogen>
+    <sdoc-autogen>3.2.15.7.&nbsp;Conflicting digital drivers diagnosed</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -21821,7 +26560,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.8"
+  data-level="3.2.15.8"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -21830,9 +26569,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.8"
+    data-level="3.2.15.8"
   >
-    <sdoc-autogen>3.2.14.8.&nbsp;CAN via host SocketCAN</sdoc-autogen>
+    <sdoc-autogen>3.2.15.8.&nbsp;CAN via host SocketCAN</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -21871,6 +26610,13 @@
     <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS121">
+            <span class="requirement__child-uid">SRS121</span>
+            CAN via the simulator&#39;s host bridge
+            
+          </a>
+        </li>
         <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD073">
             <span class="requirement__child-uid">STD073</span>
@@ -22001,7 +26747,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.9"
+  data-level="3.2.15.9"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -22010,9 +26756,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.9"
+    data-level="3.2.15.9"
   >
-    <sdoc-autogen>3.2.14.9.&nbsp;Coordinated events carry virtual timestamps</sdoc-autogen>
+    <sdoc-autogen>3.2.15.9.&nbsp;Coordinated events carry virtual timestamps</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -22181,7 +26927,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.10"
+  data-level="3.2.15.10"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -22190,9 +26936,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.10"
+    data-level="3.2.15.10"
   >
-    <sdoc-autogen>3.2.14.10.&nbsp;Deterministic fixed-step ordering</sdoc-autogen>
+    <sdoc-autogen>3.2.15.10.&nbsp;Deterministic fixed-step ordering</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -22361,7 +27107,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.11"
+  data-level="3.2.15.11"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -22370,9 +27116,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.11"
+    data-level="3.2.15.11"
   >
-    <sdoc-autogen>3.2.14.11.&nbsp;Controller failure isolation</sdoc-autogen>
+    <sdoc-autogen>3.2.15.11.&nbsp;Controller failure isolation</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -22541,7 +27287,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.12"
+  data-level="3.2.15.12"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -22550,9 +27296,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.12"
+    data-level="3.2.15.12"
   >
-    <sdoc-autogen>3.2.14.12.&nbsp;Individual and global controller reset</sdoc-autogen>
+    <sdoc-autogen>3.2.15.12.&nbsp;Individual and global controller reset</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -22721,7 +27467,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.13"
+  data-level="3.2.15.13"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -22730,9 +27476,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.13"
+    data-level="3.2.15.13"
   >
-    <sdoc-autogen>3.2.14.13.&nbsp;Unified system capture</sdoc-autogen>
+    <sdoc-autogen>3.2.15.13.&nbsp;Unified system capture</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -22901,7 +27647,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.14"
+  data-level="3.2.15.14"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -22910,9 +27656,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.14"
+    data-level="3.2.15.14"
   >
-    <sdoc-autogen>3.2.14.14.&nbsp;Machine-validatable harness configuration</sdoc-autogen>
+    <sdoc-autogen>3.2.15.14.&nbsp;Machine-validatable harness configuration</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -23081,7 +27827,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.15"
+  data-level="3.2.15.15"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -23090,9 +27836,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.15"
+    data-level="3.2.15.15"
   >
-    <sdoc-autogen>3.2.14.15.&nbsp;Unattended CI harness smoke</sdoc-autogen>
+    <sdoc-autogen>3.2.15.15.&nbsp;Unattended CI harness smoke</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -23131,6 +27877,13 @@
     <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS122">
+            <span class="requirement__child-uid">SRS122</span>
+            Harness smoke skips without E200_SIM
+            
+          </a>
+        </li>
         <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD080">
             <span class="requirement__child-uid">STD080</span>
@@ -23261,7 +28014,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.16"
+  data-level="3.2.15.16"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -23270,9 +28023,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.16"
+    data-level="3.2.15.16"
   >
-    <sdoc-autogen>3.2.14.16.&nbsp;Harness requirements traceability</sdoc-autogen>
+    <sdoc-autogen>3.2.15.16.&nbsp;Harness requirements traceability</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -23441,7 +28194,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.17"
+  data-level="3.2.15.17"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -23450,9 +28203,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.17"
+    data-level="3.2.15.17"
   >
-    <sdoc-autogen>3.2.14.17.&nbsp;Unsupported harness behaviour refused</sdoc-autogen>
+    <sdoc-autogen>3.2.15.17.&nbsp;Unsupported harness behaviour refused</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -23621,7 +28374,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.14.18"
+  data-level="3.2.15.18"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -23630,9 +28383,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.14.18"
+    data-level="3.2.15.18"
   >
-    <sdoc-autogen>3.2.14.18.&nbsp;No electrical circuit simulation required</sdoc-autogen>
+    <sdoc-autogen>3.2.15.18.&nbsp;No electrical circuit simulation required</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -23736,8 +28489,8 @@
   >
 
     <sdoc-anchor
-  id="3.2.15-Unsupported-operations-and-test-outcomes"
-  data-anchor="3.2.15-Unsupported-operations-and-test-outcomes"
+  id="3.2.16-Unsupported-operations-and-test-outcomes"
+  data-anchor="3.2.16-Unsupported-operations-and-test-outcomes"
   node-role="requirement"
   
   
@@ -23758,7 +28511,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.15"
+  data-level="3.2.16"
   show-node-type-name="SECTION"
   data-testid="requirement-style-narrative"
 >
@@ -23766,9 +28519,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.15"
+    data-level="3.2.16"
   >
-    <h4><sdoc-autogen>3.2.15.&nbsp;Unsupported operations and test outcomes</sdoc-autogen></h4>
+    <h4><sdoc-autogen>3.2.16.&nbsp;Unsupported operations and test outcomes</sdoc-autogen></h4>
   </sdoc-node-title>
 
 
@@ -23869,7 +28622,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.15.1"
+  data-level="3.2.16.1"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -23878,9 +28631,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.15.1"
+    data-level="3.2.16.1"
   >
-    <sdoc-autogen>3.2.15.1.&nbsp;Unsupported operations return explicit errors</sdoc-autogen>
+    <sdoc-autogen>3.2.16.1.&nbsp;Unsupported operations return explicit errors</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -24049,7 +28802,7 @@
 
 <sdoc-node-content
   node-view="narrative"
-  data-level="3.2.15.2"
+  data-level="3.2.16.2"
     data-status='draft'
   show-node-type-name="REQUIREMENT"
   data-testid="requirement-style-narrative"
@@ -24058,9 +28811,9 @@
   
   
   <sdoc-node-title
-    data-level="3.2.15.2"
+    data-level="3.2.16.2"
   >
-    <sdoc-autogen>3.2.15.2.&nbsp;Regression outcomes distinguished</sdoc-autogen>
+    <sdoc-autogen>3.2.16.2.&nbsp;Regression outcomes distinguished</sdoc-autogen>
   </sdoc-node-title>
 
 
@@ -25634,6 +30387,13 @@
     <sdoc-node-field-label>RELATIONS (Child):</sdoc-node-field-label>
     <sdoc-node-field data-field-label="child relations">
       <ul class="requirement__link">
+        <li>
+          <a data-turbo="false" class="requirement__link-child" href="#SRS123">
+            <span class="requirement__child-uid">SRS123</span>
+            Client builds without the simulator
+            
+          </a>
+        </li>
         <li>
           <a data-turbo="false" class="requirement__link-child" href="../std/STD001-PDF.html#STD057">
             <span class="requirement__child-uid">STD057</span>
@@ -27363,7 +32123,7 @@
   <div class="html2pdf-frontpage-grid-bottom">
     <sdoc-meta><sdoc-meta-label data-testid="document-config-version-label">VERSION:</sdoc-meta-label>
     <sdoc-meta-field data-testid="document-config-version-field"><sdoc-autogen>0.1</sdoc-autogen></sdoc-meta-field><sdoc-meta-label data-testid="document-config-date-label">DATE:</sdoc-meta-label>
-    <sdoc-meta-field data-testid="document-config-date-field"><sdoc-autogen>2026-12-08</sdoc-autogen></sdoc-meta-field>
+    <sdoc-meta-field data-testid="document-config-date-field"><sdoc-autogen>2026-12-31</sdoc-autogen></sdoc-meta-field>
 
   </sdoc-meta>
   </div>
@@ -27426,7 +32186,7 @@ html2pdf-footer {
     <span html2pdf4doc-page-number-current></span>/<span html2pdf4doc-page-number-total></span>
   </div>
   <div class="html2pdf-footer">
-    <div class="html2pdf-footer-left">2026-12-24</div>
+    <div class="html2pdf-footer-left">2026-12-31</div>
     <div class="html2pdf-footer-right"></div>
     <div class="html2pdf-header-page_placeholder"></div>
   </div>

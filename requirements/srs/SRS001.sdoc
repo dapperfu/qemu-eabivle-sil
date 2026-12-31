@@ -1,7 +1,7 @@
 [DOCUMENT]
 TITLE: Software Requirements Specification: e200 SIL Laboratory Software
 VERSION: 0.1
-DATE: 2026-12-08
+DATE: 2026-12-31
 
 [[SECTION]]
 TITLE: Scope
@@ -1329,6 +1329,361 @@ Acceptance: a headless session log contains GET_STATUS and the value of a named 
 RELATIONS:
 - TYPE: Parent
   VALUE: SSS051
+
+[[/SECTION]]
+
+[[SECTION]]
+TITLE: Simulator backend e200-sim
+
+[REQUIREMENT]
+UID: SRS109
+STATUS: Draft
+TITLE: Version 1 request framing
+STATEMENT: >>>
+Each request the client sends shall be one JSON object on one UTF-8 line ending in a line feed, carrying ``v`` 1, a string ``id``, ``op`` and ``params``, and no longer than ``max_line`` of the session limits.
+<<<
+COMMENT: >>>
+Acceptance: unit tests of the request lines, and refusal of an over-length request before it is sent.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS023
+- TYPE: Parent
+  VALUE: SSS052
+
+[REQUIREMENT]
+UID: SRS110
+STATUS: Draft
+TITLE: Malformed replies reported, not fatal
+STATEMENT: >>>
+The client shall report a line from the simulator that is not UTF-8, not a JSON object, over-length, not a reply or without ``v`` 1 as a protocol error, without panicking.
+<<<
+COMMENT: >>>
+Acceptance: each malformed line in a scripted session gives a structured error.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS024
+- TYPE: Parent
+  VALUE: SSS052
+
+[REQUIREMENT]
+UID: SRS111
+STATUS: Draft
+TITLE: Replies matched by id
+STATEMENT: >>>
+The client shall send a new ``id`` with each request on a connection, match each reply to its request by ``id``, and report a reply whose ``id`` names no outstanding request as a protocol error.
+<<<
+COMMENT: >>>
+Acceptance: a scripted reply with a foreign ``id`` is an error; a reply left over from a cancelled wait is consumed.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS025
+- TYPE: Parent
+  VALUE: SSS052
+
+[REQUIREMENT]
+UID: SRS112
+STATUS: Draft
+TITLE: Session identity checks
+STATEMENT: >>>
+The client shall open each session with HELLO for version 1, then DESCRIBE and READY, shall derive a 16-digit configuration hash from ``config`` and ``endpoints``, and shall report ``map_mismatch``, ``board_mismatch`` or ``unsupported_version`` as a connection failure when the board or hash differs from the one the user gives or the version is refused.
+<<<
+COMMENT: >>>
+Acceptance: the same configuration gives the same hash; another hash makes the connection fail and names both.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS027
+- TYPE: Parent
+  VALUE: SSS052
+
+[REQUIREMENT]
+UID: SRS113
+STATUS: Draft
+TITLE: Waveforms sent as points
+STATEMENT: >>>
+The client shall send a waveform as WAVE requests holding its computed points, each request within the ``max_points`` of the session limits, and shall release the endpoint after the last point when asked.
+<<<
+COMMENT: >>>
+Acceptance: the points of square, sine, triangle, sawtooth and ramp waves are compared with their formulas; a long wave is split.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS028
+- TYPE: Parent
+  VALUE: SSS010
+
+[REQUIREMENT]
+UID: SRS114
+STATUS: Draft
+TITLE: Edges read after each run
+STATEMENT: >>>
+The client shall CAPTURE the signals a command watches, read every edge with EDGE_BATCH after each run, deliver them in order with time, state, voltage and contention, and report ``lost`` edges as an error.
+<<<
+COMMENT: >>>
+Acceptance: a session with edges in several batches yields each edge once and in order; ``lost`` above 0 fails.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS029
+- TYPE: Parent
+  VALUE: SSS013
+
+[REQUIREMENT]
+UID: SRS115
+STATUS: Draft
+TITLE: Lifecycle on the SIL connection
+STATEMENT: >>>
+The CLI shall offer ``sim status`` and ``sim reset`` over the SIL connection, using READY and RESET, and shall have no QMP client.
+<<<
+COMMENT: >>>
+Acceptance: ``sim status`` prints state and virtual time; ``sim reset`` resets the device; the QMP options are refused.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS008
+- TYPE: Parent
+  VALUE: SSS052
+
+[REQUIREMENT]
+UID: SRS116
+STATUS: Draft
+TITLE: Pad jumpers through CONNECT
+STATEMENT: >>>
+``wire add``, ``wire list`` and ``wire rm`` shall join, list and separate pads with CONNECT, DESCRIBE and DISCONNECT, and shall refuse a delay.
+<<<
+COMMENT: >>>
+Acceptance: after ``wire add`` a level driven on one pad is observed on the other; ``wire rm`` ends that; ``--delay`` is an error.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS097
+- TYPE: Parent
+  VALUE: SSS048
+
+[REQUIREMENT]
+UID: SRS117
+STATUS: Draft
+TITLE: Virtual time moves only on request
+STATEMENT: >>>
+``time`` shall print the current ``simulation_time_ns`` without advancing it, ``run --for`` shall advance virtual time by exactly the given duration and report wall and virtual time, and no pacing command shall exist.
+<<<
+COMMENT: >>>
+Acceptance: ``time`` before and after ``run --for 10ms`` differs by 10 ms.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS101
+- TYPE: Parent
+  VALUE: SRS103
+- TYPE: Parent
+  VALUE: SSS055
+
+[REQUIREMENT]
+UID: SRS118
+STATUS: Draft
+TITLE: Fault types of the simulator
+STATEMENT: >>>
+``fault types`` and ``fault inject --help`` shall list ``stuck_low``, ``stuck_high``, ``short_gnd``, ``short_supply`` and ``open``, and the client shall refuse ``contention`` and ``analog_out_of_range`` with an error naming the kind.
+<<<
+COMMENT: >>>
+Acceptance: ``fault types`` prints those five names; the two others are refused before anything is sent.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS104
+- TYPE: Parent
+  VALUE: SSS055
+
+[REQUIREMENT]
+UID: SRS119
+STATUS: Draft
+TITLE: FCCU fault inputs refused
+STATEMENT: >>>
+The client shall refuse ``fccu:ncf:N`` as a signal, with an error that says the simulator has no operation for FCCU fault inputs.
+<<<
+COMMENT: >>>
+Acceptance: resolving ``fccu:ncf:3`` is an error with that reason.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS085
+- TYPE: Parent
+  VALUE: SSS015
+
+[REQUIREMENT]
+UID: SRS120
+STATUS: Draft
+TITLE: Release or hold on exit by the client
+STATEMENT: >>>
+The client shall release every signal it drives and clear every fault it set when its session ends, unless ``--hold`` is given, in which case drives and faults stay in the simulation.
+<<<
+COMMENT: >>>
+Acceptance: after a session without hold the next client sees the undriven level; with hold it sees the driven level.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS092
+- TYPE: Parent
+  VALUE: SSS045
+
+[REQUIREMENT]
+UID: SRS121
+STATUS: Draft
+TITLE: CAN via the simulator's host bridge
+STATEMENT: >>>
+When a harness bus is ``type: socketcan``, the orchestrator shall require the named host interface to exist and be up, pass it to ``e200-sim serve`` with ``--can``, and shall not create or delete the interface.
+<<<
+COMMENT: >>>
+Acceptance: argument test: each socketcan endpoint gives one ``--can dut.CANn=IFACE``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS073
+- TYPE: Parent
+  VALUE: SSS032
+
+[REQUIREMENT]
+UID: SRS122
+STATUS: Draft
+TITLE: Harness smoke skips without E200_SIM
+STATEMENT: >>>
+Harness smoke tests shall skip with a named missing dependency when ``E200_SIM`` or a required SocketCAN interface is absent, and shall never count that skip as a pass.
+<<<
+COMMENT: >>>
+Acceptance: without ``E200_SIM`` the smoke run prints the skip and its reason.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS080
+- TYPE: Parent
+  VALUE: SSS056
+
+[REQUIREMENT]
+UID: SRS123
+STATUS: Draft
+TITLE: Client builds without the simulator
+STATEMENT: >>>
+The client workspace shall build and pass ``cargo test --workspace`` with no e200-rs source tree present, and tests that need the simulator shall take it only from an explicit ``E200_SIM``.
+<<<
+COMMENT: >>>
+Acceptance: the workspace tests pass with ``E200_SIM`` unset.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS057
+- TYPE: Parent
+  VALUE: SSS058
+
+[REQUIREMENT]
+UID: SRS124
+STATUS: Draft
+TITLE: Repeated runs on e200-sim give identical traces
+STATEMENT: >>>
+Two runs of the same scenario with the same firmware, initial state, simulator version and configuration shall produce byte-identical canonical traces.
+<<<
+COMMENT: >>>
+Acceptance: ``make check-determinism`` runs each scenario twice and compares the traces.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS033
+- TYPE: Parent
+  VALUE: SSS057
+
+[REQUIREMENT]
+UID: SRS125
+STATUS: Draft
+TITLE: Nanoseconds at the tools, picoseconds on the wire
+STATEMENT: >>>
+The client shall convert its nanosecond times to the picoseconds of the protocol exactly, shall round received times down to whole nanoseconds, and shall refuse a time that does not fit.
+<<<
+COMMENT: >>>
+Acceptance: unit tests with 0, a sub-nanosecond time and the largest representable time.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS008
+
+[REQUIREMENT]
+UID: SRS126
+STATUS: Draft
+TITLE: An early stop is an error
+STATEMENT: >>>
+The client shall report a run whose ``stop.reason`` is not ``time_reached`` as an error with the reason, its details and the virtual time reached.
+<<<
+COMMENT: >>>
+Acceptance: a scripted stop for an unmodeled register fails the wait and names the register.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS052
+
+[REQUIREMENT]
+UID: SRS127
+STATUS: Draft
+TITLE: No UART or network payload in the SIL requests
+STATEMENT: >>>
+The client shall send UART and pin-level CAN traffic only as DRIVE and WAVE requests on pads.
+<<<
+COMMENT: >>>
+Acceptance: the request log of a UART session holds no other operation that carries characters.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS009
+- TYPE: Parent
+  VALUE: SSS054
+
+[REQUIREMENT]
+UID: SRS128
+STATUS: Draft
+TITLE: Serve multiplexes one simulator session
+STATEMENT: >>>
+``qemu-eabivle-sil serve`` shall keep one session to the simulator and accept JSON-RPC ``drive``, ``get``, ``capture``, ``release``, ``time`` and ``run`` from more than one Unix client; CLI ``--via`` shall send those operations through it.
+<<<
+COMMENT: >>>
+Acceptance: while serve holds a drive, a second client ``get`` succeeds.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS094
+- TYPE: Parent
+  VALUE: SSS046
+
+[REQUIREMENT]
+UID: SRS129
+STATUS: Draft
+TITLE: Lockstep by RUN_UNTIL
+STATEMENT: >>>
+In lockstep mode the client shall send every request for a quantum before the RUN_UNTIL that ends the quantum, and shall send one RUN_UNTIL per quantum with an absolute end time.
+<<<
+COMMENT: >>>
+Acceptance: the request log of a three-quantum session holds three RUN_UNTIL requests with increasing ends.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS001
+- TYPE: Parent
+  VALUE: SSS008
+
+[REQUIREMENT]
+UID: SRS130
+STATUS: Draft
+TITLE: Names resolved against DESCRIBE
+STATEMENT: >>>
+The client shall resolve connector-pin, ``net:``, ``pad:``, ``part:`` and ``led:`` signal names only against the DESCRIBE reply of the connected session, resolving every alias of one pad to that pad.
+<<<
+COMMENT: >>>
+Acceptance: unit tests with a DESCRIBE fixture: the connector, pad and part names of one pad give one signal; an unknown name is an error that names it.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS002
+- TYPE: Parent
+  VALUE: SSS053
 
 [[/SECTION]]
 
