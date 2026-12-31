@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
 
 use std::path::PathBuf;
 
@@ -17,7 +16,6 @@ pub struct ControllerStatus {
     pub state: ControllerState,
     pub pid: Option<u32>,
     pub sil_socket: PathBuf,
-    pub qmp_socket: PathBuf,
     pub owned: bool,
     pub detail: Option<String>,
 }

@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
 
-//! One JSON object per line. QEMU's codec drops a line longer than
-//! [`MAX_LINE`] bytes, including the line feed.
+//! One JSON object per line, as e200-sim's SIL protocol version 1 frames
+//! them (`docs/protocol.md` of e200-rs). The client sends requests and the
+//! simulator answers each one; it sends nothing on its own.
 
+use crate::error::WireError;
 use crate::units::Microvolts;
-use serde_json::{Map, Value};
+use serde_json::{json, Value};
 use thiserror::Error;
 
-pub const VERSION: u32 = 2;
-pub const MAX_LINE: usize = 65536;
+/// Protocol version this client speaks.
+pub const VERSION: u32 = 1;
+/// Longest line e200-sim accepts and sends by default, with its line
+/// feed. `HELLO` reports the actual limit.
+pub const MAX_LINE: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, Error)]
 pub enum ProtocolError {
@@ -25,389 +29,87 @@ pub enum ProtocolError {
     Truncated { len: usize },
     #[error("{0}")]
     Invalid(String),
-    /// `ref` is neither an integer from 0 nor null.
-    #[error("ref is not a request seq or null")]
-    BadRef,
-    /// A reply names a request this connection never sent.
-    #[error("a reply refers to request {request}, which was never sent")]
-    UnknownRef { request: i64 },
-    #[error("QEMU speaks protocol version {got}, this client speaks {VERSION}")]
-    VersionMismatch { got: u32 },
-    /// A message is missing between two that arrived.
-    #[error("lost sequence: expected {expected}, got {got}")]
-    SequenceGap { expected: i64, got: i64 },
-    /// A seq arrived that was already received.
-    #[error("sequence {seq} arrived twice or out of order")]
-    SequenceRepeat { seq: i64 },
-    /// A SYNC came while batched messages were still missing.
-    #[error("SYNC {sync} came before batched messages {missing:?}")]
-    BatchIncomplete { sync: i64, missing: Vec<i64> },
+    /// A reply names a request that is not outstanding.
+    #[error("a reply answers request {id:?}, which is not outstanding")]
+    UnknownId { id: String },
+    #[error("the simulator speaks protocol version {got}, this client speaks {VERSION}")]
+    VersionMismatch { got: u64 },
 }
 
-/// The message types QEMU sends (`docs/system/ppc/e200-sil.rst`,
-/// "Messages of QEMU").
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum MessageKind {
-    Ready,
-    ResetDone,
-    Observe,
-    EdgeBatch,
-    Sync,
-    SampleResult,
-    Diag,
-    Ack,
-    Error,
-    /// A type this client does not know. It is surfaced, not dropped.
-    Unknown(String),
-}
-
-impl MessageKind {
-    pub fn parse(kind: &str) -> Self {
-        match kind {
-            "READY" => Self::Ready,
-            "RESET_DONE" => Self::ResetDone,
-            "OBSERVE" => Self::Observe,
-            "EDGE_BATCH" => Self::EdgeBatch,
-            "SYNC" => Self::Sync,
-            "SAMPLE_RESULT" => Self::SampleResult,
-            "DIAG" => Self::Diag,
-            "ACK" => Self::Ack,
-            "ERROR" => Self::Error,
-            other => Self::Unknown(other.to_string()),
-        }
-    }
-}
-
-/// Largest number of batched messages the tracker waits for at once. An
-/// `EDGE_BATCH` fits in one [`MAX_LINE`] frame, so it cannot carry more.
-const MAX_HOLES: i64 = MAX_LINE as i64;
-
-/// Checks that every message QEMU numbered arrives exactly once.
-///
-/// QEMU numbers its messages from 0 as it makes them. In `events` mode it
-/// sends them in that order. In `batch` mode (lockstep with
-/// `observe=batch`) it makes OBSERVE and DIAG messages during the quantum
-/// but holds them for the `EDGE_BATCH` before the next SYNC, while ACKs,
-/// ERRORs and SAMPLE_RESULTs go out at once (`e200_sil.c:357-365`,
-/// 885-897 at 76697269af). Their seqs leave holes that the batch fills.
-/// The tracker accepts those holes only in batch mode, requires the
-/// batch to fill them before the SYNC, and refuses gaps and repeats.
-#[derive(Clone, Debug, Default)]
-pub struct SeqTracker {
-    next: i64,
-    holes: std::collections::BTreeSet<i64>,
-    batch: bool,
-}
-
-impl SeqTracker {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Whether the session runs with `observe=batch`.
-    pub fn is_batch(&self) -> bool {
-        self.batch
-    }
-
-    /// Seqs made by QEMU and not received yet, waiting for a batch.
-    pub fn missing(&self) -> Vec<i64> {
-        self.holes.iter().copied().collect()
-    }
-
-    /// Account for one received frame and the edges of an `EDGE_BATCH`.
-    ///
-    /// ```
-    /// use qsi_protocol::{Frame, SeqTracker};
-    /// let mut t = SeqTracker::new();
-    /// for line in [r#"{"v":2,"type":"READY","seq":0,"observe":"batch"}"#,
-    ///              r#"{"v":2,"type":"SYNC","seq":1,"t":0}"#,
-    ///              r#"{"v":2,"type":"ACK","seq":3,"ref":0}"#,
-    ///              r#"{"v":2,"type":"EDGE_BATCH","seq":4,"t":9,"edges":[
-    ///                 {"v":2,"type":"OBSERVE","seq":2,"t":0,"id":"n","value":"high"}]}"#,
-    ///              r#"{"v":2,"type":"SYNC","seq":5,"t":9}"#] {
-    ///     t.accept(&Frame::parse(line).unwrap()).unwrap();
-    /// }
-    /// assert!(t.missing().is_empty());
-    /// ```
-    pub fn accept(&mut self, frame: &Frame) -> Result<(), ProtocolError> {
-        if frame.kind == "EDGE_BATCH" {
-            for edge in frame.batch_edges()? {
-                self.edge(edge.seq)?;
-            }
-        }
-        self.direct(frame.seq)?;
-        match frame.kind.as_str() {
-            "READY" => self.batch = frame.str("observe") == Some("batch"),
-            "SYNC" if !self.holes.is_empty() => {
-                return Err(ProtocolError::BatchIncomplete {
-                    sync: frame.seq,
-                    missing: self.missing(),
-                });
-            }
-            _ => {}
-        }
-        Ok(())
-    }
-
-    fn direct(&mut self, seq: i64) -> Result<(), ProtocolError> {
-        if seq == self.next {
-            self.next += 1;
-            return Ok(());
-        }
-        if seq < self.next {
-            return Err(ProtocolError::SequenceRepeat { seq });
-        }
-        let skipped = seq - self.next;
-        if !self.batch || skipped + self.holes.len() as i64 > MAX_HOLES {
-            return Err(ProtocolError::SequenceGap {
-                expected: self.next,
-                got: seq,
-            });
-        }
-        self.holes.extend(self.next..seq);
-        self.next = seq + 1;
-        Ok(())
-    }
-
-    fn edge(&mut self, seq: i64) -> Result<(), ProtocolError> {
-        if self.holes.remove(&seq) {
-            return Ok(());
-        }
-        if seq == self.next {
-            self.next += 1;
-            return Ok(());
-        }
-        if seq < self.next {
-            return Err(ProtocolError::SequenceRepeat { seq });
-        }
-        Err(ProtocolError::SequenceGap {
-            expected: self.next,
-            got: seq,
-        })
-    }
-}
-
+/// The answer to one request.
 #[derive(Clone, Debug)]
-pub struct Frame {
-    pub v: u32,
-    pub kind: String,
-    pub seq: i64,
-    pub t: Option<i64>,
-    /// `ref` of a reply. Absent and JSON null are both `None`.
-    pub request_id: Option<i64>,
-    pub raw: Value,
+pub struct Reply {
+    /// `id` of the request; `None` when the simulator could not read one,
+    /// or refused the connection.
+    pub id: Option<String>,
+    pub result: Result<Value, WireError>,
 }
 
-impl Frame {
-    pub fn parse(line: &str) -> Result<Self, ProtocolError> {
-        let trimmed = line.trim_end_matches(['\r', '\n']);
-        if trimmed.len() + 1 > MAX_LINE {
-            return Err(ProtocolError::LineTooLong {
-                len: trimmed.len() + 1,
-                max: MAX_LINE,
-            });
-        }
-        if trimmed.trim().is_empty() {
-            return Err(ProtocolError::Invalid("empty frame".into()));
-        }
-        let raw: Value = serde_json::from_str(trimmed)?;
-        Self::from_value(raw)
-    }
-
-    /// Check the envelope every message has (`v`, `type`, `seq`, and on
-    /// QEMU's messages `t` and `ref`) and keep the object.
+impl Reply {
+    /// Parse one line without its line feed.
     ///
-    /// `seq` counts from 0 (`sil_msg()`, `e200_sil.c:152-161` at
-    /// 76697269af); `t` is the virtual time in nanoseconds; `ref` is an
-    /// integer from 0 or JSON null (`sil_reply()`, lines 164-174). Any
-    /// other type for these fields is a malformed frame, not a missing
-    /// value.
-    pub fn from_value(raw: Value) -> Result<Self, ProtocolError> {
+    /// ```
+    /// use qsi_protocol::Reply;
+    /// let r = Reply::parse(r#"{"v":1,"id":"3","ok":true,"result":{"time":"5"}}"#).unwrap();
+    /// assert_eq!(r.id.as_deref(), Some("3"));
+    /// assert_eq!(r.result.unwrap()["time"], "5");
+    /// ```
+    // Implements: SRS110
+    pub fn parse(line: &str) -> Result<Self, ProtocolError> {
+        let mut raw: Value = serde_json::from_str(line)?;
+        let bad = |what: &str| ProtocolError::Invalid(what.into());
         let obj = raw
-            .as_object()
-            .ok_or_else(|| ProtocolError::Invalid("the frame is not a JSON object".into()))?;
+            .as_object_mut()
+            .ok_or_else(|| bad("the frame is not a JSON object"))?;
         let v = obj
             .get("v")
             .and_then(Value::as_u64)
-            .and_then(|v| u32::try_from(v).ok())
-            .ok_or_else(|| ProtocolError::Invalid("v is not a protocol version".into()))?;
-        let kind = obj
-            .get("type")
-            .and_then(Value::as_str)
-            .ok_or_else(|| ProtocolError::Invalid("the frame has no type".into()))?
-            .to_string();
-        let seq = obj
-            .get("seq")
-            .and_then(Value::as_i64)
-            .filter(|seq| *seq >= 0)
-            .ok_or_else(|| ProtocolError::Invalid("seq is not an integer from 0 up".into()))?;
-        let t = match obj.get("t") {
+            .ok_or_else(|| bad("v is not a protocol version"))?;
+        if v != u64::from(VERSION) {
+            return Err(ProtocolError::VersionMismatch { got: v });
+        }
+        let id = match obj.get("id") {
             None | Some(Value::Null) => None,
-            Some(value) => Some(value.as_i64().ok_or_else(|| {
-                ProtocolError::Invalid("t is not an integer of nanoseconds".into())
-            })?),
+            Some(Value::String(s)) => Some(s.clone()),
+            Some(_) => return Err(bad("id is not a string")),
         };
-        let request_id = match obj.get("ref") {
-            None | Some(Value::Null) => None,
-            Some(value) => Some(
-                value
-                    .as_i64()
-                    .filter(|r| *r >= 0)
-                    .ok_or(ProtocolError::BadRef)?,
-            ),
+        let result = match obj.get("ok").and_then(Value::as_bool) {
+            Some(true) => Ok(obj
+                .remove("result")
+                .ok_or_else(|| bad("a successful reply has no result"))?),
+            Some(false) => Err(obj
+                .get("error")
+                .and_then(WireError::from_value)
+                .ok_or_else(|| bad("a failed reply has no error code"))?),
+            None => return Err(bad("the frame is not a reply: ok is not a boolean")),
         };
-        Ok(Frame {
-            v,
-            kind,
-            seq,
-            t,
-            request_id,
-            raw,
-        })
-    }
-
-    /// `Err` unless the frame speaks [`VERSION`].
-    pub fn check_version(&self) -> Result<(), ProtocolError> {
-        if self.v == VERSION {
-            Ok(())
-        } else {
-            Err(ProtocolError::VersionMismatch { got: self.v })
-        }
-    }
-
-    /// What kind of message QEMU sent; unknown types are kept.
-    pub fn message_kind(&self) -> MessageKind {
-        MessageKind::parse(&self.kind)
-    }
-
-    /// The messages an `EDGE_BATCH` carries, in the order QEMU made them.
-    ///
-    /// In `observe=batch` mode QEMU queues every message it would have
-    /// sent for a board change (`sil_emit()`, `e200_sil.c:357-365`:
-    /// OBSERVE of nets and LEDs, and DIAG) and sends them in `edges` just
-    /// before the SYNC (`sil_send_sync()`, lines 885-897). Each edge is a
-    /// whole message with its own `seq` and `t`, stamped when it was made,
-    /// so the edges' seqs are below the batch's and their times are not
-    /// after it. Those properties are checked here; a batch that breaks
-    /// them is malformed.
-    ///
-    /// ```
-    /// use qsi_protocol::Frame;
-    /// let batch = Frame::parse(r#"{"v":2,"type":"EDGE_BATCH","seq":5,"t":90,"edges":[
-    ///   {"v":2,"type":"OBSERVE","seq":3,"t":40,"id":"net:A","value":"high"},
-    ///   {"v":2,"type":"OBSERVE","seq":4,"t":80,"id":"net:A","value":"low"}]}"#).unwrap();
-    /// let edges = batch.batch_edges().unwrap();
-    /// assert_eq!(edges.iter().map(|e| (e.seq, e.t)).collect::<Vec<_>>(),
-    ///            vec![(3, Some(40)), (4, Some(80))]);
-    /// ```
-    pub fn batch_edges(&self) -> Result<Vec<Frame>, ProtocolError> {
-        if self.kind != "EDGE_BATCH" {
-            return Err(ProtocolError::Invalid(format!(
-                "{} is not an EDGE_BATCH",
-                self.kind
-            )));
-        }
-        let list = self
-            .raw
-            .get("edges")
-            .and_then(Value::as_array)
-            .ok_or_else(|| ProtocolError::Invalid("EDGE_BATCH has no edges list".into()))?;
-        let mut out: Vec<Frame> = Vec::with_capacity(list.len());
-        for (i, raw) in list.iter().enumerate() {
-            let edge = Frame::from_value(raw.clone())
-                .map_err(|e| ProtocolError::Invalid(format!("EDGE_BATCH edge {i}: {e}")))?;
-            let t = edge
-                .t
-                .ok_or_else(|| ProtocolError::Invalid(format!("EDGE_BATCH edge {i} has no t")))?;
-            if edge.seq >= self.seq {
-                return Err(ProtocolError::Invalid(format!(
-                    "EDGE_BATCH edge {i} has seq {} after the batch's {}",
-                    edge.seq, self.seq
-                )));
-            }
-            if let Some(prev) = out.last() {
-                if edge.seq <= prev.seq {
-                    return Err(ProtocolError::Invalid(format!(
-                        "EDGE_BATCH edge {i} has seq {} after {}",
-                        edge.seq, prev.seq
-                    )));
-                }
-                if Some(t) < prev.t {
-                    return Err(ProtocolError::Invalid(format!(
-                        "EDGE_BATCH edge {i} goes back in time to {t}"
-                    )));
-                }
-            }
-            if let Some(batch_t) = self.t {
-                if t > batch_t {
-                    return Err(ProtocolError::Invalid(format!(
-                        "EDGE_BATCH edge {i} at {t} is after the batch at {batch_t}"
-                    )));
-                }
-            }
-            out.push(edge);
-        }
-        Ok(out)
-    }
-
-    pub fn str(&self, key: &str) -> Option<&str> {
-        self.raw.get(key).and_then(Value::as_str)
-    }
-
-    pub fn i64(&self, key: &str) -> Option<i64> {
-        self.raw.get(key).and_then(Value::as_i64)
-    }
-
-    pub fn bool(&self, key: &str) -> Option<bool> {
-        self.raw.get(key).and_then(Value::as_bool)
-    }
-
-    pub fn code(&self) -> Option<&str> {
-        self.str("code")
-    }
-
-    pub fn message(&self) -> Option<&str> {
-        self.str("message")
-    }
-
-    pub fn is_error(&self) -> bool {
-        self.kind == "ERROR"
-    }
-
-    pub fn observe(&self) -> Option<Observe> {
-        if self.kind != "OBSERVE" && self.kind != "SAMPLE_RESULT" {
-            return None;
-        }
-        Observe::from_value(&self.raw, self.seq, self.t.unwrap_or(0))
+        Ok(Self { id, result })
     }
 }
 
-/// Sequence numbers carried by one wire message, in the order QEMU
-/// assigned them. An `EDGE_BATCH` includes the seq of each edge before
-/// the batch's own seq.
-pub fn incoming_seqs(frame: &Frame) -> Vec<i64> {
-    let mut seqs = Vec::new();
-    if frame.kind == "EDGE_BATCH" {
-        if let Some(edges) = frame.raw.get("edges").and_then(Value::as_array) {
-            for edge in edges {
-                if let Some(seq) = edge.get("seq").and_then(Value::as_i64) {
-                    seqs.push(seq);
-                }
-            }
-        }
+/// One request line, without its line feed.
+///
+/// ```
+/// let line = qsi_protocol::request_line(7, "READY", serde_json::json!({}), 100).unwrap();
+/// assert_eq!(line, r#"{"id":"7","op":"READY","params":{},"v":1}"#);
+/// ```
+// Implements: SRS109
+pub fn request_line(
+    id: u64,
+    op: &str,
+    params: Value,
+    max_line: usize,
+) -> Result<String, ProtocolError> {
+    let line = serde_json::to_string(&json!({
+        "v": VERSION, "id": id.to_string(), "op": op, "params": params,
+    }))?;
+    if line.len() + 1 > max_line {
+        return Err(ProtocolError::LineTooLong {
+            len: line.len() + 1,
+            max: max_line,
+        });
     }
-    seqs.push(frame.seq);
-    seqs
-}
-
-/// `Ok` when `seqs` is empty or each value is one more than the previous.
-pub fn check_contiguous(seqs: &[i64]) -> Result<(), (i64, i64)> {
-    for pair in seqs.windows(2) {
-        if pair[1] != pair[0] + 1 {
-            return Err((pair[0], pair[1]));
-        }
-    }
-    Ok(())
+    Ok(line)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -507,54 +209,63 @@ impl Observe {
     }
 }
 
-pub fn encode_line(value: &Value) -> Result<String, ProtocolError> {
-    if !value.is_object() {
-        return Err(ProtocolError::Invalid("a request is a JSON object".into()));
-    }
-    let line = serde_json::to_string(value)?;
-    if line.len() + 1 > MAX_LINE {
-        return Err(ProtocolError::LineTooLong {
-            len: line.len() + 1,
-            max: MAX_LINE,
-        });
-    }
-    Ok(line)
-}
-
-pub(crate) fn object(seq: i64, kind: &str) -> Map<String, Value> {
-    let mut map = Map::new();
-    map.insert("v".into(), Value::from(VERSION));
-    map.insert("type".into(), Value::from(kind));
-    map.insert("seq".into(), Value::from(seq));
-    map
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ErrorCode;
 
+    // Verifies: SRS109
+    // Verifies: STD109
     #[test]
-    fn round_trip_and_null_ref() {
-        let line =
-            r#"{"v":2,"type":"ERROR","seq":3,"t":10,"ref":null,"code":"bad_json","message":"no"}"#;
-        let frame = Frame::parse(line).unwrap();
-        assert_eq!(frame.kind, "ERROR");
-        assert_eq!(frame.request_id, None);
-        assert_eq!(frame.code(), Some("bad_json"));
-        assert!(frame.observe().is_none());
+    fn requests_have_the_version_1_envelope_and_a_limit() {
+        let line = request_line(1, "RUN_UNTIL", json!({"until": "1000"}), MAX_LINE).unwrap();
+        let v: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(v["v"], 1);
+        assert_eq!(v["id"], "1");
+        assert_eq!(v["op"], "RUN_UNTIL");
+        assert_eq!(v["params"]["until"], "1000");
+        assert!(!line.contains('\n'));
+        assert!(matches!(
+            request_line(1, "RUN_UNTIL", json!({}), 10),
+            Err(ProtocolError::LineTooLong { max: 10, .. })
+        ));
     }
 
+    // Verifies: SRS110
+    // Verifies: STD110
     #[test]
-    fn batch_seqs_fill_the_gap() {
-        let line = r#"{"v":2,"type":"EDGE_BATCH","seq":3,"t":100,"edges":[
-            {"v":2,"type":"OBSERVE","seq":1,"t":40,"id":"net:PA3","value":"high"},
-            {"v":2,"type":"OBSERVE","seq":2,"t":80,"id":"net:PA3","value":"low"}
-        ]}"#;
-        let frame = Frame::parse(line).unwrap();
-        let seqs = incoming_seqs(&frame);
-        assert_eq!(seqs, vec![1, 2, 3]);
-        assert!(check_contiguous(&seqs).is_ok());
-        assert!(check_contiguous(&[0, 1, 3]).is_err());
+    fn replies_are_checked() {
+        let r = Reply::parse(
+            r#"{"v":1,"id":"2","ok":false,"error":{"code":"time_in_past","message":"no","time":"5000"}}"#,
+        )
+        .unwrap();
+        let e = r.result.unwrap_err();
+        assert_eq!(e.code, ErrorCode::TimeInPast);
+        assert_eq!(e.t, Some(5));
+        let r =
+            Reply::parse(r#"{"v":1,"id":null,"ok":false,"error":{"code":"busy","message":"m"}}"#);
+        assert_eq!(r.unwrap().id, None);
+        for line in [
+            "[1]",
+            r#"{"id":"1","ok":true,"result":{}}"#,
+            r#"{"v":1,"id":1,"ok":true,"result":{}}"#,
+            r#"{"v":1,"id":"1","ok":true}"#,
+            r#"{"v":1,"id":"1","ok":false}"#,
+            r#"{"v":1,"id":"1"}"#,
+        ] {
+            assert!(
+                matches!(Reply::parse(line), Err(ProtocolError::Invalid(_))),
+                "{line}"
+            );
+        }
+        assert!(matches!(
+            Reply::parse(r#"{"v":2,"type":"ACK","seq":1}"#),
+            Err(ProtocolError::VersionMismatch { got: 2 })
+        ));
+        assert!(matches!(
+            Reply::parse("{\"v\":1,"),
+            Err(ProtocolError::BadJson(_))
+        ));
     }
 
     #[test]
@@ -565,220 +276,5 @@ mod tests {
         assert!(code <= 4095);
         assert_eq!(AdcReading::ideal_code(5_000_000, 12, 3_300_000), 4095);
         assert_eq!(AdcReading::ideal_code(0, 12, 3_300_000), 0);
-    }
-
-    #[test]
-    fn rejects_a_long_line() {
-        let line = format!("{{\"v\":2,{}\n", "x".repeat(MAX_LINE));
-        assert!(matches!(
-            Frame::parse(&line),
-            Err(ProtocolError::LineTooLong { .. })
-        ));
-    }
-
-    #[test]
-    fn invalid_refs_are_malformed() {
-        for line in [
-            r#"{"v":2,"type":"ACK","seq":1,"ref":"0"}"#,
-            r#"{"v":2,"type":"ACK","seq":1,"ref":-1}"#,
-            r#"{"v":2,"type":"ACK","seq":1,"ref":1.5}"#,
-            r#"{"v":2,"type":"ACK","seq":1,"ref":[0]}"#,
-        ] {
-            assert!(
-                matches!(Frame::parse(line), Err(ProtocolError::BadRef)),
-                "{line}"
-            );
-        }
-        let ok = Frame::parse(r#"{"v":2,"type":"ACK","seq":1,"ref":0}"#).unwrap();
-        assert_eq!(ok.request_id, Some(0));
-        let absent = Frame::parse(r#"{"v":2,"type":"SYNC","seq":1}"#).unwrap();
-        assert_eq!(absent.request_id, None);
-    }
-
-    #[test]
-    fn malformed_envelopes() {
-        for line in [
-            r#"{"type":"ACK","seq":1}"#,
-            r#"{"v":"2","type":"ACK","seq":1}"#,
-            r#"{"v":4294967298,"type":"ACK","seq":1}"#,
-            r#"{"v":2,"seq":1}"#,
-            r#"{"v":2,"type":7,"seq":1}"#,
-            r#"{"v":2,"type":"ACK"}"#,
-            r#"{"v":2,"type":"ACK","seq":-1}"#,
-            r#"{"v":2,"type":"ACK","seq":1,"t":"now"}"#,
-            r#"[]"#,
-            "   ",
-        ] {
-            assert!(
-                matches!(Frame::parse(line), Err(ProtocolError::Invalid(_))),
-                "{line}"
-            );
-        }
-        assert!(matches!(
-            Frame::parse(r#"{"v":2,"type":"ACK","seq":1"#),
-            Err(ProtocolError::BadJson(_))
-        ));
-    }
-
-    #[test]
-    fn version_and_unknown_messages() {
-        let f = Frame::parse(r#"{"v":3,"type":"ACK","seq":1}"#).unwrap();
-        assert!(matches!(
-            f.check_version(),
-            Err(ProtocolError::VersionMismatch { got: 3 })
-        ));
-        let f = Frame::parse(r#"{"v":2,"type":"BUS_RESULT","seq":1,"t":5}"#).unwrap();
-        assert!(f.check_version().is_ok());
-        assert_eq!(f.message_kind(), MessageKind::Unknown("BUS_RESULT".into()));
-        assert_eq!(
-            Frame::parse(r#"{"v":2,"type":"EDGE_BATCH","seq":1,"edges":[]}"#)
-                .unwrap()
-                .message_kind(),
-            MessageKind::EdgeBatch
-        );
-    }
-
-    #[test]
-    fn batch_edges_keep_order_identity_and_diag() {
-        let line = r#"{"v":2,"type":"EDGE_BATCH","seq":9,"t":100,"edges":[
-            {"v":2,"type":"OBSERVE","seq":5,"t":10,"id":"net:A","pad":"PA3","value":"high"},
-            {"v":2,"type":"OBSERVE","seq":6,"t":10,"id":"led:D7-red","value":"on"},
-            {"v":2,"type":"DIAG","seq":7,"t":40,"code":"contention","ref":2},
-            {"v":2,"type":"OBSERVE","seq":8,"t":100,"id":"net:B","value":"low"}
-        ]}"#;
-        let edges = Frame::parse(line).unwrap().batch_edges().unwrap();
-        let summary: Vec<(i64, Option<i64>, &str)> = edges
-            .iter()
-            .map(|e| (e.seq, e.t, e.kind.as_str()))
-            .collect();
-        assert_eq!(
-            summary,
-            vec![
-                (5, Some(10), "OBSERVE"),
-                (6, Some(10), "OBSERVE"),
-                (7, Some(40), "DIAG"),
-                (8, Some(100), "OBSERVE"),
-            ]
-        );
-        assert_eq!(edges[0].observe().unwrap().pin_name(), "PA3");
-        assert_eq!(edges[1].observe().unwrap().id, "led:D7-red");
-        assert_eq!(edges[2].request_id, Some(2));
-    }
-
-    #[test]
-    fn malformed_batches() {
-        let bad = [
-            // no edges list
-            r#"{"v":2,"type":"EDGE_BATCH","seq":3,"t":9}"#,
-            // edge is not an object
-            r#"{"v":2,"type":"EDGE_BATCH","seq":3,"t":9,"edges":[1]}"#,
-            // edge without t
-            r#"{"v":2,"type":"EDGE_BATCH","seq":3,"t":9,"edges":[{"v":2,"type":"OBSERVE","seq":1}]}"#,
-            // edge seq not below the batch's
-            r#"{"v":2,"type":"EDGE_BATCH","seq":3,"t":9,"edges":[{"v":2,"type":"OBSERVE","seq":3,"t":1}]}"#,
-            // seqs out of order
-            r#"{"v":2,"type":"EDGE_BATCH","seq":3,"t":9,"edges":[{"v":2,"type":"OBSERVE","seq":2,"t":1},{"v":2,"type":"OBSERVE","seq":1,"t":2}]}"#,
-            // time goes backwards
-            r#"{"v":2,"type":"EDGE_BATCH","seq":3,"t":9,"edges":[{"v":2,"type":"OBSERVE","seq":1,"t":5},{"v":2,"type":"OBSERVE","seq":2,"t":4}]}"#,
-            // edge after the batch's time
-            r#"{"v":2,"type":"EDGE_BATCH","seq":3,"t":9,"edges":[{"v":2,"type":"OBSERVE","seq":1,"t":10}]}"#,
-        ];
-        for line in bad {
-            assert!(Frame::parse(line).unwrap().batch_edges().is_err(), "{line}");
-        }
-        let ack = Frame::parse(r#"{"v":2,"type":"ACK","seq":1}"#).unwrap();
-        assert!(ack.batch_edges().is_err());
-    }
-
-    fn feed(tracker: &mut SeqTracker, line: &str) -> Result<(), ProtocolError> {
-        tracker.accept(&Frame::parse(line).unwrap())
-    }
-
-    #[test]
-    fn events_mode_refuses_gaps_and_repeats() {
-        let mut t = SeqTracker::new();
-        feed(
-            &mut t,
-            r#"{"v":2,"type":"READY","seq":0,"observe":"events"}"#,
-        )
-        .unwrap();
-        feed(&mut t, r#"{"v":2,"type":"OBSERVE","seq":1}"#).unwrap();
-        assert!(matches!(
-            feed(&mut t, r#"{"v":2,"type":"OBSERVE","seq":3}"#),
-            Err(ProtocolError::SequenceGap {
-                expected: 2,
-                got: 3
-            })
-        ));
-        let mut t = SeqTracker::new();
-        assert!(matches!(
-            feed(&mut t, r#"{"v":2,"type":"ACK","seq":1}"#),
-            Err(ProtocolError::SequenceGap {
-                expected: 0,
-                got: 1
-            })
-        ));
-        let mut t = SeqTracker::new();
-        feed(&mut t, r#"{"v":2,"type":"ACK","seq":0}"#).unwrap();
-        assert!(matches!(
-            feed(&mut t, r#"{"v":2,"type":"ACK","seq":0}"#),
-            Err(ProtocolError::SequenceRepeat { seq: 0 })
-        ));
-        assert!(!t.is_batch());
-    }
-
-    #[test]
-    fn batch_mode_holes_must_be_filled_before_sync() {
-        let mut t = SeqTracker::new();
-        feed(
-            &mut t,
-            r#"{"v":2,"type":"READY","seq":0,"observe":"batch"}"#,
-        )
-        .unwrap();
-        assert!(t.is_batch());
-        feed(&mut t, r#"{"v":2,"type":"SYNC","seq":1,"t":0}"#).unwrap();
-        // A DRIVE at the boundary: its OBSERVE (2) is batched, the ACK (3)
-        // goes out at once.
-        feed(&mut t, r#"{"v":2,"type":"ACK","seq":3,"ref":1}"#).unwrap();
-        assert_eq!(t.missing(), vec![2]);
-        // A SYNC with the hole still open is a lost message.
-        let mut early = t.clone();
-        assert!(matches!(
-            feed(&mut early, r#"{"v":2,"type":"SYNC","seq":4,"t":9}"#),
-            Err(ProtocolError::BatchIncomplete { sync: 4, ref missing }) if missing == &vec![2]
-        ));
-        // The batch fills the hole and adds the edges made while running.
-        feed(
-            &mut t,
-            r#"{"v":2,"type":"EDGE_BATCH","seq":6,"t":9,"edges":[
-                {"v":2,"type":"OBSERVE","seq":2,"t":0},
-                {"v":2,"type":"OBSERVE","seq":4,"t":5},
-                {"v":2,"type":"OBSERVE","seq":5,"t":9}]}"#,
-        )
-        .unwrap();
-        assert!(t.missing().is_empty());
-        feed(&mut t, r#"{"v":2,"type":"SYNC","seq":7,"t":9}"#).unwrap();
-        // An edge that was already delivered is a repeat.
-        assert!(matches!(
-            feed(
-                &mut t,
-                r#"{"v":2,"type":"EDGE_BATCH","seq":9,"t":9,"edges":[{"v":2,"type":"OBSERVE","seq":4,"t":9}]}"#,
-            ),
-            Err(ProtocolError::SequenceRepeat { seq: 4 })
-        ));
-    }
-
-    #[test]
-    fn batch_mode_bounds_the_holes() {
-        let mut t = SeqTracker::new();
-        feed(
-            &mut t,
-            r#"{"v":2,"type":"READY","seq":0,"observe":"batch"}"#,
-        )
-        .unwrap();
-        assert!(matches!(
-            feed(&mut t, r#"{"v":2,"type":"ACK","seq":100000000}"#),
-            Err(ProtocolError::SequenceGap { .. })
-        ));
     }
 }

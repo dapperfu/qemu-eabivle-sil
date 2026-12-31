@@ -1,18 +1,16 @@
-// e200 fork only. Not an upstream QEMU file.
-
 //! The duplexer: frames from a host CAN interface become a bit stream on
 //! the controller's RX pad, and the bit stream on the controller's TX pad
 //! becomes frames on the host interface.
 //!
 //! It runs the machine in lockstep. Each quantum it collects the TX pad
-//! edges QEMU observed, simulates the bus to the boundary, and schedules
+//! edges the simulator recorded, simulates the bus to the boundary, and schedules
 //! the RX pad edges as timed DRIVEs one loop delay later, which is always
 //! in the machine's future while the loop delay is at least one quantum.
 
 use crate::frame::CanFrame;
 use crate::node::{NodeConfig, NodeEvent};
 use crate::transceiver::Transceiver;
-use qsi_client::{Client, Drive, Event, Observe, Resolved};
+use qsi_client::{Client, Drive, Observe, Resolved};
 use thiserror::Error;
 use tracing::{debug, info, warn};
 
@@ -40,7 +38,7 @@ pub enum BridgeError {
 
 #[derive(Clone, Debug)]
 pub struct BridgeConfig {
-    /// The controller's TX pad, by any name the READY inventory resolves.
+    /// The controller's TX pad, by any name the session resolves.
     pub tx_pin: String,
     /// The controller's RX pad.
     pub rx_pin: String,
@@ -49,8 +47,7 @@ pub struct BridgeConfig {
     pub echo: bool,
     /// From a bus level change to the RX pad change.
     pub loop_delay_ns: i64,
-    /// Stop after this much virtual time; run until the machine stops
-    /// when `None`.
+    /// Stop after this much virtual time; run until an error when `None`.
     pub duration_ns: Option<i64>,
 }
 
@@ -85,15 +82,6 @@ fn names(observe: &Observe, pin: &Resolved) -> bool {
         || (pin.net.is_some() && observe.net == pin.net)
 }
 
-fn sync_time(client: &Client) -> Result<i64, BridgeError> {
-    match client.last_sync() {
-        Some(Event::Sync { t, .. }) => Ok(*t),
-        _ => Err(BridgeError::Config(
-            "the CAN encoder needs a lockstep session: no SYNC from QEMU".into(),
-        )),
-    }
-}
-
 /// Which way a frame crossed the bridge, seen from the controller.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direction {
@@ -116,9 +104,7 @@ pub async fn run_bridge(
     let quantum = client.ready().map(|r| r.quantum_ns).unwrap_or(0);
     let timing = cfg.node.timing;
     if quantum <= 0 {
-        return Err(BridgeError::Config(
-            "QEMU reported no lockstep quantum".into(),
-        ));
+        return Err(BridgeError::Config("the session has no quantum".into()));
     }
     if cfg.loop_delay_ns < quantum {
         return Err(BridgeError::Config(format!(
@@ -149,12 +135,12 @@ pub async fn run_bridge(
         stats.unreadable_tx += 1;
         warn!(
             pad = %tx.id, value = %first.value,
-            "TX pad has no high or low level; taking it as recessive. A pad \
-             owned by a peripheral reads this way until QEMU models its level"
+            "TX pad has no high or low level; taking it as recessive \
+             until the firmware drives it"
         );
         true
     });
-    let start = sync_time(client)?;
+    let start = client.now();
     let mut now = start;
     let mut xcvr = Transceiver::new(cfg.node, cfg.echo, tx_level, now);
     client
@@ -183,14 +169,12 @@ pub async fn run_bridge(
         }
 
         let until = end.map_or(now + quantum, |end| end.min(now + quantum));
-        let (t, stopped) = match client.step(Some(until)).await? {
-            Event::Sync { t, stopped, .. } => (t, stopped),
-            _ => (now, None),
+        let (t, stopped) = match client.step(Some(until)).await {
+            Ok(t) => (t, None),
+            Err(qsi_client::Error::Stopped { t, reason }) => (t, Some(reason)),
+            Err(e) => return Err(e.into()),
         };
-        for event in client.drain_pending() {
-            let Event::Observe(observe) = event else {
-                continue;
-            };
+        for observe in client.drain_pending() {
             if !names(&observe, &tx) {
                 continue;
             }
@@ -251,16 +235,10 @@ pub async fn run_bridge(
             }
         }
 
-        let advanced = t > now;
         now = now.max(t);
+        // Implements: SRS126
         if let Some(reason) = stopped {
-            info!(%reason, "machine stopped");
-            break;
-        }
-        if !advanced {
-            return Err(BridgeError::Config(
-                "QEMU did not advance virtual time on CONTINUE".into(),
-            ));
+            return Err(qsi_client::Error::Stopped { t, reason }.into());
         }
     }
     stats.late_edges += xcvr.stale_edges();

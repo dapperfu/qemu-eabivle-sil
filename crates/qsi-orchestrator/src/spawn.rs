@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
 
 use crate::can_iface::require_socketcan_up;
 use crate::status::{ControllerState, ControllerStatus};
 use crate::OrchestratorError;
-use qsi_client::{Client, Qmp};
+use qsi_client::Client;
 use qsi_harness::{BusType, HarnessConfig, SimulationMode};
 use qsi_protocol::Hello;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
-use tokio::time::sleep;
 use tracing::{info, warn};
 
 /// Runtime directory layout for one harness instance.
@@ -45,82 +43,65 @@ impl RuntimePaths {
         self.controller_dir(id).join("sil.sock")
     }
 
-    pub fn qmp_socket(&self, id: &str) -> PathBuf {
-        self.controller_dir(id).join("qmp.sock")
+    /// What the simulator of a controller prints.
+    pub fn log(&self, id: &str) -> PathBuf {
+        self.controller_dir(id).join("e200-sim.log")
     }
 }
 
-/// QEMU executable: `QEMU_BIN` or `qemu-system-ppc`.
-pub fn qemu_bin() -> PathBuf {
-    std::env::var_os("QEMU_BIN")
+/// The simulator: `E200_SIM`, or `e200-sim` on the search path.
+pub fn e200_sim_bin() -> PathBuf {
+    std::env::var_os("E200_SIM")
         .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("qemu-system-ppc"))
+        .unwrap_or_else(|| PathBuf::from("e200-sim"))
 }
 
-/// Build argv for one owned QEMU controller.
+/// Name of the network of CAN controller `index`. The controller with the
+/// board's transceiver is `CAN0`; the others have the names of their
+/// modules.
+fn can_network(index: u32) -> String {
+    match index {
+        0 => "dut.CAN0".into(),
+        n => format!("dut.CAN_{n}"),
+    }
+}
+
+/// Arguments of `e200-sim` for one controller this harness starts.
+///
+/// Reference: plans/20261231_135615_e200-rs-backend.md, T08
 // Implements: SRS067
-pub fn build_qemu_argv(
+// Implements: SRS121
+pub fn build_sim_argv(
     cfg: &HarnessConfig,
     controller_id: &str,
     sil: &Path,
-    qmp: &Path,
 ) -> Result<Vec<String>, OrchestratorError> {
     let c = cfg.controllers.get(controller_id).ok_or_else(|| {
         OrchestratorError::Message(format!("unknown controller `{controller_id}`"))
     })?;
-    let firmware = c.firmware.to_string_lossy().into_owned();
-    let machine = &c.machine;
-    let sil_id = "sil";
     let mut args = vec![
-        "-M".into(),
-        format!("{machine},sil={sil_id},sil-strict=on"),
-        "-chardev".into(),
-        format!(
-            "socket,id={sil_id},path={},server=on,wait=off",
-            sil.display()
-        ),
-        "-qmp".into(),
-        format!("unix:{},server=on,wait=off", qmp.display()),
-        "-icount".into(),
-        "shift=4,sleep=off".into(),
-        "-display".into(),
-        "none".into(),
-        "-kernel".into(),
-        firmware,
+        "serve".into(),
+        c.firmware.to_string_lossy().into_owned(),
+        "--board".into(),
+        c.machine.clone(),
+        "--unix".into(),
+        sil.to_string_lossy().into_owned(),
     ];
-
-    // Attach SocketCAN objects for buses that list this controller.
-    for (bus_id, bus) in &cfg.buses {
+    for bus in cfg.buses.values() {
         if bus.bus_type != BusType::Socketcan {
             continue;
         }
-        let mut attached = false;
         for ep in &bus.endpoints {
             let parsed = qsi_harness::parse_endpoint(ep)?;
-            if parsed.controller == controller_id {
-                if let qsi_harness::EndpointKind::Can { index } = parsed.kind {
-                    let canbus = format!("canbus_{bus_id}");
-                    let host = format!("hostcan_{bus_id}_{controller_id}");
-                    args.push("-object".into());
-                    args.push(format!("can-bus,id={canbus}"));
-                    args.push("-object".into());
-                    args.push(format!(
-                        "can-host-socketcan,id={host},if={},canbus={canbus}",
-                        bus.interface
-                    ));
-                    // Machine-specific FlexCAN attach: common e200 fork pattern.
-                    args.push("-global".into());
-                    args.push(format!("mpc57xx-flexcan.canbus{index}={canbus}"));
-                    attached = true;
-                    break;
-                }
+            if parsed.controller != controller_id {
+                continue;
+            }
+            if let qsi_harness::EndpointKind::Can { index } = parsed.kind {
+                args.push("--can".into());
+                args.push(format!("{}={}", can_network(index), bus.interface));
             }
         }
-        if !attached {
-            continue;
-        }
     }
-
     Ok(args)
 }
 
@@ -129,9 +110,7 @@ pub struct ControllerHandle {
     pub owned: bool,
     pub child: Option<Child>,
     pub client: Option<Client>,
-    pub qmp: Option<Qmp>,
     pub sil_socket: PathBuf,
-    pub qmp_socket: PathBuf,
     pub state: ControllerState,
     pub detail: Option<String>,
 }
@@ -144,7 +123,6 @@ impl ControllerHandle {
             state: self.state,
             pid,
             sil_socket: self.sil_socket.clone(),
-            qmp_socket: self.qmp_socket.clone(),
             owned: self.owned,
             detail: self.detail.clone(),
         }
@@ -156,7 +134,6 @@ impl ControllerHandle {
         self.state = ControllerState::Failed;
         self.detail = Some(detail.into());
         self.client = None;
-        self.qmp = None;
     }
 }
 
@@ -178,7 +155,7 @@ impl Orchestrator {
 
     /// Validate SocketCAN buses then start or attach every controller.
     // Implements: SRS066
-    // Implements: SRS073
+    // Implements: SRS121
     pub async fn up(&mut self) -> Result<(), OrchestratorError> {
         for (bus_id, bus) in &self.cfg.buses {
             if bus.bus_type == BusType::Socketcan {
@@ -199,7 +176,6 @@ impl Orchestrator {
                         h.mark_failed(e.to_string());
                     } else {
                         let sil = self.paths.sil_socket(&id);
-                        let qmp = self.paths.qmp_socket(&id);
                         self.controllers.insert(
                             id.clone(),
                             ControllerHandle {
@@ -207,9 +183,7 @@ impl Orchestrator {
                                 owned: true,
                                 child: None,
                                 client: None,
-                                qmp: None,
                                 sil_socket: sil,
-                                qmp_socket: qmp,
                                 state: ControllerState::Failed,
                                 detail: Some(e.to_string()),
                             },
@@ -231,78 +205,80 @@ impl Orchestrator {
         let dir = self.paths.controller_dir(id);
         std::fs::create_dir_all(&dir)?;
 
-        let (sil, qmp, owned, child) = if let Some(sock) = &c.socket {
-            let qmp_path = c.qmp.clone().unwrap_or_else(|| self.paths.qmp_socket(id));
-            (sock.clone(), qmp_path, false, None)
+        let (sil, owned, mut child) = if let Some(sock) = &c.socket {
+            (sock.clone(), false, None)
         } else {
             let sil = self.paths.sil_socket(id);
-            let qmp = self.paths.qmp_socket(id);
             let _ = std::fs::remove_file(&sil);
-            let _ = std::fs::remove_file(&qmp);
-            let argv = build_qemu_argv(&self.cfg, id, &sil, &qmp)?;
-            let bin = qemu_bin();
-            info!(controller = %id, ?bin, ?argv, "spawning QEMU");
-            let mut cmd = Command::new(&bin);
-            cmd.args(&argv)
+            let argv = build_sim_argv(&self.cfg, id, &sil)?;
+            let bin = e200_sim_bin();
+            info!(controller = %id, ?bin, ?argv, "starting e200-sim");
+            let log = std::fs::File::create(self.paths.log(id))?;
+            let child = Command::new(&bin)
+                .args(&argv)
                 .stdin(Stdio::null())
                 .stdout(Stdio::null())
-                .stderr(Stdio::null());
-            let child = cmd.spawn().map_err(|e| {
-                OrchestratorError::Message(format!(
-                    "failed to spawn {}: {e} (set QEMU_BIN to the e200 qemu-system-ppc)",
-                    bin.display()
-                ))
-            })?;
-            (sil, qmp, true, Some(child))
+                .stderr(log)
+                .spawn()
+                .map_err(|e| {
+                    OrchestratorError::Message(format!(
+                        "failed to start {}: {e} (set E200_SIM to e200-sim)",
+                        bin.display()
+                    ))
+                })?;
+            (sil, true, Some(child))
         };
 
-        let mut handle = ControllerHandle {
-            id: id.to_string(),
-            owned,
-            child,
-            client: None,
-            qmp: None,
-            sil_socket: sil.clone(),
-            qmp_socket: qmp.clone(),
-            state: ControllerState::Starting,
-            detail: None,
+        let connected = self.greet(&sil, &mut child, &self.paths.log(id)).await;
+        let client = match connected {
+            Ok(client) => client,
+            Err(e) => {
+                if let Some(mut child) = child {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                }
+                return Err(e);
+            }
         };
+        self.controllers.insert(
+            id.to_string(),
+            ControllerHandle {
+                id: id.to_string(),
+                owned,
+                child,
+                client: Some(client),
+                sil_socket: sil,
+                state: ControllerState::Running,
+                detail: None,
+            },
+        );
+        Ok(())
+    }
 
-        // Wait for the SIL socket to appear, then HELLO.
-        let client = wait_connect_sil(&sil, Duration::from_secs(15)).await?;
-        let mut client = client;
-        let hello = match self.cfg.simulation.mode {
-            SimulationMode::FixedStep => Hello {
-                mode: Some("lockstep".into()),
-                quantum_ns: Some(self.cfg.simulation.quantum_ns),
-                on_disconnect: Some(on_disconnect_wire(&self.cfg)),
-                ..Hello::default()
-            },
-            SimulationMode::Free => Hello {
-                mode: Some("free".into()),
-                on_disconnect: Some(on_disconnect_wire(&self.cfg)),
-                ..Hello::default()
-            },
+    /// Connect to a simulator and start the session.
+    async fn greet(
+        &self,
+        sil: &Path,
+        child: &mut Option<Child>,
+        log: &Path,
+    ) -> Result<Client, OrchestratorError> {
+        let mut client = wait_connect_sil(sil, child, log, Duration::from_secs(15)).await?;
+        let base = match self.cfg.simulation.mode {
+            SimulationMode::FixedStep => Hello::lockstep(self.cfg.simulation.quantum_ns),
+            SimulationMode::Free => Hello::default(),
             SimulationMode::Event => {
                 return Err(OrchestratorError::Message(
                     "unsupported simulation mode `event`".into(),
                 ));
             }
         };
-        client.hello(hello).await?;
-        let qmp_client = match Qmp::connect(&qmp).await {
-            Ok(q) => Some(q),
-            Err(e) => {
-                warn!(controller = %id, error = %e, "QMP connect failed; lifecycle limited");
-                None
-            }
-        };
-
-        handle.client = Some(client);
-        handle.qmp = qmp_client;
-        handle.state = ControllerState::Running;
-        self.controllers.insert(id.to_string(), handle);
-        Ok(())
+        client
+            .hello(Hello {
+                on_disconnect: Some(on_disconnect(&self.cfg).into()),
+                ..base
+            })
+            .await?;
+        Ok(client)
     }
 
     pub fn ps(&self) -> Vec<ControllerStatus> {
@@ -323,7 +299,7 @@ impl Orchestrator {
             if let Some(child) = h.child.as_mut() {
                 match child.try_wait() {
                     Ok(Some(status)) => {
-                        h.mark_failed(format!("QEMU exited with {status}"));
+                        h.mark_failed(format!("e200-sim exited with {status}"));
                     }
                     Ok(None) => {}
                     Err(e) => h.mark_failed(format!("wait error: {e}")),
@@ -332,18 +308,15 @@ impl Orchestrator {
         }
     }
 
-    /// Reset one controller via QMP + SIL RESET when available.
+    /// Reset one controller. Its virtual time goes on.
     // Implements: SRS077
     pub async fn reset_one(&mut self, id: &str) -> Result<(), OrchestratorError> {
         let h = self
             .controllers
             .get_mut(id)
             .ok_or_else(|| OrchestratorError::Message(format!("unknown controller `{id}`")))?;
-        if let Some(qmp) = h.qmp.as_mut() {
-            qmp.system_reset().await?;
-        }
         if let Some(client) = h.client.as_mut() {
-            let _ = client.reset_plant().await;
+            client.reset_plant().await?;
         }
         Ok(())
     }
@@ -363,11 +336,7 @@ impl Orchestrator {
             let Some(mut h) = self.controllers.remove(&id) else {
                 continue;
             };
-            if let Some(qmp) = h.qmp.as_mut() {
-                let _ = qmp.quit().await;
-            }
             h.client = None;
-            h.qmp = None;
             if h.owned {
                 if let Some(mut child) = h.child.take() {
                     let _ = child.kill();
@@ -392,28 +361,40 @@ impl Orchestrator {
     }
 }
 
-fn on_disconnect_wire(cfg: &HarnessConfig) -> String {
+/// What the client does with its drives when the session ends. The
+/// simulation stands still without a client in every case.
+fn on_disconnect(cfg: &HarnessConfig) -> &'static str {
     match cfg.simulation.on_disconnect {
-        qsi_harness::OnDisconnect::Halt => "halt".into(),
-        qsi_harness::OnDisconnect::Release => "release".into(),
-        qsi_harness::OnDisconnect::Ignore => "ignore".into(),
+        qsi_harness::OnDisconnect::Halt | qsi_harness::OnDisconnect::Release => "release",
+        qsi_harness::OnDisconnect::Ignore => "hold",
     }
 }
 
-async fn wait_connect_sil(path: &Path, budget: Duration) -> Result<Client, OrchestratorError> {
+async fn wait_connect_sil(
+    path: &Path,
+    child: &mut Option<Child>,
+    log: &Path,
+    budget: Duration,
+) -> Result<Client, OrchestratorError> {
     let start = std::time::Instant::now();
+    let once = Duration::from_millis(50);
     loop {
-        match Client::connect(path).await {
+        match Client::connect_timeout(path, once, Duration::from_secs(30)).await {
             Ok(c) => return Ok(c),
-            Err(e) => {
-                if start.elapsed() >= budget {
-                    return Err(OrchestratorError::Message(format!(
-                        "timed out waiting for SIL socket {}: {e}",
-                        path.display()
-                    )));
-                }
-                sleep(Duration::from_millis(50)).await;
+            Err(e) if start.elapsed() >= budget => {
+                return Err(OrchestratorError::Message(format!(
+                    "timed out waiting for SIL socket {}: {e}",
+                    path.display()
+                )));
             }
+            Err(_) => {}
+        }
+        if let Some(status) = child.as_mut().and_then(|c| c.try_wait().ok().flatten()) {
+            let said = std::fs::read_to_string(log).unwrap_or_default();
+            return Err(OrchestratorError::Message(format!(
+                "e200-sim ended with {status}: {}",
+                said.trim()
+            )));
         }
     }
 }
@@ -425,8 +406,10 @@ mod tests {
 
     // Verifies: SRS067
     // Verifies: STD067
+    // Verifies: SRS121
+    // Verifies: STD121
     #[test]
-    fn argv_includes_kernel_path_unchanged() {
+    fn argv_names_the_firmware_the_board_and_each_can_network() {
         let yaml = r#"
 version: 1
 name: demo
@@ -434,14 +417,33 @@ controllers:
   ecu_a:
     machine: devkit-mpc5744p
     firmware: firmware/controller_a.elf
+  ecu_b:
+    machine: devkit-mpc5744p
+    firmware: firmware/controller_b.elf
+buses:
+  body:
+    type: socketcan
+    interface: vcan0
+    endpoints: [ecu_a:can0, ecu_b:can1]
 "#;
         let cfg: HarnessConfig = serde_yaml::from_str(yaml).unwrap();
         validate_harness(&cfg).unwrap();
-        let sil = PathBuf::from("/tmp/sil.sock");
-        let qmp = PathBuf::from("/tmp/qmp.sock");
-        let argv = build_qemu_argv(&cfg, "ecu_a", &sil, &qmp).unwrap();
-        let kernel = argv.iter().position(|a| a == "-kernel").unwrap();
-        assert_eq!(argv[kernel + 1], "firmware/controller_a.elf");
+        let argv = |id| build_sim_argv(&cfg, id, Path::new("/tmp/sil.sock")).unwrap();
+        assert_eq!(
+            argv("ecu_a"),
+            [
+                "serve",
+                "firmware/controller_a.elf",
+                "--board",
+                "devkit-mpc5744p",
+                "--unix",
+                "/tmp/sil.sock",
+                "--can",
+                "dut.CAN0=vcan0",
+            ]
+        );
+        assert_eq!(argv("ecu_b")[7], "dut.CAN_1=vcan0");
+        assert!(build_sim_argv(&cfg, "ecu_c", Path::new("/tmp/s")).is_err());
     }
 
     // Verifies: SRS066
@@ -453,9 +455,7 @@ controllers:
             owned: true,
             child: None,
             client: None,
-            qmp: None,
             sil_socket: PathBuf::from("/tmp/a"),
-            qmp_socket: PathBuf::from("/tmp/aq"),
             state: ControllerState::Running,
             detail: None,
         };
@@ -488,9 +488,7 @@ controllers:
                 owned: true,
                 child: None,
                 client: None,
-                qmp: None,
                 sil_socket: PathBuf::from("/tmp/a"),
-                qmp_socket: PathBuf::from("/tmp/aq"),
                 state: ControllerState::Running,
                 detail: None,
             },
@@ -502,9 +500,7 @@ controllers:
                 owned: true,
                 child: None,
                 client: None,
-                qmp: None,
                 sil_socket: PathBuf::from("/tmp/b"),
-                qmp_socket: PathBuf::from("/tmp/bq"),
                 state: ControllerState::Running,
                 detail: None,
             },

@@ -1,5 +1,3 @@
-# e200 fork only. Not an upstream QEMU file.
-
 [package]
 name = "qsi-can"
 version = "0.5.2"
@@ -19,6 +17,7 @@ tracing.workspace = true
 socketcan = { version = "3.5", default-features = false }
 
 [dev-dependencies]
+qsi-fake-sim.workspace = true
 serde_json.workspace = true
 
 [lints.rust]

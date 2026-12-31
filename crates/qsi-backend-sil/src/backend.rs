@@ -1,28 +1,25 @@
-// e200 fork only. Not an upstream QEMU file.
-
 //! [`SilBackend`]: the HAL traits on one `qsi-client` connection.
 //!
-//! | HAL operation | Protocol v2 | Fidelity (plan Phase 6) |
+//! | HAL operation | e200-sim operation | Fidelity |
 //! | --- | --- | --- |
-//! | [`DigitalIo::drive`] / [`DigitalIo::release`] | `DRIVE` strong, weak, release | edge-resolved, fault-coupled, at board nets |
-//! | [`DigitalIo::sample`] | `SAMPLE` | the node as resolved by the board model |
-//! | [`DigitalIo::schedule`] | `DRIVE` with `t` | exact virtual time |
-//! | [`DigitalIo::take_edges`] | `OBSERVE`, `EDGE_BATCH` | edge-resolved |
+//! | [`DigitalIo::drive`] / [`DigitalIo::release`] | `DRIVE`, `RELEASE` | edge-resolved, fault-coupled, at board nets |
+//! | [`DigitalIo::sample`] | `OBSERVE` | the node as resolved by the board model |
+//! | [`DigitalIo::schedule`] | `DRIVE` with `at` | exact virtual time |
+//! | [`DigitalIo::take_edges`] | `CAPTURE`, `EDGE_BATCH` | edge-resolved |
 //! | [`AnalogIo::drive_voltage`] | `DRIVE` analog | ideal source, no impedance |
-//! | [`AnalogIo::measure`] | `SAMPLE` with `adc` | ideal converter |
-//! | [`AnalogIo::waveform`], [`PwmIo::generate`] | `WAVE` | played by the bridge's virtual timer |
-//! | [`PwmIo::measure_pwm`] | `CONTINUE` + `OBSERVE` | edge-resolved; lockstep only |
+//! | [`AnalogIo::measure`] | `OBSERVE` | the voltage; no converter code |
+//! | [`AnalogIo::waveform`], [`PwmIo::generate`] | `WAVE` | points computed by the client, exact virtual time |
+//! | [`PwmIo::measure_pwm`] | `RUN_UNTIL` + `EDGE_BATCH` | edge-resolved; lockstep only |
 //! | [`PwmIo::configure_peripheral`] | none | unsupported (`PWM_CONFIG`) |
-//! | [`SilBackend::fault`] | `FAULT` | net faults |
+//! | [`SilBackend::fault`] | `FAULT` | pin faults |
 //!
-//! The board's fidelity limits apply: ideal drivers within a class, no
-//! rise time, thresholds at 35 % / 65 % of the I/O supply, and pads a
-//! peripheral owns read as `periph`.
+//! The simulator's fidelity limits apply: ideal drivers within a class and
+//! no rise time.
 
-use crate::convert::{client_error, observations, pad_state};
+use crate::convert::{client_error, edge, pad_state};
 use crate::inventory;
 use qsi_capture::{measure_channel, CaptureEvent};
-use qsi_client::{Client, Event, FaultKind, Hello, Observe};
+use qsi_client::{Client, FaultKind, Hello, Observe};
 use qsi_hal::{
     AnalogIo, AnalogMeasurement, BackendInfo, Capability, CapabilitySet, DigitalDrive, DigitalIo,
     DigitalLevel, Edge, EndpointKind, HalError, LabBackend, Microvolts, Nanos, Observation, Owner,
@@ -34,12 +31,12 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::time::Duration;
 
-/// How to reach the bridge and what to say in `HELLO`.
+/// How to reach the simulator and how to start the session.
 #[derive(Clone, Debug)]
 pub struct SilConfig {
-    /// The harness chardev's Unix socket.
+    /// The Unix socket that `e200-sim serve --unix` listens on.
     pub socket: PathBuf,
-    /// The `HELLO` to send.
+    /// Mode, quantum and expectations of the session.
     pub hello: Hello,
     /// Host time to wait for the socket to appear (a connection timeout,
     /// not a stimulus).
@@ -66,7 +63,8 @@ impl SilConfig {
         }
     }
 
-    /// A free-running session.
+    /// A session without a lockstep contract. Virtual time still advances
+    /// only when a call asks for it.
     ///
     /// ```
     /// let c = qsi_backend_sil::SilConfig::free("/tmp/sil.sock");
@@ -82,7 +80,7 @@ impl SilConfig {
     }
 }
 
-/// The SIL backend: one harness connection, its inventory, its resource
+/// The SIL backend: one connection, its inventory, its resource
 /// table and the observations received so far.
 pub struct SilBackend {
     client: Client,
@@ -106,13 +104,13 @@ impl SilBackend {
     }
 
     /// Inject a net fault at `when`. A fault overrides drivers the way a
-    /// fixture does, so it needs no claim. `analog_mv` is required by
-    /// [`FaultKind::AnalogOutOfRange`] only.
+    /// fixture does, so it needs no claim. No fault of e200-sim takes
+    /// `analog_mv`.
     ///
     /// # Errors
     ///
     /// [`HalError::Unsupported`] without the `fault` feature (or without
-    /// a deferred queue for a timed fault), and bridge refusals.
+    /// a deferred queue for a timed fault), and refusals of the simulator.
     pub async fn fault(
         &mut self,
         signal: &Signal,
@@ -125,12 +123,10 @@ impl SilBackend {
             self.caps.require(Capability::FaultSchedule)?;
         }
         self.flush_releases().await?;
-        let reply = self
-            .client
+        self.client
             .fault(&signal.endpoint, kind, analog_mv, ns(when))
             .await
             .map_err(client_error)?;
-        self.note_t(reply.t);
         self.collect();
         Ok(())
     }
@@ -174,31 +170,20 @@ impl SilBackend {
                 EndpointKind::Button => Drive::Raw(0),
                 _ => Drive::Release,
             };
-            let reply = self
-                .client
+            self.client
                 .drive(&signal.endpoint, drive, None)
                 .await
                 .map_err(client_error)?;
-            self.note_t(reply.t);
         }
         Ok(())
     }
 
     /// Move buffered client events into the observation log.
     fn collect(&mut self) {
-        for event in self.client.drain_pending() {
-            let (obs, t) = observations(event);
-            self.note_t(t);
-            self.log.extend(obs);
-        }
-    }
-
-    fn note_t(&mut self, t: Option<i64>) {
-        if let Some(t) = t {
-            if t > self.now.as_ns() {
-                self.now = SimTime::from_ns(t);
-            }
-        }
+        self.now = SimTime::from_ns(self.client.now());
+        let edges = self.client.drain_pending();
+        self.log
+            .extend(edges.iter().map(|o| Observation::Edge(edge(o))));
     }
 
     fn wire_drive(signal: &Signal, drive: DigitalDrive) -> Result<Drive, HalError> {
@@ -218,7 +203,7 @@ impl SilBackend {
             }),
             EndpointKind::Led | EndpointKind::Part { .. } => Err(HalError::NotDrivable {
                 signal: signal.to_string(),
-                reason: "the bridge does not take drives on this part".into(),
+                reason: "this part takes no drives".into(),
             }),
             _ => Ok(match drive {
                 DigitalDrive::PushPull(l) => Drive::Strong(level(l)),
@@ -248,7 +233,6 @@ impl SilBackend {
             .sample(&signal.endpoint)
             .await
             .map_err(client_error)?;
-        self.note_t(Some(obs.t));
         self.collect();
         Ok(obs)
     }
@@ -261,13 +245,11 @@ impl SilBackend {
         when: When,
     ) -> Result<(), HalError> {
         self.flush_releases().await?;
-        let reply = self
-            .client
+        self.client
             .wave(&pin.signal().endpoint, &Wave { shape, release }, ns(when))
             .await
             .map_err(client_error)?;
         pin.set_driven(true);
-        self.note_t(reply.t);
         self.collect();
         Ok(())
     }
@@ -288,20 +270,15 @@ impl LabBackend for SilBackend {
         let inv = client.hello(config.hello).await.map_err(client_error)?;
         let info = inventory::info(&inv.ready);
         let caps = inventory::capabilities(&inv.ready);
-        let now = match client.last_sync() {
-            Some(Event::Sync { t, .. }) => SimTime::from_ns(*t),
-            _ => SimTime::ZERO,
-        };
-        let mut backend = Self {
+        let now = SimTime::from_ns(client.now());
+        Ok(Self {
             client,
             info,
             caps,
             table: ResourceTable::new(),
             log: VecDeque::new(),
             now,
-        };
-        backend.collect();
-        Ok(backend)
+        })
     }
 
     fn info(&self) -> &BackendInfo {
@@ -316,7 +293,7 @@ impl LabBackend for SilBackend {
         let inv = self
             .client
             .inventory()
-            .ok_or_else(|| HalError::Unexpected("no READY inventory".into()))?;
+            .ok_or_else(|| HalError::Unexpected("the session has no inventory".into()))?;
         inventory::resolve(inv, name)
     }
 
@@ -337,24 +314,17 @@ impl LabBackend for SilBackend {
 
     async fn reset(&mut self) -> Result<SimTime, HalError> {
         self.caps.require(Capability::Reset)?;
-        // Pins dropped before the reset need no release: RESET lets go of
-        // every harness stimulus.
+        // Pins dropped before the reset need no release: a reset lets go of
+        // every stimulus.
         drop(self.table.take_released());
-        let reply = self.client.reset_plant().await.map_err(client_error)?;
-        if reply.kind != "RESET_DONE" {
-            return Err(HalError::Unexpected(format!(
-                "expected RESET_DONE, got {}",
-                reply.kind
-            )));
-        }
-        let t = reply.t.unwrap_or(self.now.as_ns());
-        self.note_t(Some(t));
+        let done = self.client.reset_plant().await.map_err(client_error)?;
         self.collect();
+        let t = SimTime::from_ns(done.t);
         self.log.push_back(Observation::Reset {
-            t: SimTime::from_ns(t),
-            cause: reply.str("cause").unwrap_or("harness").to_string(),
+            t,
+            cause: "harness".into(),
         });
-        Ok(SimTime::from_ns(t))
+        Ok(t)
     }
 
     fn now(&self) -> SimTime {
@@ -364,31 +334,11 @@ impl LabBackend for SilBackend {
     async fn synchronize(&mut self, until: Option<SimTime>) -> Result<SimTime, HalError> {
         self.caps.require(Capability::Lockstep)?;
         self.flush_releases().await?;
-        let sync = self
-            .client
-            .step(until.map(SimTime::as_ns))
-            .await
-            .map_err(client_error)?;
+        let stepped = self.client.step(until.map(SimTime::as_ns)).await;
+        // Edges up to an early stop are observations as well.
         self.collect();
-        match sync {
-            Event::Sync {
-                t, stopped: None, ..
-            } => {
-                self.note_t(Some(t));
-                Ok(self.now)
-            }
-            Event::Sync {
-                t,
-                stopped: Some(state),
-                ..
-            } => {
-                self.note_t(Some(t));
-                Err(HalError::Unexpected(format!(
-                    "the machine stopped ({state}) before the boundary"
-                )))
-            }
-            _ => Err(HalError::Unexpected("CONTINUE ended without SYNC".into())),
-        }
+        stepped.map_err(client_error)?;
+        Ok(self.now)
     }
 
     fn observe(&mut self) -> Vec<Observation> {
@@ -406,13 +356,11 @@ impl DigitalIo for SilBackend {
         }
         let wire = Self::wire_drive(pin.signal(), drive)?;
         self.flush_releases().await?;
-        let reply = self
-            .client
+        self.client
             .drive(&pin.signal().endpoint, wire, ns(when))
             .await
             .map_err(client_error)?;
         pin.set_driven(!matches!(drive, DigitalDrive::Release));
-        self.note_t(reply.t);
         self.collect();
         Ok(())
     }
@@ -483,13 +431,11 @@ impl AnalogIo for SilBackend {
             });
         }
         self.flush_releases().await?;
-        let reply = self
-            .client
+        self.client
             .drive(&pin.signal().endpoint, Drive::Analog(voltage), ns(when))
             .await
             .map_err(client_error)?;
         pin.set_driven(true);
-        self.note_t(reply.t);
         self.collect();
         Ok(())
     }

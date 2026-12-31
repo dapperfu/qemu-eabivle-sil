@@ -1,10 +1,48 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
 
-//! Integer engineering units. The harness wire uses nanoseconds and
-//! microvolts, so the values that cross the socket are integers.
+//! Integer engineering units. The tools count nanoseconds and microvolts.
+//! The SIL protocol counts picoseconds and microvolts, and carries both as
+//! decimal strings.
 
+use crate::frame::ProtocolError;
+use serde_json::Value;
 use std::fmt;
+
+const PS_PER_NS: u64 = 1000;
+
+/// A virtual time in nanoseconds as the protocol's picoseconds.
+///
+/// ```
+/// assert_eq!(qsi_protocol::ns_to_wire(1_500).unwrap(), "1500000");
+/// assert!(qsi_protocol::ns_to_wire(-1).is_err());
+/// ```
+// Implements: SRS125
+pub fn ns_to_wire(ns: i64) -> Result<String, ProtocolError> {
+    u64::try_from(ns)
+        .ok()
+        .and_then(|ns| ns.checked_mul(PS_PER_NS))
+        .map(|ps| ps.to_string())
+        .ok_or_else(|| ProtocolError::Invalid(format!("{ns} ns is outside virtual time")))
+}
+
+/// A time of the protocol in whole nanoseconds, rounded down.
+///
+/// ```
+/// let t = serde_json::json!("684937500");
+/// assert_eq!(qsi_protocol::ns_from_wire(&t).unwrap(), 684_937);
+/// ```
+// Implements: SRS125
+pub fn ns_from_wire(time: &Value) -> Result<i64, ProtocolError> {
+    count_from_wire(time).map(|ps| (ps / PS_PER_NS) as i64)
+}
+
+/// A count or cursor, which the protocol carries as a decimal string.
+pub fn count_from_wire(value: &Value) -> Result<u64, ProtocolError> {
+    value
+        .as_str()
+        .and_then(|s| s.parse().ok())
+        .ok_or_else(|| ProtocolError::Invalid(format!("{value} is not a decimal string")))
+}
 
 /// A voltage in microvolts. One volt is 1_000_000.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -203,5 +241,20 @@ mod tests {
         assert_eq!(high_ns_from_duty("25%", 1_000_000).unwrap(), 250_000);
         assert_eq!(high_ns_from_duty("0%", 1_000).unwrap(), 0);
         assert_eq!(high_ns_from_duty("100%", 1_000).unwrap(), 1_000);
+    }
+
+    // Verifies: SRS125
+    // Verifies: STD125
+    #[test]
+    fn times_cross_the_wire_exactly_and_round_down() {
+        for ns in [0, 1, 1_000_000, (u64::MAX / 1000) as i64] {
+            let wire = Value::from(ns_to_wire(ns).unwrap());
+            assert_eq!(ns_from_wire(&wire).unwrap(), ns);
+        }
+        assert!(ns_to_wire((u64::MAX / 1000) as i64 + 1).is_err());
+        assert!(ns_to_wire(i64::MAX).is_err());
+        assert_eq!(ns_from_wire(&Value::from("999")).unwrap(), 0);
+        assert!(ns_from_wire(&Value::from(5)).is_err());
+        assert!(ns_from_wire(&Value::from("1.5")).is_err());
     }
 }

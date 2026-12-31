@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
-
 //! JUnit XML for CI. A failed assertion is a `<failure>`; a scenario that
 //! could not run or could not decide (a refusal, a lost connection, no
 //! backend for its timebase, an inconclusive assertion) is an `<error>`;
-//! a scenario whose requirements READY does not meet is `<skipped>`.
+//! a scenario whose requirements the session does not meet is `<skipped>`.
 //! Each case lists its assertions, seed and parameters in `<system-out>`.
 
 use crate::check::Outcome;

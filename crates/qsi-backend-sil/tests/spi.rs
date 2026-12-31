@@ -1,11 +1,10 @@
-// e200 fork only. Not an upstream QEMU file.
-
-//! Bit-banged SPI against a fake bridge with a mode 0 shift-register
+//! Bit-banged SPI against the stand-in for e200-sim with a mode 0 shift-register
 //! device peer on SCK/MOSI/MISO/CS0.
 
 mod common;
 
 use qsi_backend_sil::{SilBackend, SilConfig, SilSpi, SpiLines};
+use qsi_fake_sim::FakeSim;
 use qsi_hal::{
     BitOrder, BusError, ChipSelectPolarity, HalError, Hertz, LabBackend, Nanos, SignalName, SpiBus,
     SpiConfig, SpiDevice, SpiEvent, SpiFault, SpiMode, When,
@@ -22,10 +21,10 @@ fn cfg() -> SpiConfig {
     }
 }
 
-async fn setup(with_miso: bool) -> (common::Fake, SilBackend, SilSpi, Arc<Mutex<Vec<u8>>>) {
+async fn setup(with_miso: bool) -> (FakeSim, SilBackend, SilSpi, Arc<Mutex<Vec<u8>>>) {
     let got = Arc::new(Mutex::new(Vec::new()));
-    let fake = common::spawn(vec![Box::new(common::SpiShift::new(0xA5, got.clone()))]).await;
-    let mut lab = SilBackend::connect(SilConfig::lockstep(&fake.path, Nanos::from_ms(1)))
+    let fake = common::spawn(vec![Box::new(common::SpiShift::new(0xA5, got.clone()))]);
+    let mut lab = SilBackend::connect(SilConfig::lockstep(fake.path(), Nanos::from_ms(1)))
         .await
         .unwrap();
     let r = |lab: &SilBackend, n: &str| lab.resolve(&SignalName::parse(n).unwrap()).unwrap();

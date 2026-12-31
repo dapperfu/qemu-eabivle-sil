@@ -1,8 +1,6 @@
-// e200 fork only. Not an upstream QEMU file.
-
 //! End-to-end runs of version 2 scenarios, trace replay and plant
-//! co-simulation against a simulated peer (`support::FakeBridge`) on a
-//! Unix socket, plus schema migration and assertion evaluation on
+//! co-simulation against a stand-in for e200-sim (`support::spawn`) on
+//! a Unix socket, plus schema migration and assertion evaluation on
 //! recorded fixtures.
 
 mod support;
@@ -17,7 +15,7 @@ use qsi_test::{
 };
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use support::{FakeBridge, Profile};
+use support::{spawn, Profile};
 
 fn repo(rel: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -38,9 +36,9 @@ fn out_dir(tag: &str) -> PathBuf {
 }
 
 async fn run_file(profile: Profile, path: PathBuf, tag: &str) -> Vec<ScenarioReport> {
-    let bridge = FakeBridge::spawn(profile);
+    let sim = spawn(profile);
     let sc = load_scenario(&path).unwrap();
-    let mut client = Client::connect(&bridge.path).await.unwrap();
+    let mut client = Client::connect(sim.path()).await.unwrap();
     let opts = RunOptions {
         out_dir: Some(out_dir(tag)),
     };
@@ -48,9 +46,9 @@ async fn run_file(profile: Profile, path: PathBuf, tag: &str) -> Vec<ScenarioRep
 }
 
 async fn run_text(profile: Profile, text: &str) -> Vec<ScenarioReport> {
-    let bridge = FakeBridge::spawn(profile);
+    let sim = spawn(profile);
     let sc = parse_scenario(text, &BTreeMap::new()).unwrap();
-    let mut client = Client::connect(&bridge.path).await.unwrap();
+    let mut client = Client::connect(sim.path()).await.unwrap();
     run_scenario(&mut client, &sc, &RunOptions { out_dir: None }).await
 }
 
@@ -143,7 +141,7 @@ async fn blink_example_skips_without_its_pins() {
 #[tokio::test]
 async fn missing_capability_skips() {
     let mut profile = Profile::default();
-    profile.features.retain(|f| f != "wave");
+    profile.missing.push("WAVE".into());
     let reports = run_file(profile, repo("examples/gpio_loopback.yaml"), "nowave").await;
     for r in &reports {
         assert_eq!(r.outcome, Outcome::Skipped, "{}", explain(&reports));
@@ -154,7 +152,7 @@ async fn missing_capability_skips() {
 async fn wrong_machine_fails_when_asked_to() {
     let reports = run_text(
         Profile {
-            machine: "other-board".into(),
+            board: "OTHER-BOARD-rev-A".into(),
             ..Profile::default()
         },
         "version: 2\nname: m\nduration: 5ms\n\
@@ -266,13 +264,13 @@ async fn junit_keeps_outcomes_apart() {
 
 #[tokio::test]
 async fn replay_plays_the_pot_sweep_in_virtual_time() {
-    let bridge = FakeBridge::spawn(Profile::default());
-    let mut client = Client::connect(&bridge.path).await.unwrap();
+    let sim = spawn(Profile::default());
+    let mut client = Client::connect(sim.path()).await.unwrap();
     let map = ReplayMapping::load(repo("examples/replay/pot_sweep_map.yaml")).unwrap();
     let trace = load_trace(repo("examples/replay/pot_sweep.csv"), &map).unwrap();
     let schedule = build_schedule(&trace, &map, None, 1_000_000).unwrap();
     let mut ls = Lockstep::start(&mut client, 1_000_000).await.unwrap();
-    ls.capture(&["net:SW1".to_string()], &["net:ADC1_AN6".to_string()])
+    ls.capture(&["net:SW1".to_string()], &["net:RV1".to_string()])
         .await
         .unwrap();
     let report = run_replay(&mut ls, &schedule, 0).await.unwrap();
@@ -295,7 +293,7 @@ async fn replay_plays_the_pot_sweep_in_virtual_time() {
     // release_at_end lets go and the pot (at 0) takes the net back.
     let adc: Vec<Microvolts> = events
         .iter()
-        .filter(|e| e.observe.id == "net:ADC1_AN6")
+        .filter(|e| e.observe.id == "net:RV1")
         .filter_map(|e| e.observe.uv)
         .collect();
     assert!(adc.contains(&Microvolts(3_000_000)), "{adc:?}");
@@ -305,8 +303,8 @@ async fn replay_plays_the_pot_sweep_in_virtual_time() {
 
 #[tokio::test]
 async fn plant_cosimulates_a_heater_loop() {
-    let bridge = FakeBridge::spawn(Profile::default());
-    let mut client = Client::connect(&bridge.path).await.unwrap();
+    let sim = spawn(Profile::default());
+    let mut client = Client::connect(sim.path()).await.unwrap();
     let mut plant = Plant::start(&mut client, 1_000_000, &["pad:PC12", "J1-2"])
         .await
         .unwrap();
@@ -346,13 +344,13 @@ async fn plant_cosimulates_a_heater_loop() {
             }
             temp_v += if heater_on { -0.05 } else { 0.05 };
             temp_v = temp_v.clamp(0.0, 3.3);
-            vec![SensorValue::volts("net:ADC1_AN6", temp_v)]
+            vec![SensorValue::volts("net:RV1", temp_v)]
         })
         .await
         .unwrap();
     assert_eq!(plant.now(), 400_000_000);
     assert!(on_points > 0);
-    let adc = plant.read("net:ADC1_AN6").await.unwrap();
+    let adc = plant.read("net:RV1").await.unwrap();
     let uv = adc.uv.unwrap().get();
     assert!((0..=3_300_000).contains(&uv));
     plant.release_all().await.unwrap();
@@ -367,7 +365,7 @@ fn v1_fixture_migrates_and_compiles() {
     assert_eq!(inst.plan.checks.len(), 1);
     assert_eq!(inst.plan.duration_ns, 300_000_000);
     // The 4.0 V stimulus survives migration: the supply check is the
-    // bridge's (and the client's) at run time, not the loader's.
+    // simulator's (and the client's) at run time, not the loader's.
 }
 
 fn recorded(name: &str) -> Vec<CaptureEvent> {

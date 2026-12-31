@@ -1,4 +1,4 @@
-# e200 fork only. Example scenario for qemu-sil test run.
+# Example scenario for qemu-sil test run.
 version: 1
 name: analog_control_response
 timebase: simulation
@@ -6,7 +6,7 @@ duration: 300ms
 quantum: 1ms
 
 aliases:
-  SENSOR_INPUT: net:ADC1_AN6
+  SENSOR_INPUT: net:RV1
   PWM_OUTPUT: J1-2
 
 capture:

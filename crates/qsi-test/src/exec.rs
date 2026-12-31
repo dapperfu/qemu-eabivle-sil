@@ -1,17 +1,14 @@
-// e200 fork only. Not an upstream QEMU file.
-
 //! Lockstep execution in virtual time, shared by scenarios, trace replay
 //! and plant co-simulation.
 //!
 //! The harness never sleeps: every request carries the virtual time it
-//! takes effect at, and the machine only runs between a `CONTINUE` and
-//! the `SYNC` that answers it (`docs/system/ppc/e200-sil.rst`, Lockstep).
+//! takes effect at, and the machine only runs inside a `RUN_UNTIL`.
 //! Requests for a time inside the next quantum are sent before the
-//! `CONTINUE` that crosses it, so the bridge's deferred queue holds at
-//! most one quantum of them.
+//! `RUN_UNTIL` that crosses it, so the simulator's queue holds at most
+//! one quantum of them.
 
 use qsi_capture::CaptureEvent;
-use qsi_client::{Client, DigitalState, Endpoint, Event, FaultKind, Hello, Wave};
+use qsi_client::{Client, DigitalState, Endpoint, FaultKind, Hello, Wave};
 use qsi_protocol::{Drive, Microvolts, Observe};
 use std::collections::BTreeSet;
 use tracing::debug;
@@ -54,7 +51,7 @@ pub enum Op {
         /// Millivolts for `analog_out_of_range`.
         mv: Option<i64>,
     },
-    /// Square wave played by the bridge.
+    /// Wave in virtual time.
     Wave {
         /// Signal name.
         pin: String,
@@ -80,15 +77,15 @@ impl Op {
     }
 }
 
-/// A signal resolved against READY.
+/// A signal of the session.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Channel {
     /// Name as the scenario wrote it.
     pub name: String,
-    /// Protocol `id` to SAMPLE.
+    /// Signal id to sample.
     pub id: String,
-    /// `id` the bridge puts on this signal's OBSERVE: `net:NAME` for a
-    /// net, connector or pad, `led:NAME` for an LED.
+    /// `id` of this signal's edges: `net:NAME` for a net, connector or
+    /// pad, `led:NAME` for an LED.
     pub key: String,
 }
 
@@ -98,7 +95,7 @@ pub enum ExecError {
     /// The harness connection or a refused request.
     #[error(transparent)]
     Client(#[from] qsi_client::Error),
-    /// The bridge is not in lockstep mode.
+    /// The session is not in lockstep mode.
     #[error("{0}")]
     Mode(String),
     /// Something other than the harness stopped the machine.
@@ -106,7 +103,7 @@ pub enum ExecError {
     Stopped {
         /// Virtual time it stopped at.
         t: i64,
-        /// Run state QEMU named.
+        /// Why, as the simulator says it.
         state: String,
         /// Boundary the harness asked for.
         until: i64,
@@ -127,7 +124,7 @@ pub struct Lockstep<'c> {
 
 impl<'c> Lockstep<'c> {
     /// Say HELLO in lockstep mode with `quantum_ns` (unless this
-    /// connection already did) and wait for the first SYNC.
+    /// connection already did) and take its virtual time.
     ///
     /// # Errors
     ///
@@ -147,9 +144,6 @@ impl<'c> Lockstep<'c> {
                 "the session is in {mode} mode; lockstep execution needs lockstep"
             )));
         }
-        if !matches!(client.last_sync(), Some(Event::Sync { .. })) {
-            return Err(ExecError::Mode("no SYNC after READY".into()));
-        }
         Ok(Self {
             client,
             quantum_ns: quantum_ns.max(1),
@@ -162,7 +156,7 @@ impl<'c> Lockstep<'c> {
         })
     }
 
-    /// The client, for READY and name resolution.
+    /// The client, for the inventory and name resolution.
     pub fn client(&self) -> &Client {
         self.client
     }
@@ -172,19 +166,16 @@ impl<'c> Lockstep<'c> {
         self.quantum_ns
     }
 
-    /// Virtual time of the last SYNC.
+    /// Current virtual time.
     pub fn now(&self) -> i64 {
-        match self.client.last_sync() {
-            Some(Event::Sync { t, .. }) => *t,
-            _ => 0,
-        }
+        self.client.now()
     }
 
-    /// Resolve `name` against READY.
+    /// Resolve `name`.
     ///
     /// # Errors
     ///
-    /// A name READY does not have.
+    /// A name the session does not have.
     pub fn channel(&self, name: &str) -> Result<Channel, qsi_client::Error> {
         let r = self.client.resolve(name)?;
         let key = match (&r.kind, &r.net) {
@@ -199,13 +190,13 @@ impl<'c> Lockstep<'c> {
         })
     }
 
-    /// Start (or widen) recording. Each new channel is SAMPLEd once so
-    /// its level at the start is known; channels in `analog` are SAMPLEd
+    /// Start (or widen) recording. Each new channel is sampled once so
+    /// its level at the start is known; channels in `analog` are sampled
     /// at every boundary from now on, for their voltage.
     ///
     /// # Errors
     ///
-    /// A name READY does not have; the connection.
+    /// A name the session does not have; the connection.
     pub async fn capture(
         &mut self,
         channels: &[String],
@@ -249,8 +240,8 @@ impl<'c> Lockstep<'c> {
         std::mem::take(&mut self.events)
     }
 
-    /// SAMPLE one channel now. The event carries the OBSERVE id of the
-    /// signal, so it lines up with the signal's OBSERVE events.
+    /// Sample one channel now. The event carries the id of the signal's
+    /// edges, so it lines up with them.
     ///
     /// # Errors
     ///
@@ -267,7 +258,7 @@ impl<'c> Lockstep<'c> {
     ///
     /// # Errors
     ///
-    /// A name READY does not have, a refusal (`late`, `queue_full`, ...),
+    /// A name the session does not have, a refusal (such as `time_in_past`),
     /// the connection.
     pub async fn apply(&mut self, op: &Op, at: Option<i64>) -> Result<(), ExecError> {
         let now = self.now();
@@ -310,27 +301,20 @@ impl<'c> Lockstep<'c> {
         Ok(())
     }
 
-    /// `RESET` now. The bridge lets go of every drive and fault; the
+    /// `RESET` now. The client lets go of every drive and fault; the
     /// nets as they are after the reset are recorded.
     ///
     /// # Errors
     ///
-    /// The connection or a refusal (`busy`).
+    /// The connection or a refusal.
     pub async fn reset(&mut self) -> Result<(), ExecError> {
         let done = self.client.reset_plant().await?;
         self.driven.clear();
         self.faulted.clear();
-        if self.capturing {
-            if let Some(list) = done.raw.get("signals").and_then(|v| v.as_array()) {
-                let t = done.t.unwrap_or_else(|| self.now());
-                for v in list {
-                    if let Some(o) = Observe::from_value(v, done.seq, t) {
-                        self.keep(o);
-                    }
-                }
-            }
-        }
         self.absorb_pending();
+        for o in done.signals {
+            self.keep(o);
+        }
         Ok(())
     }
 
@@ -352,7 +336,7 @@ impl<'c> Lockstep<'c> {
     }
 
     /// Run the machine to exactly `until`, at most one quantum per
-    /// `CONTINUE`, recording on the way.
+    /// `RUN_UNTIL`, recording on the way.
     ///
     /// # Errors
     ///
@@ -365,22 +349,23 @@ impl<'c> Lockstep<'c> {
         Ok(())
     }
 
-    /// One `CONTINUE` to `until` (which may be more than a quantum away).
+    /// One `RUN_UNTIL` to `until` (which may be more than a quantum away).
     ///
     /// # Errors
     ///
     /// As [`Lockstep::advance_to`].
     pub async fn step_to(&mut self, until: i64) -> Result<(), ExecError> {
-        let sync = self.client.step(Some(until)).await?;
+        // Implements: SRS126
+        let stepped = self.client.step(Some(until)).await;
         self.absorb_pending();
-        if let Event::Sync {
-            t,
-            stopped: Some(state),
-            ..
-        } = sync
-        {
-            return Err(ExecError::Stopped { t, state, until });
-        }
+        stepped.map_err(|e| match e {
+            qsi_client::Error::Stopped { t, reason } => ExecError::Stopped {
+                t,
+                state: reason,
+                until,
+            },
+            e => e.into(),
+        })?;
         if self.capturing && !self.sampled.is_empty() {
             for ch in self.sampled.clone() {
                 let ev = self.sample(&ch).await?;
@@ -391,7 +376,7 @@ impl<'c> Lockstep<'c> {
     }
 
     /// Play `timeline` (absolute virtual times, in order) up to `end`:
-    /// each op goes out before the `CONTINUE` whose quantum holds its
+    /// each op goes out before the `RUN_UNTIL` whose quantum holds its
     /// time; a `RESET` stops the machine at its time first.
     ///
     /// # Errors
@@ -410,6 +395,9 @@ impl<'c> Lockstep<'c> {
                 i += 1;
             }
             if now >= end {
+                // Ops at the end leave edges that no run follows.
+                self.client.step(Some(now)).await?;
+                self.absorb_pending();
                 break;
             }
             let mut next = (now + self.quantum_ns).min(end);
@@ -431,21 +419,8 @@ impl<'c> Lockstep<'c> {
     }
 
     fn absorb_pending(&mut self) {
-        for ev in self.client.drain_pending() {
-            match ev {
-                Event::Observe(o) => self.keep(o),
-                Event::ResetDone { signals, .. } => {
-                    for o in signals {
-                        self.keep(o);
-                    }
-                }
-                Event::Diag {
-                    code, message, t, ..
-                } => {
-                    debug!(%code, %message, t, "DIAG");
-                }
-                _ => {}
-            }
+        for o in self.client.drain_pending() {
+            self.keep(o);
         }
     }
 

@@ -1,10 +1,8 @@
-// e200 fork only. Not an upstream QEMU file.
-
 //! Runs a loaded scenario in lockstep and reports each repetition.
 //!
 //! Order of one repetition: substitute parameters, refuse a timebase with
 //! no backend, HELLO (once per connection), check `requires` against
-//! READY, run `setup`, take t0, record, play `stimuli` to t0 + duration,
+//! the session, run `setup`, take t0, record, play `stimuli` to t0 + duration,
 //! run `teardown`, evaluate the assertions on the recording up to the
 //! start of `teardown` (what teardown does at t0 + duration is recorded
 //! but not judged). Nothing in here waits on the host clock.
@@ -127,7 +125,7 @@ async fn run_one(
         Ok(ls) => ls,
         Err(e) => return report.with(Outcome::Error, describe(&e)),
     };
-    let inventory = ls.client().inventory().expect("READY after HELLO");
+    let inventory = ls.client().inventory().expect("an inventory after HELLO");
     let miss = missing_requirements(
         &plan.requires,
         &plan.implied_features,

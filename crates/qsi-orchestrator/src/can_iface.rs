@@ -14,7 +14,7 @@ pub struct SocketCanStatus {
 }
 
 /// Check that a SocketCAN interface exists and is UP (userspace; no sudo).
-// Implements: SRS073
+// Implements: SRS121
 pub fn check_socketcan_up(iface: &str) -> Result<SocketCanStatus, OrchestratorError> {
     if iface.trim().is_empty() {
         return Err(OrchestratorError::Message(
@@ -101,8 +101,8 @@ pub fn require_socketcan_up(iface: &str) -> Result<(), OrchestratorError> {
 mod tests {
     use super::*;
 
-    // Verifies: SRS073
-    // Verifies: STD073
+    // Verifies: SRS121
+    // Verifies: STD121
     #[test]
     fn missing_interface_is_reported() {
         let st = check_socketcan_up("vcan_qsi_harness_missing_xyz").unwrap();

@@ -1,21 +1,13 @@
-// e200 fork only. Not an upstream QEMU file.
-
-//! `qemu-sil capture`: record what QEMU reports for a stretch of virtual
-//! time.
+//! `qemu-sil capture`: record the changes of signals for a stretch of
+//! virtual time.
 //!
-//! The duration is virtual time in both modes. In lockstep the command
-//! steps the machine quantum by quantum to the end; with `--batch` QEMU
-//! sends each quantum's OBSERVEs in one `EDGE_BATCH` before its SYNC
-//! (`sil_send_sync()`, `hw/misc/e200_sil.c:885-907` at 76697269af) and
-//! the client hands back every edge in it with its own `t` and seq. In
-//! free mode the command waits for a SAMPLE timed at the end. Host time
-//! is not used to end a capture.
+//! The command runs the simulation quantum by quantum to the end and reads
+//! the edges of each quantum. Host time is not used to end a capture.
 
 use crate::cli::{CaptureCmd, TimingArgs};
 use crate::timing;
 use anyhow::{bail, Result};
 use qsi_capture::{export_capture, measure_channel, CaptureEvent, ExportOptions, NativeHeader};
-use qsi_client::{Client, Event};
 use qsi_protocol::{parse_duration_ns, parse_period_ns};
 use std::path::Path;
 
@@ -26,7 +18,6 @@ pub(crate) async fn run(socket: &Path, cmd: CaptureCmd) -> Result<()> {
         hold: false,
     };
     let wall0 = std::time::Instant::now();
-    let mut client = timing::connect(socket, timing::hello(&timing_args, cmd.batch)?).await?;
     let duration = parse_duration_ns(&cmd.duration).map_err(anyhow::Error::msg)?;
     if duration <= 0 {
         bail!("--duration must be positive");
@@ -41,21 +32,21 @@ pub(crate) async fn run(socket: &Path, cmd: CaptureCmd) -> Result<()> {
             .collect::<Vec<_>>()
     };
 
-    let probe = probe_id(&client, &pins)?;
-    let start = client.virtual_now(&probe).await?;
+    let mut hello = timing::hello(&timing_args)?;
+    if !pins.is_empty() {
+        hello.watch = Some(pins.clone());
+    }
+    let mut client = timing::connect(socket, hello).await?;
+    let start = client.now();
     let end = start
         .checked_add(duration)
         .ok_or_else(|| anyhow::anyhow!("--duration ends out of range"))?;
-    client.wait_until(end, &probe).await?;
+    client.wait_until(end).await?;
     let events: Vec<CaptureEvent> = client
         .drain_pending()
         .into_iter()
-        .filter_map(|ev| match ev {
-            Event::Observe(o) if pins.is_empty() || pin_match(&o, &pins) => {
-                Some(CaptureEvent::from_observe(o))
-            }
-            _ => None,
-        })
+        .filter(|o| pins.is_empty() || pin_match(o, &pins))
+        .map(CaptureEvent::from_observe)
         .collect();
 
     write_capture(
@@ -95,20 +86,7 @@ pub(crate) async fn run(socket: &Path, cmd: CaptureCmd) -> Result<()> {
     Ok(())
 }
 
-/// A protocol id to time the free-mode end of the capture with: the first
-/// pin asked for, else the first net READY lists.
-fn probe_id(client: &Client, pins: &[String]) -> Result<String> {
-    if let Some(pin) = pins.first() {
-        return Ok(client.resolve(pin)?.id);
-    }
-    let ready = client.ready().ok_or_else(|| anyhow::anyhow!("no READY"))?;
-    match ready.nets.first() {
-        Some(net) => Ok(format!("net:{net}")),
-        None => bail!("READY lists no nets to time the capture with"),
-    }
-}
-
-fn pin_match(o: &qsi_protocol::Observe, pins: &[String]) -> bool {
+pub(crate) fn pin_match(o: &qsi_protocol::Observe, pins: &[String]) -> bool {
     pins.iter().any(|p| {
         o.pin_name() == p
             || o.id == *p

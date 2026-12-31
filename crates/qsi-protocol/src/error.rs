@@ -1,43 +1,40 @@
-// e200 fork only. Not an upstream QEMU file.
+// SPDX-License-Identifier: GPL-2.0-or-later
 
-//! QEMU's `ERROR` message as a typed value.
+//! The `error` of a failed reply as a typed value.
 //!
-//! The codes are the ones `docs/system/ppc/e200-sil.rst` lists under
-//! "ACK, ERROR" and that `hw/misc/e200_sil.c` sends through `sil_error()`
-//! (QEMU commit 76697269af, `e200_sil.c:188-205`): every ERROR carries
-//! `code`, `message`, `rejected` (the refusals of the connection so far)
-//! and `ref` (the request's seq, or null for a line that had no usable
-//! seq). A code this client does not know is kept as
-//! [`ErrorCode::Other`], never dropped.
+//! The codes are those of "Errors" in `docs/protocol.md` of e200-rs, and
+//! three that this client raises itself. A code this client does not know
+//! is kept as [`ErrorCode::Other`], never dropped.
 
-use crate::frame::Frame;
+use serde_json::Value;
 use std::fmt;
 
-/// One `code` of an `ERROR` message.
+/// One `code` of an error.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ErrorCode {
-    BadJson,
-    LineTooLong,
-    BadRequest,
-    BadSeq,
-    VersionMismatch,
-    BoardMismatch,
-    MapMismatch,
-    NotReady,
-    UnknownType,
-    UnknownSignal,
-    NotDrivable,
-    BadValue,
-    OutOfRange,
-    /// A request `t` before QEMU's virtual time (`sil_when()`).
-    Late,
-    /// The deferred queue already holds `max_deferred` requests.
-    QueueFull,
+    Malformed,
+    InvalidRequest,
+    TooLarge,
+    UnsupportedVersion,
+    HelloRequired,
+    UnknownOperation,
+    InvalidParams,
+    UnknownName,
+    InvalidState,
+    /// A request time before the current virtual time.
+    TimeInPast,
+    LimitExceeded,
+    Strict,
+    Unavailable,
+    SnapshotRejected,
     Busy,
-    WrongMode,
-    BadRef,
+    Internal,
+    /// Found by this client: another board than the user expects.
+    BoardMismatch,
+    /// Found by this client: another configuration than the user expects.
+    MapMismatch,
+    /// Found by this client: the simulator has no such operation.
     Unsupported,
-    Timeout,
     /// A code that the protocol document does not list.
     Other(String),
 }
@@ -47,31 +44,30 @@ impl ErrorCode {
     ///
     /// ```
     /// use qsi_protocol::ErrorCode;
-    /// assert_eq!(ErrorCode::parse("queue_full"), ErrorCode::QueueFull);
+    /// assert_eq!(ErrorCode::parse("time_in_past"), ErrorCode::TimeInPast);
     /// assert_eq!(ErrorCode::parse("new_code").as_str(), "new_code");
     /// ```
     pub fn parse(code: &str) -> Self {
         match code {
-            "bad_json" => Self::BadJson,
-            "line_too_long" => Self::LineTooLong,
-            "bad_request" => Self::BadRequest,
-            "bad_seq" => Self::BadSeq,
-            "version_mismatch" => Self::VersionMismatch,
+            "malformed" => Self::Malformed,
+            "invalid_request" => Self::InvalidRequest,
+            "too_large" => Self::TooLarge,
+            "unsupported_version" => Self::UnsupportedVersion,
+            "hello_required" => Self::HelloRequired,
+            "unknown_operation" => Self::UnknownOperation,
+            "invalid_params" => Self::InvalidParams,
+            "unknown_name" => Self::UnknownName,
+            "invalid_state" => Self::InvalidState,
+            "time_in_past" => Self::TimeInPast,
+            "limit_exceeded" => Self::LimitExceeded,
+            "strict" => Self::Strict,
+            "unavailable" => Self::Unavailable,
+            "snapshot_rejected" => Self::SnapshotRejected,
+            "busy" => Self::Busy,
+            "internal" => Self::Internal,
             "board_mismatch" => Self::BoardMismatch,
             "map_mismatch" => Self::MapMismatch,
-            "not_ready" => Self::NotReady,
-            "unknown_type" => Self::UnknownType,
-            "unknown_signal" => Self::UnknownSignal,
-            "not_drivable" => Self::NotDrivable,
-            "bad_value" => Self::BadValue,
-            "out_of_range" => Self::OutOfRange,
-            "late" => Self::Late,
-            "queue_full" => Self::QueueFull,
-            "busy" => Self::Busy,
-            "wrong_mode" => Self::WrongMode,
-            "bad_ref" => Self::BadRef,
             "unsupported" => Self::Unsupported,
-            "timeout" => Self::Timeout,
             other => Self::Other(other.to_string()),
         }
     }
@@ -79,26 +75,25 @@ impl ErrorCode {
     /// The wire spelling.
     pub fn as_str(&self) -> &str {
         match self {
-            Self::BadJson => "bad_json",
-            Self::LineTooLong => "line_too_long",
-            Self::BadRequest => "bad_request",
-            Self::BadSeq => "bad_seq",
-            Self::VersionMismatch => "version_mismatch",
+            Self::Malformed => "malformed",
+            Self::InvalidRequest => "invalid_request",
+            Self::TooLarge => "too_large",
+            Self::UnsupportedVersion => "unsupported_version",
+            Self::HelloRequired => "hello_required",
+            Self::UnknownOperation => "unknown_operation",
+            Self::InvalidParams => "invalid_params",
+            Self::UnknownName => "unknown_name",
+            Self::InvalidState => "invalid_state",
+            Self::TimeInPast => "time_in_past",
+            Self::LimitExceeded => "limit_exceeded",
+            Self::Strict => "strict",
+            Self::Unavailable => "unavailable",
+            Self::SnapshotRejected => "snapshot_rejected",
+            Self::Busy => "busy",
+            Self::Internal => "internal",
             Self::BoardMismatch => "board_mismatch",
             Self::MapMismatch => "map_mismatch",
-            Self::NotReady => "not_ready",
-            Self::UnknownType => "unknown_type",
-            Self::UnknownSignal => "unknown_signal",
-            Self::NotDrivable => "not_drivable",
-            Self::BadValue => "bad_value",
-            Self::OutOfRange => "out_of_range",
-            Self::Late => "late",
-            Self::QueueFull => "queue_full",
-            Self::Busy => "busy",
-            Self::WrongMode => "wrong_mode",
-            Self::BadRef => "bad_ref",
             Self::Unsupported => "unsupported",
-            Self::Timeout => "timeout",
             Self::Other(code) => code,
         }
     }
@@ -110,50 +105,53 @@ impl fmt::Display for ErrorCode {
     }
 }
 
-/// An `ERROR` message: the refusal of one request, which had no effect.
+/// The refusal of one request.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WireError {
     pub code: ErrorCode,
     pub message: String,
-    /// QEMU's count of refusals on this connection, when sent.
-    pub rejected: Option<u64>,
-    /// The seq of the refused request; `None` when QEMU could not read one.
-    pub request: Option<i64>,
-    /// Virtual time of the refusal, in nanoseconds.
+    /// Points of a `WAVE` that were scheduled before it failed.
+    pub committed: Option<u64>,
+    /// Virtual time a failed run reached, in nanoseconds.
     pub t: Option<i64>,
 }
 
 impl WireError {
-    /// The typed error of an `ERROR` frame; `None` for any other frame.
-    ///
-    /// ```
-    /// use qsi_protocol::{ErrorCode, Frame, WireError};
-    /// let f = Frame::parse(r#"{"v":2,"type":"ERROR","seq":4,"t":9,"ref":3,
-    ///     "code":"late","message":"t 1 is before now, 9","rejected":1}"#).unwrap();
-    /// let e = WireError::from_frame(&f).unwrap();
-    /// assert_eq!(e.code, ErrorCode::Late);
-    /// assert_eq!(e.request, Some(3));
-    /// ```
-    pub fn from_frame(frame: &Frame) -> Option<Self> {
-        if !frame.is_error() {
-            return None;
+    /// An error this client raises itself.
+    pub fn local(code: ErrorCode, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+            committed: None,
+            t: None,
         }
+    }
+
+    /// The typed form of an `error` object; `None` without a code.
+    pub fn from_value(raw: &Value) -> Option<Self> {
+        let dec = |name: &str| raw.get(name)?.as_str()?.parse::<u64>().ok();
         Some(Self {
-            code: ErrorCode::parse(frame.code().unwrap_or("")),
-            message: frame.message().unwrap_or("").to_string(),
-            rejected: frame.raw.get("rejected").and_then(|v| v.as_u64()),
-            request: frame.request_id,
-            t: frame.t,
+            code: ErrorCode::parse(raw.get("code")?.as_str()?),
+            message: raw
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+            committed: dec("committed"),
+            t: raw
+                .get("time")
+                .and_then(|t| crate::units::ns_from_wire(t).ok()),
         })
     }
 }
 
 impl fmt::Display for WireError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.request {
-            Some(seq) => write!(f, "{} (request {seq}): {}", self.code, self.message),
-            None => write!(f, "{}: {}", self.code, self.message),
+        write!(f, "{}", self.code)?;
+        if !self.message.is_empty() {
+            write!(f, ": {}", self.message)?;
         }
+        Ok(())
     }
 }
 
@@ -164,28 +162,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_documented_code_round_trips() {
+    fn every_code_round_trips() {
         for code in [
-            "bad_json",
-            "line_too_long",
-            "bad_request",
-            "bad_seq",
-            "version_mismatch",
+            "malformed",
+            "invalid_request",
+            "too_large",
+            "unsupported_version",
+            "hello_required",
+            "unknown_operation",
+            "invalid_params",
+            "unknown_name",
+            "invalid_state",
+            "time_in_past",
+            "limit_exceeded",
+            "strict",
+            "unavailable",
+            "snapshot_rejected",
+            "busy",
+            "internal",
             "board_mismatch",
             "map_mismatch",
-            "not_ready",
-            "unknown_type",
-            "unknown_signal",
-            "not_drivable",
-            "bad_value",
-            "out_of_range",
-            "late",
-            "queue_full",
-            "busy",
-            "wrong_mode",
-            "bad_ref",
             "unsupported",
-            "timeout",
         ] {
             let parsed = ErrorCode::parse(code);
             assert!(!matches!(parsed, ErrorCode::Other(_)), "{code}");
@@ -194,18 +191,13 @@ mod tests {
     }
 
     #[test]
-    fn null_ref_and_missing_fields() {
-        let f = Frame::parse(
-            r#"{"v":2,"type":"ERROR","seq":0,"t":5,"ref":null,"code":"bad_json","message":"no"}"#,
-        )
+    fn details_are_read_and_a_missing_code_is_not_an_error_object() {
+        let e = WireError::from_value(&serde_json::json!(
+            {"code": "limit_exceeded", "message": "m", "committed": "7", "time": "1999"}
+        ))
         .unwrap();
-        let e = WireError::from_frame(&f).unwrap();
-        assert_eq!(e.code, ErrorCode::BadJson);
-        assert_eq!(e.request, None);
-        assert_eq!(e.rejected, None);
-        assert_eq!(e.to_string(), "bad_json: no");
-
-        let ack = Frame::parse(r#"{"v":2,"type":"ACK","seq":1,"ref":0}"#).unwrap();
-        assert!(WireError::from_frame(&ack).is_none());
+        assert_eq!((e.committed, e.t), (Some(7), Some(1)));
+        assert_eq!(e.to_string(), "limit_exceeded: m");
+        assert!(WireError::from_value(&serde_json::json!({"message": "m"})).is_none());
     }
 }

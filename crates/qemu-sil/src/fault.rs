@@ -1,13 +1,8 @@
-// e200 fork only. Not an upstream QEMU file.
-
 //! `qemu-sil fault inject`: activation and release in virtual time.
 //!
-//! `--at` is a virtual-time delay from now (the lockstep SYNC, or in free
-//! mode the time QEMU stamps on the activation); `--duration` schedules
-//! the release that long after activation. Both go to the bridge as timed
-//! `FAULT` requests (or `DRIVE release` for `analog_out_of_range`, which
-//! the bridge applies as a drive). The command then waits in virtual time
-//! for the release, because a disconnect drops requests still waiting.
+//! `--at` is a virtual-time delay from now; `--duration` schedules the
+//! release that long after activation. Both go to the simulator as timed
+//! `FAULT` requests, and the command runs the simulation to the last.
 
 use crate::cli::FaultCmd;
 use crate::timing;
@@ -20,16 +15,8 @@ use std::path::Path;
 pub(crate) async fn run(socket: &Path, cmd: FaultCmd) -> Result<()> {
     match cmd {
         FaultCmd::Types => {
-            // Implements: SRS104
-            for kind in [
-                FaultKind::StuckLow,
-                FaultKind::StuckHigh,
-                FaultKind::ShortGnd,
-                FaultKind::ShortSupply,
-                FaultKind::Open,
-                FaultKind::Contention,
-                FaultKind::AnalogOutOfRange,
-            ] {
+            // Implements: SRS118
+            for kind in FaultKind::SUPPORTED {
                 println!("{}", kind.wire());
             }
         }
@@ -46,14 +33,14 @@ pub(crate) async fn run(socket: &Path, cmd: FaultCmd) -> Result<()> {
             let duration_ns = delay_ns(duration.as_deref(), "--duration")?;
             if duration_ns.is_none() && !timing_args.hold && kind != FaultKind::None {
                 eprintln!(
-                    "warning: the bridge lets go of the fault when this command disconnects; \
+                    "warning: this command lets go of the fault when it ends; \
                      pass --duration to release it in virtual time or --hold to keep it"
                 );
             }
-            let mut client = timing::connect(socket, timing::hello(&timing_args, false)?).await?;
+            let mut client = timing::connect(socket, timing::hello(&timing_args)?).await?;
             let id = client.resolve(&pin)?.id;
             let schedule = plan_fault(&id, kind, mv, at_ns, duration_ns)?;
-            let submitted = timing::play(&mut client, &schedule, &id).await?;
+            let submitted = timing::play(&mut client, &schedule).await?;
             println!(
                 "{pin}: {} {}",
                 kind.wire(),
@@ -80,20 +67,11 @@ mod tests {
     use super::*;
     use qsi_protocol::Action;
 
-    /// Verifies: SRS104
-    /// Verifies: STD104
+    // Verifies: SRS118
+    // Verifies: STD118
     #[test]
     fn lists_every_accepted_fault_kind() {
-        let kinds = [
-            FaultKind::StuckLow,
-            FaultKind::StuckHigh,
-            FaultKind::ShortGnd,
-            FaultKind::ShortSupply,
-            FaultKind::Open,
-            FaultKind::Contention,
-            FaultKind::AnalogOutOfRange,
-        ];
-        let names: Vec<_> = kinds.iter().map(|k| k.wire()).collect();
+        let names: Vec<_> = FaultKind::SUPPORTED.iter().map(|k| k.wire()).collect();
         assert_eq!(
             names,
             [
@@ -101,9 +79,7 @@ mod tests {
                 "stuck_high",
                 "short_gnd",
                 "short_supply",
-                "open",
-                "contention",
-                "analog_out_of_range"
+                "open"
             ]
         );
     }

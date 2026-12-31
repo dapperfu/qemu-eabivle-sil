@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
-
 use crate::endpoint::parse_endpoint;
 use crate::HarnessError;
 use serde::Deserialize;
@@ -91,13 +89,12 @@ impl Default for SimulationConfig {
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct ControllerConfig {
+    /// Board for `e200-sim --board`, such as `devkit-mpc5744p`.
     pub machine: String,
     pub firmware: PathBuf,
-    /// Attach to an already-running QEMU SIL socket instead of spawning.
+    /// Attach to the socket of a running e200-sim instead of spawning.
     #[serde(default)]
     pub socket: Option<PathBuf>,
-    #[serde(default)]
-    pub qmp: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -152,7 +149,7 @@ pub fn load_harness(path: impl AsRef<Path>) -> Result<HarnessConfig, HarnessErro
     Ok(cfg)
 }
 
-/// Structural validation without starting QEMU or consulting READY.
+/// Structural validation without starting a simulator.
 // Implements: SRS079
 // Implements: SRS082
 pub fn validate_harness(cfg: &HarnessConfig) -> Result<(), HarnessError> {

@@ -1,5 +1,3 @@
-// e200 fork only. Not an upstream QEMU file.
-
 //! Scenario schema version 2: what a YAML file says, how it is checked,
 //! and the plan the runner executes.
 //!
@@ -12,11 +10,11 @@
 //! seed: 42                      # for parameter generators
 //! repeat: 3                     # whole scenario, one report each
 //! requires:
-//!   machine: devkit-mpc5744p    # READY.machine
+//!   machine: devkit-mpc5744p    # --board, without its revision
 //!   capabilities: [analog.drive, pwm.measure]
-//!   pins: [net:ADC1_AN6]        # must resolve in READY
+//!   pins: [net:RV1]        # must resolve in the session
 //!   on_missing: skip            # or fail; never pass
-//! parameters: {input_pin: "net:ADC1_AN6"}
+//! parameters: {input_pin: "net:RV1"}
 //! aliases: {OUT: pad:PC12}
 //! capture: {channels: [OUT], analog: ["${input_pin}"], output: run.jsonl}
 //! setup:
@@ -55,7 +53,7 @@ use thiserror::Error;
 /// The schema version this module reads.
 pub const SCENARIO_VERSION: u32 = 2;
 
-/// Default lockstep quantum: 1 ms, as the bridge's own default.
+/// Default lockstep quantum: 1 ms, the default of a session.
 pub const DEFAULT_QUANTUM_NS: i64 = 1_000_000;
 
 /// Why a scenario cannot be loaded or run.
@@ -85,7 +83,7 @@ impl ScenarioError {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Timebase {
-    /// QEMU virtual time in lockstep. The only one with a backend.
+    /// Virtual time in lockstep. The only one with a backend.
     #[default]
     Simulation,
     /// Host monotonic time, for a hardware bench.
@@ -113,23 +111,23 @@ impl Timebase {
     }
 }
 
-/// What a scenario needs from the machine, checked against READY.
+/// What a scenario needs from the machine, checked against the session.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Requires {
-    /// READY `machine`, for example `devkit-mpc5744p`.
+    /// The simulated `machine`, for example `devkit-mpc5744p`.
     #[serde(default)]
     pub machine: Option<String>,
-    /// READY `board`.
+    /// The simulated `board`.
     #[serde(default)]
     pub board: Option<String>,
-    /// READY `soc`.
+    /// The simulated `soc`.
     #[serde(default)]
     pub soc: Option<String>,
     /// Capability names; see [`capability_features`].
     #[serde(default)]
     pub capabilities: Vec<String>,
-    /// Signal names that must resolve in READY.
+    /// Signal names that must resolve in the session.
     #[serde(default)]
     pub pins: Vec<String>,
     /// What a miss makes of the result.
@@ -137,7 +135,7 @@ pub struct Requires {
     pub on_missing: OnMissing,
 }
 
-/// The result of a scenario whose requirements READY does not meet.
+/// The result of a scenario whose requirements the session does not meet.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum OnMissing {
@@ -220,7 +218,7 @@ pub struct FaultAction {
     pub duration: Option<String>,
 }
 
-/// A square wave the bridge plays (`WAVE` `square`).
+/// A square wave (`WAVE`).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PwmAction {
@@ -454,7 +452,7 @@ pub struct Scenario {
     /// How many times to run the scenario.
     #[serde(default)]
     pub repeat: Option<u32>,
-    /// Checked against READY before anything is driven.
+    /// Checked against the session before anything is driven.
     #[serde(default)]
     pub requires: Requires,
     /// Kept as written; see [`Parameters`].
@@ -706,7 +704,7 @@ pub struct Plan {
     pub checks: Vec<Check>,
     /// Recording from t0 when setup starts none.
     pub capture: CaptureSpec,
-    /// READY features the actions themselves need.
+    /// Session features the actions themselves need.
     pub implied_features: BTreeSet<String>,
     /// From the scenario.
     pub requires: Requires,
@@ -1330,10 +1328,10 @@ fn compile_check(
     })
 }
 
-/// READY features a named capability needs. Names outside this list are
-/// looked up as READY feature names themselves.
+/// Session features a named capability needs. Names outside this list are
+/// looked up as feature names themselves.
 ///
-/// | Capability | READY features |
+/// | Capability | Session features |
 /// | --- | --- |
 /// | `digital.drive`, `analog.drive` | `drive` |
 /// | `digital.observe`, `analog.observe` | `sample` |
@@ -1354,7 +1352,7 @@ pub fn capability_features(cap: &str) -> Vec<&str> {
     }
 }
 
-/// What READY lacks of `req` and of the features the actions imply.
+/// What the session lacks of `req` and of the features the actions imply.
 /// Empty when everything is there.
 pub fn missing_requirements(
     req: &Requires,
@@ -1373,9 +1371,9 @@ pub fn missing_requirements(
         if let Some(want) = want {
             if want != got {
                 miss.push(if got.is_empty() {
-                    format!("{what} {want} required; READY does not name its {what}")
+                    format!("{what} {want} required; the simulator does not name its {what}")
                 } else {
-                    format!("{what} {want} required; READY says {got}")
+                    format!("{what} {want} required; the simulator has {got}")
                 });
             }
         }
@@ -1390,11 +1388,13 @@ pub fn missing_requirements(
         if cap == "pwm.output" {
             if let Some(u) = unsupported("PWM_CONFIG") {
                 miss.push(format!(
-                    "capability pwm.output: QEMU lists PWM_CONFIG as unsupported: {}",
+                    "capability pwm.output: PWM_CONFIG is unsupported: {}",
                     u.reason
                 ));
             } else if !ready.has_feature("pwm_config") {
-                miss.push("capability pwm.output: READY does not offer timer PWM output".into());
+                miss.push(
+                    "capability pwm.output: the simulator does not offer timer PWM output".into(),
+                );
             }
             continue;
         }
@@ -1404,13 +1404,17 @@ pub fn missing_requirements(
         }
         for f in capability_features(cap) {
             if !ready.has_feature(f) {
-                miss.push(format!("capability {cap}: READY has no feature {f}"));
+                miss.push(format!(
+                    "capability {cap}: the simulator has no feature {f}"
+                ));
             }
         }
     }
     for f in implied {
         if !ready.has_feature(f) {
-            miss.push(format!("the scenario uses {f}; READY has no feature {f}"));
+            miss.push(format!(
+                "the scenario uses {f}; the simulator has no feature {f}"
+            ));
         }
     }
     let mut pins: Vec<&String> = req.pins.iter().chain(extra_pins.iter()).collect();
@@ -1462,7 +1466,7 @@ requires:
   machine: devkit-mpc5744p
   capabilities: [analog.drive, pwm.measure, fault.schedule]
 parameters:
-  input_pin: "net:ADC1_AN6"
+  input_pin: "net:RV1"
   v1: {uniform: [0.9V, 1.1V]}
 aliases:
   OUT: pad:PC12
@@ -1512,7 +1516,7 @@ teardown:
                 ..
             }
         ));
-        assert_eq!(p.capture.channels, vec!["pad:PC12", "net:ADC1_AN6"]);
+        assert_eq!(p.capture.channels, vec!["pad:PC12", "net:RV1"]);
         for f in ["drive", "fault", "wave", "reset", "sample", "lockstep"] {
             assert!(p.implied_features.contains(f), "{f}");
         }
@@ -1602,16 +1606,16 @@ teardown:
             "session": "s", "soc": "mpc5744p", "machine": "devkit-mpc5744p",
             "board": "DEVKIT-MPC5744P", "rev": "E1", "source": "x", "map_hash": "0",
             "codec": "json-lines", "mode": "lockstep", "quantum_ns": 1000000,
-            "strict": false, "observe": "events",
+            "strict": false,
             "timebase": {"unit": "ns", "clock": "virtual", "icount": true},
             "io_mv": 3300, "max_line": 65536, "max_deferred": 4096,
             "features": features,
             "unsupported": [{"type": "PWM_CONFIG", "reason": "no timer PWM output"}],
             "conns": [{"id": "J1-2", "role": "signal", "net": "PA3"}],
-            "nets": ["PA3", "ADC1_AN6"],
+            "nets": ["PA3", "RV1"],
             "parts": [], "pads": [{"pad": "PA3", "net": "PA3"}]
         });
-        Inventory::from_ready(Ready::from_value(&ready).unwrap())
+        Inventory::from_ready(serde_json::from_value(ready).unwrap())
     }
 
     #[test]
@@ -1633,7 +1637,7 @@ teardown:
         let miss = missing_requirements(&req, &implied, &inv, &[]);
         let all = miss.join("\n");
         assert!(all.contains("machine devkit-mpc5748g"), "{all}");
-        assert!(all.contains("PWM_CONFIG as unsupported"), "{all}");
+        assert!(all.contains("PWM_CONFIG is unsupported"), "{all}");
         assert!(all.contains("i2c.transfer"), "{all}");
         assert!(all.contains("feature wave"), "{all}");
         assert!(all.contains("NOPE"), "{all}");

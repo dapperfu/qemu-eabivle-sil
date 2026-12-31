@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
-
-//! Harness smoke: skip when QEMU_BIN is absent (never count as pass).
+//! Harness smoke: skip when E200_SIM is absent (never count as pass).
 
 use std::path::PathBuf;
 use std::process::Command;
 
-// Verifies: SRS080
-// Verifies: STD080
+// Verifies: SRS122
+// Verifies: STD122
 #[test]
-fn harness_smoke_skips_without_qemu_bin() {
-    if std::env::var_os("QEMU_BIN").is_none() {
-        eprintln!("skipped: QEMU_BIN not set");
+fn harness_smoke_skips_without_e200_sim() {
+    if std::env::var_os("E200_SIM").is_none() {
+        eprintln!("skipped: E200_SIM not set");
         return;
     }
     let bin = env!("CARGO_BIN_EXE_qemu-harness");

@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// e200 fork only. Not an upstream QEMU file.
-
 //! CLI for the multi-instance SIL wiring harness.
 
 mod cli;
@@ -210,7 +208,7 @@ mod tests {
     // Verifies: SRS079
     // Verifies: STD079
     #[test]
-    fn validate_rejects_event_without_qemu() {
+    fn validate_rejects_event_without_a_simulator() {
         let dir = std::env::temp_dir().join(format!("qemu-harness-test-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let path = dir.join("bad.yaml");

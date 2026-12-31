@@ -1,21 +1,20 @@
-// e200 fork only. Not an upstream QEMU file.
-
 //! Simulated-peer tests of digital, analog, PWM, fault and capability
-//! behaviour against a fake bridge on a Unix socket.
+//! behaviour against the stand-in for e200-sim on a Unix socket.
 
 mod common;
 
 use qsi_backend_sil::{SilBackend, SilConfig};
 use qsi_client::FaultKind;
+use qsi_fake_sim::FakeSim;
 use qsi_hal::{
     AnalogIo, Capability, DigitalDrive, DigitalIo, DigitalLevel, Direction, HalError, LabBackend,
     LogicValue, Microvolts, Nanos, PadName, PwmIo, PwmSignal, SignalName, SimTime, Transition,
     When,
 };
 
-async fn lockstep() -> (common::Fake, SilBackend) {
-    let fake = common::spawn(Vec::new()).await;
-    let lab = SilBackend::connect(SilConfig::lockstep(&fake.path, Nanos::from_ms(1)))
+async fn lockstep() -> (FakeSim, SilBackend) {
+    let fake = common::spawn(Vec::new());
+    let lab = SilBackend::connect(SilConfig::lockstep(fake.path(), Nanos::from_ms(1)))
         .await
         .unwrap();
     (fake, lab)
@@ -41,27 +40,26 @@ async fn drive_release_sample_through_an_alias() {
     // Sampled through another name of the same net.
     let state = lab.sample(&pad).await.unwrap();
     assert_eq!(state.value, LogicValue::High);
-    assert_eq!(state.voltage, Some(Microvolts(common::IO_UV)));
+    assert_eq!(state.voltage, None, "a digital level has no voltage");
     assert_eq!(state.pad, Some(PadName("PA3".into())));
     assert_eq!(state.direction, Some(Direction::In));
-    assert_eq!(state.function.as_deref(), Some("GPIO"));
+    assert_eq!(state.function, None, "the simulator does not report it");
     assert_eq!(
         state.connectors,
         vec!["J1-2".to_string(), "J1-4".to_string()]
     );
     assert!(state.owner.unwrap().starts_with("gpio"));
-    assert_eq!(state.pull, None, "the bridge does not report pulls");
+    assert_eq!(state.pull, None, "the simulator does not report pulls");
 
     lab.release(&pin, When::Now).await.unwrap();
     let state = lab.sample(&pad).await.unwrap();
     assert_eq!(state.value, LogicValue::Float);
     assert_eq!(state.voltage, None);
-    drop(lab);
-    let log = fake.finish().await;
-    let drives: Vec<_> = log.iter().filter(|r| r["type"] == "DRIVE").collect();
-    assert_eq!(drives[0]["id"], "J1-2");
-    assert_eq!(drives[0]["mode"], "strong");
-    assert_eq!(drives[1]["mode"], "release");
+    let drives = fake.params("DRIVE");
+    assert_eq!(drives.len(), 1);
+    assert_eq!(drives[0]["endpoint"], "dut.PA3");
+    assert_eq!(drives[0]["drive"]["state"], "high");
+    assert_eq!(fake.params("RELEASE")[0]["endpoint"], "dut.PA3");
 }
 
 #[tokio::test]
@@ -85,14 +83,14 @@ async fn aliases_contend_and_release_on_drop() {
     let state = lab.sample(&net).await.unwrap();
     assert_eq!(state.value, LogicValue::Float);
     drop(pin_b);
-    drop(lab);
-    let log = fake.finish().await;
-    let modes: Vec<_> = log
+    let sent: Vec<String> = fake
+        .requests()
         .iter()
-        .filter(|r| r["type"] == "DRIVE")
-        .map(|r| r["mode"].as_str().unwrap_or("").to_string())
+        .filter_map(|r| r["op"].as_str())
+        .filter(|op| ["DRIVE", "RELEASE"].contains(op))
+        .map(str::to_string)
         .collect();
-    assert_eq!(modes, vec!["strong", "release"]);
+    assert_eq!(sent, vec!["DRIVE", "RELEASE"]);
 }
 
 #[tokio::test]
@@ -105,7 +103,7 @@ async fn foreign_pins_and_leds_are_refused() {
         lab.drive(&pin, DigitalDrive::Release, When::Now).await,
         Err(HalError::ForeignClaim { .. })
     ));
-    let led = lab.resolve(&name("led:D7-red")).unwrap();
+    let led = lab.resolve(&name("led:LED_RED")).unwrap();
     assert!(matches!(
         lab.claim(&lab.owner("x"), &led),
         Err(HalError::NotDrivable { .. })
@@ -162,10 +160,10 @@ async fn scheduled_transitions_land_at_exact_virtual_times() {
         .await,
         Err(HalError::InvalidArgument(_))
     ));
-    // A time in the past is the bridge's `late` refusal.
+    // A time in the past is refused.
     assert!(matches!(
         lab.drive(&pin, DigitalDrive::Release, When::At(SimTime::ZERO)).await,
-        Err(HalError::Refused { code, .. }) if code == "late"
+        Err(HalError::Refused { code, .. }) if code == "time_in_past"
     ));
 }
 
@@ -257,7 +255,8 @@ async fn button_press_and_reset() {
         .unwrap();
     assert_eq!(lab.sample(&sw).await.unwrap().value, LogicValue::High);
     lab.reset().await.unwrap();
-    assert_eq!(lab.sample(&sw).await.unwrap().value, LogicValue::Float);
+    // Let go of: the resistor of the button pulls down.
+    assert_eq!(lab.sample(&sw).await.unwrap().value, LogicValue::Low);
     assert!(lab
         .observe()
         .iter()
@@ -266,8 +265,8 @@ async fn button_press_and_reset() {
 
 #[tokio::test]
 async fn free_session_gates_lockstep_only_operations() {
-    let fake = common::spawn(Vec::new()).await;
-    let mut lab = SilBackend::connect(SilConfig::free(&fake.path))
+    let fake = common::spawn(Vec::new());
+    let mut lab = SilBackend::connect(SilConfig::free(fake.path()))
         .await
         .unwrap();
     let caps = lab.capabilities().clone();

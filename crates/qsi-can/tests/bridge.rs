@@ -1,6 +1,4 @@
-// e200 fork only. Not an upstream QEMU file.
-
-//! The duplexer against a stand-in for QEMU: a lockstep harness socket
+//! The duplexer against a stand-in for e200-sim: a session
 //! with a CAN controller behind two pads. The controller is a soft node,
 //! so this checks the encoder and the protocol traffic, not FlexCAN.
 
@@ -9,14 +7,9 @@ use qsi_can::{
     Waveform,
 };
 use qsi_client::{Client, Hello};
-use serde_json::{json, Value};
+use qsi_fake_sim::{Config, Drives, FakeSim, Idle, Levels, Model, Pad};
 use std::collections::VecDeque;
-use std::path::PathBuf;
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::UnixListener;
-
-const TX: &str = "net:PB0";
-const RX: &str = "net:PB1";
+use std::sync::{Arc, Mutex};
 
 struct Port {
     inbound: VecDeque<CanFrame>,
@@ -34,100 +27,76 @@ impl FramePort for Port {
     }
 }
 
-fn ready(seq: i64, reference: i64, quantum: i64) -> Value {
-    json!({
-        "v": 2, "type": "READY", "seq": seq, "ref": reference, "t": 0,
-        "session": "s", "soc": "MPC5744P", "machine": "devkit-mpc5744p",
-        "board": "DEVKIT-MPC5744P", "rev": "E1", "source": "schematic",
-        "map_hash": "abcd", "codec": "json-lines", "mode": "lockstep",
-        "quantum_ns": quantum, "strict": true, "observe": "events",
-        "timebase": {"unit": "ns", "clock": "virtual", "icount": true},
-        "io_mv": 3300, "max_line": 65536, "max_deferred": 4096,
-        "features": ["drive", "sample", "lockstep"],
-        "nets": ["PB0", "PB1"],
-        "pads": [
-            {"pad": "PB0", "net": "PB0", "lqfp": 76, "ball": "A1"},
-            {"pad": "PB1", "net": "PB1", "lqfp": 77, "ball": "A2"}
-        ]
-    })
-}
-
-/// Serve one harness session. Returns what the controller saw.
-async fn machine(
-    listener: UnixListener,
-    mut controller: Node,
+/// The controller behind PB0 (TX) and PB1 (RX).
+struct Controller {
+    node: Node,
+    rx: Waveform,
+    now: i64,
     to_send: Vec<CanFrame>,
-) -> Vec<NodeEvent> {
-    let (stream, _) = listener.accept().await.unwrap();
-    let (read, mut write) = stream.into_split();
-    let mut lines = BufReader::new(read).lines();
-    let mut rx_pad = Waveform::new(true);
-    let mut tx_level = true;
-    let mut events = Vec::new();
-    let mut now = 0i64;
-    let mut seq = 0i64;
-    let mut queued = false;
-
-    while let Ok(Some(line)) = lines.next_line().await {
-        let msg: Value = serde_json::from_str(&line).unwrap();
-        let reference = msg["seq"].as_i64().unwrap();
-        let mut replies = Vec::new();
-        match msg["type"].as_str().unwrap() {
-            "HELLO" => {
-                replies.push(ready(0, reference, msg["quantum_ns"].as_i64().unwrap()));
-                replies.push(json!({"v": 2, "type": "SYNC", "t": now, "boundary": now,
-                                    "events": 0}));
-            }
-            "SAMPLE" => replies.push(json!({
-                "v": 2, "type": "SAMPLE_RESULT", "ref": reference, "t": now,
-                "id": msg["id"], "value": if tx_level { "high" } else { "low" }
-            })),
-            "DRIVE" => {
-                assert_eq!(msg["id"], RX, "only the RX pad is driven");
-                let t = msg["t"].as_i64().unwrap_or(now);
-                assert!(msg.get("t").is_none() || t > now, "timed DRIVE in the past");
-                if let Some(value) = msg["value"].as_i64() {
-                    rx_pad.push(t, value != 0);
-                }
-                replies.push(json!({"v": 2, "type": "ACK", "ref": reference, "t": now}));
-            }
-            "CONTINUE" => {
-                let until = msg["until"].as_i64().unwrap();
-                if !queued && until > 40_000 {
-                    for frame in &to_send {
-                        controller.send(*frame);
-                    }
-                    queued = true;
-                }
-                let mut edges = Vec::new();
-                controller.advance(&rx_pad, until, &mut edges, &mut events);
-                for edge in &edges {
-                    tx_level = edge.level;
-                    replies.push(json!({
-                        "v": 2, "type": "OBSERVE", "t": edge.t, "id": TX, "net": "PB0",
-                        "pad": "PB0", "value": if edge.level { "high" } else { "low" }
-                    }));
-                }
-                now = until;
-                replies.push(json!({"v": 2, "type": "SYNC", "t": now, "boundary": now,
-                                    "events": edges.len()}));
-            }
-            other => panic!("unexpected {other}"),
-        }
-        for mut reply in replies {
-            reply["seq"] = json!(seq);
-            seq += 1;
-            write
-                .write_all(format!("{reply}\n").as_bytes())
-                .await
-                .unwrap();
-        }
-    }
-    events
+    seen: Arc<Mutex<Vec<NodeEvent>>>,
+    tx: bool,
 }
 
-fn socket_path(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("qsi-can-{name}-{}.sock", std::process::id()))
+impl Controller {
+    fn new(timing: Timing, to_send: Vec<CanFrame>) -> (Self, Arc<Mutex<Vec<NodeEvent>>>) {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let controller = Self {
+            node: Node::new(NodeConfig::new(timing), 0),
+            rx: Waveform::new(true),
+            now: 0,
+            to_send,
+            seen: seen.clone(),
+            tx: true,
+        };
+        (controller, seen)
+    }
+}
+
+/// Virtual time at which the firmware queues its frames.
+const SEND_AT: i64 = 40_000;
+
+impl Model for Controller {
+    fn react(&mut self, now: i64, levels: &Levels) -> Drives {
+        self.now = now;
+        self.rx.push(now, levels["PB1"].logic != Some(false));
+        if now >= SEND_AT {
+            for frame in self.to_send.drain(..) {
+                self.node.send(frame);
+            }
+        }
+        let mut edges = Vec::new();
+        let mut seen = self.seen.lock().unwrap();
+        self.node.advance(&self.rx, now, &mut edges, &mut seen);
+        if let Some(edge) = edges.last() {
+            assert_eq!(edge.t, now, "the model acts at every edge of its node");
+            self.tx = edge.level;
+        }
+        vec![("PB0".into(), Some(self.tx))]
+    }
+
+    /// The next edge if the bus stays as it is. A change of RX comes with
+    /// a call of `react`, after which this is asked again.
+    fn next(&self) -> Option<i64> {
+        if self.now < SEND_AT {
+            return Some(SEND_AT);
+        }
+        let ahead = self.now + 4_000;
+        let mut edges = Vec::new();
+        self.node
+            .clone()
+            .advance(&self.rx, ahead, &mut edges, &mut Vec::new());
+        Some(edges.first().map_or(ahead, |e| e.t))
+    }
+}
+
+fn machine(controller: Controller) -> FakeSim {
+    FakeSim::spawn(
+        Config::new(vec![
+            Pad::new("PB0", Idle::High),
+            Pad::new("PB1", Idle::High),
+        ])
+        .model(controller),
+    )
 }
 
 fn frames(texts: &[&str]) -> Vec<CanFrame> {
@@ -140,18 +109,12 @@ fn frames(texts: &[&str]) -> Vec<CanFrame> {
 async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {
     let timing = Timing::new(500_000, 750).unwrap();
     let quantum = timing.bit_ns / 8;
-    let path = socket_path("duplex");
-    let _ = std::fs::remove_file(&path);
-    let listener = UnixListener::bind(&path).unwrap();
     let from_controller = frames(&["100#C0FFEE", "1ABCDEF0#0102030405060708"]);
     let from_host = frames(&["123#DEADBEEF", "7FF#", "200#R3"]);
-    let server = tokio::spawn(machine(
-        listener,
-        Node::new(NodeConfig::new(timing), 0),
-        from_controller.clone(),
-    ));
+    let (controller, seen) = Controller::new(timing, from_controller.clone());
+    let sim = machine(controller);
 
-    let mut client = Client::connect(&path).await.unwrap();
+    let mut client = Client::connect(sim.path()).await.unwrap();
     client.hello(Hello::lockstep(quantum)).await.unwrap();
     let mut port = Port {
         inbound: from_host.iter().copied().collect(),
@@ -172,8 +135,12 @@ async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {
     .await
     .unwrap();
     drop(client);
-    let events = server.await.unwrap();
-    let _ = std::fs::remove_file(&path);
+    for op in ["DRIVE", "RELEASE"] {
+        for params in sim.params(op) {
+            assert_eq!(params["endpoint"], "dut.PB1", "only the RX pad is driven");
+        }
+    }
+    let events = seen.lock().unwrap();
 
     let mut got: Vec<CanFrame> = events
         .iter()
@@ -212,15 +179,8 @@ async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {
 #[tokio::test]
 async fn a_loop_delay_shorter_than_the_quantum_is_refused() {
     let timing = Timing::new(500_000, 750).unwrap();
-    let path = socket_path("refuse");
-    let _ = std::fs::remove_file(&path);
-    let listener = UnixListener::bind(&path).unwrap();
-    let server = tokio::spawn(machine(
-        listener,
-        Node::new(NodeConfig::new(timing), 0),
-        Vec::new(),
-    ));
-    let mut client = Client::connect(&path).await.unwrap();
+    let sim = machine(Controller::new(timing, Vec::new()).0);
+    let mut client = Client::connect(sim.path()).await.unwrap();
     client.hello(Hello::lockstep(500)).await.unwrap();
     let mut port = Port {
         inbound: VecDeque::new(),
@@ -240,7 +200,4 @@ async fn a_loop_delay_shorter_than_the_quantum_is_refused() {
     assert!(err
         .to_string()
         .contains("shorter than the lockstep quantum"));
-    drop(client);
-    server.await.unwrap();
-    let _ = std::fs::remove_file(&path);
 }

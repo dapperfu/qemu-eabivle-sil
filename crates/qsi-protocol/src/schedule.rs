@@ -1,15 +1,13 @@
-// e200 fork only. Not an upstream QEMU file.
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 //! Stimuli placed in virtual time, relative to a base the session picks.
 //!
-//! A [`Schedule`] holds `DRIVE`, `FAULT` and `WAVE` requests at offsets in
-//! nanoseconds. It does no I/O and reads no clock: the same schedule, base
-//! time and first seq always give the same lines, which is what makes a
-//! lockstep run repeatable. The bridge applies requests "in the order of
-//! their `t`, and those for the same time in the order of their `seq`"
-//! (`docs/system/ppc/e200-sil.rst`, Ordering; `sil_defer()`,
-//! `hw/misc/e200_sil.c:486-514` at 76697269af), so steps keep the order
-//! they were added in among equal offsets.
+//! A [`Schedule`] holds drives, faults and waves at offsets in
+//! nanoseconds. It does no I/O and reads no clock: the same schedule and
+//! base time always give the same requests, which is what makes a lockstep
+//! run repeatable. Steps keep the order they were added in among equal
+//! offsets, and the simulator applies requests for one time in the order
+//! it received them.
 
 use crate::frame::ProtocolError;
 use crate::request::{Drive, FaultKind, Wave};
@@ -31,19 +29,8 @@ pub struct Step {
 }
 
 impl Step {
-    /// The wire line of this step with sequence number `seq` and request
-    /// time `t` (`None`: now).
-    pub fn line(&self, seq: i64, t: Option<i64>) -> Result<String, ProtocolError> {
-        match &self.action {
-            Action::Drive(drive) => drive.line(seq, &self.id, t),
-            Action::Fault { kind, mv } => kind.line(seq, &self.id, *mv, t),
-            Action::Wave(wave) => wave.line(seq, &self.id, t),
-        }
-    }
-
-    /// True for a request that waits in the bridge's deferred queue when
-    /// its time is still to come. `WAVE` does not: the bridge keeps one
-    /// wave per net (`sil_op_wave()`, `e200_sil.c:1311-1422`).
+    /// True for a request that waits for its time on its own. A wave is
+    /// one request with many points.
     pub fn uses_deferred_queue(&self) -> bool {
         !matches!(self.action, Action::Wave(_))
     }
@@ -69,9 +56,8 @@ impl Schedule {
     /// let mut s = Schedule::new();
     /// s.push(500, "net:A", Action::Drive(Drive::Strong(0))).unwrap();
     /// s.push(100, "net:A", Action::Drive(Drive::Strong(1))).unwrap();
-    /// let lines = s.lines(1_000, 7).unwrap();
-    /// assert!(lines[0].contains(r#""seq":7"#) && lines[0].contains(r#""t":1100"#));
-    /// assert!(lines[1].contains(r#""seq":8"#) && lines[1].contains(r#""t":1500"#));
+    /// let first = &s.steps()[0];
+    /// assert_eq!(Schedule::time_of(first, 1_000).unwrap(), 1_100);
     /// assert_eq!(s.end_ns(), 500);
     /// ```
     pub fn push(
@@ -131,8 +117,8 @@ impl Schedule {
         self.end_ns
     }
 
-    /// Entries this schedule needs in the bridge's deferred queue at most:
-    /// every `DRIVE` and `FAULT` after offset 0.
+    /// Requests of this schedule that wait for their time: every drive and
+    /// fault after offset 0.
     pub fn deferred_len(&self) -> usize {
         self.steps
             .iter()
@@ -146,29 +132,12 @@ impl Schedule {
             .checked_add(step.offset_ns)
             .ok_or_else(|| ProtocolError::Invalid("request time out of range".into()))
     }
-
-    /// Every line, with `t = base_ns + offset` and seqs from `first_seq`.
-    /// This is exactly what a lockstep session sends at a SYNC at
-    /// `base_ns`.
-    pub fn lines(&self, base_ns: i64, first_seq: i64) -> Result<Vec<String>, ProtocolError> {
-        self.steps
-            .iter()
-            .enumerate()
-            .map(|(i, step)| {
-                let seq = first_seq
-                    .checked_add(i as i64)
-                    .ok_or_else(|| ProtocolError::Invalid("seq out of range".into()))?;
-                step.line(seq, Some(Self::time_of(step, base_ns)?))
-            })
-            .collect()
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::request::WaveShape;
-    use crate::Frame;
 
     fn drive(v: u8) -> Action {
         Action::Drive(Drive::Strong(v))
@@ -202,7 +171,7 @@ mod tests {
     }
 
     #[test]
-    fn same_schedule_same_lines() {
+    fn same_schedule_same_times() {
         let build = || {
             let mut s = Schedule::new();
             s.push(0, "J1-2", drive(1)).unwrap();
@@ -223,21 +192,13 @@ mod tests {
             .unwrap();
             s
         };
-        let a = build().lines(5_000_000, 3).unwrap();
-        let b = build().lines(5_000_000, 3).unwrap();
-        assert_eq!(a, b);
-        let frames: Vec<Frame> = a.iter().map(|l| Frame::parse(l).unwrap()).collect();
-        assert_eq!(
-            frames
-                .iter()
-                .map(|f| (f.seq, f.i64("t"), f.kind.as_str()))
-                .collect::<Vec<_>>(),
-            vec![
-                (3, Some(5_000_000), "DRIVE"),
-                (4, Some(5_000_250), "DRIVE"),
-                (5, Some(5_001_000), "WAVE"),
-            ]
-        );
+        assert_eq!(build(), build());
+        let times: Vec<i64> = build()
+            .steps()
+            .iter()
+            .map(|s| Schedule::time_of(s, 5_000_000).unwrap())
+            .collect();
+        assert_eq!(times, vec![5_000_000, 5_000_250, 5_001_000]);
         // The ramp plays 11 samples and ends one step later.
         assert_eq!(build().end_ns(), 1_000 + 1_100);
         assert_eq!(build().deferred_len(), 1);
@@ -258,8 +219,7 @@ mod tests {
         };
         assert!(s.push(0, "net:A", Action::Wave(bad)).is_err());
         s.push(10, "net:A", drive(1)).unwrap();
-        assert!(s.lines(i64::MAX, 0).is_err());
-        assert!(s.lines(0, i64::MAX).is_ok());
+        assert!(Schedule::time_of(&s.steps()[0], i64::MAX).is_err());
         s.extend_to(99).unwrap();
         assert_eq!(s.end_ns(), 99);
         assert!(!s.is_empty());

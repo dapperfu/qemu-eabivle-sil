@@ -1,8 +1,6 @@
-// e200 fork only. Not an upstream QEMU file.
-
-//! `qemu-eabivle-sil serve`: one QEMU bridge session, many JSON-RPC clients.
+//! `qemu-eabivle-sil serve`: one simulator session, many JSON-RPC clients.
 //!
-//! QEMU still accepts one SIL chardev connection. This process holds that
+//! e200-sim serves one client at a time. This process holds that
 //! session and multiplexes drive, get, capture, release, time and run.
 
 use anyhow::{bail, Context, Result};
@@ -24,11 +22,14 @@ pub struct ServeCmd {
 }
 
 /// Run the multiplexer until the process is killed.
-pub async fn run(qemu_socket: &Path, cmd: ServeCmd) -> Result<()> {
-    let mut hello = Hello::default();
-    hello.map_hash = crate::map_hash();
-    hello.on_disconnect = Some("hold".into());
-    let mut client = crate::connect_client(qemu_socket).await?;
+// Implements: SRS128
+pub async fn run(socket: &Path, cmd: ServeCmd) -> Result<()> {
+    let hello = Hello {
+        map_hash: crate::map_hash(),
+        on_disconnect: Some("hold".into()),
+        ..Hello::default()
+    };
+    let mut client = crate::connect_client(socket).await?;
     client.hello(hello).await?;
     let client = Arc::new(Mutex::new(client));
     let _ = std::fs::remove_file(&cmd.listen);
@@ -103,39 +104,33 @@ async fn dispatch(client: &Arc<Mutex<Client>>, req: &Value) -> Result<Value> {
             }
             Ok(json!({"ok": true}))
         }
-        "time" => {
-            let probe = first_net(&client)?;
-            let t = client.virtual_now(&probe).await?;
-            Ok(json!({"ok": true, "simulation_time_ns": t}))
-        }
+        "time" => Ok(json!({"ok": true, "simulation_time_ns": client.now()})),
         "run" => {
             let dur = req
                 .get("for")
                 .and_then(Value::as_str)
                 .ok_or_else(|| anyhow::anyhow!("run needs for"))?;
             let ns = parse_duration_ns(dur).map_err(anyhow::Error::msg)?;
-            let probe = first_net(&client)?;
-            let now = client.virtual_now(&probe).await?;
-            client.wait_until(now + ns, &probe).await?;
-            Ok(json!({"ok": true, "simulation_time_ns": now + ns}))
+            let ran = advance(&mut client, ns).await;
+            // Edges are recorded for `capture` only.
+            client.drain_pending();
+            Ok(json!({"ok": true, "simulation_time_ns": ran?}))
         }
         "capture" => {
             let dur = req.get("duration").and_then(Value::as_str).unwrap_or("1s");
             let ns = parse_duration_ns(dur).map_err(anyhow::Error::msg)?;
-            let probe = first_net(&client)?;
-            let start = client.virtual_now(&probe).await?;
-            client.wait_until(start + ns, &probe).await?;
+            client.drain_pending();
+            advance(&mut client, ns).await?;
             let events: Vec<Value> = client
                 .drain_pending()
                 .into_iter()
-                .filter_map(|ev| match ev {
-                    qsi_client::Event::Observe(o) => Some(json!({
+                .map(|o| {
+                    json!({
                         "t": o.t,
                         "id": o.id,
                         "value": o.value,
                         "uv": o.uv.map(|u| u.get()),
-                    })),
-                    _ => None,
+                    })
                 })
                 .collect();
             Ok(json!({"ok": true, "events": events}))
@@ -150,13 +145,17 @@ fn req_str<'a>(req: &'a Value, key: &str) -> Result<&'a str> {
         .ok_or_else(|| anyhow::anyhow!("missing {key}"))
 }
 
-fn first_net(client: &Client) -> Result<String> {
-    let ready = client.ready().ok_or_else(|| anyhow::anyhow!("no READY"))?;
-    ready
-        .nets
-        .first()
-        .map(|n| format!("net:{n}"))
-        .ok_or_else(|| anyhow::anyhow!("READY lists no nets"))
+/// Run for `ns` of virtual time. Returns the time reached.
+async fn advance(client: &mut Client, ns: i64) -> Result<i64> {
+    if ns < 0 {
+        bail!("a duration is a time from now, not negative");
+    }
+    let end = client
+        .now()
+        .checked_add(ns)
+        .ok_or_else(|| anyhow::anyhow!("the duration ends out of range"))?;
+    client.wait_until(end).await?;
+    Ok(client.now())
 }
 
 /// Send one JSON-RPC line to serve and return the reply.
@@ -189,7 +188,7 @@ pub async fn call(path: &Path, req: Value) -> Result<Value> {
 mod tests {
     use super::*;
 
-    /// Verifies: SRS094
+    // Verifies: SRS128
     #[test]
     fn unknown_op_is_named() {
         let err = tokio::runtime::Builder::new_current_thread()
