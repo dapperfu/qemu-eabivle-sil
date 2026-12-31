@@ -175,6 +175,13 @@
   stretch of virtual time that took the same stretch of wall time.
 </div>
 
+<div class="note">
+  <strong>Historical record.</strong> This run used the former QEMU backend.
+  <code>e200-sim</code> has no mode in which virtual time follows the host
+  clock, so the procedure cannot be repeated with it. The blink rates in
+  virtual time are checked by <code>examples/gpio_blink.yaml</code>.
+</div>
+
 <p class="meta">
   Firmware image: <code>examples/Blink6.elf</code> in this repository
   (the Blink5 example; the binary is named Blink6).
