@@ -42,6 +42,10 @@ impl Model for OnPads {
     }
 }
 
+pub fn address(sim: &FakeSim) -> qsi_client::Address {
+    sim.address().parse().unwrap()
+}
+
 pub fn spawn(peers: Vec<Box<dyn Peer>>) -> FakeSim {
     let mut pads = vec![
         Pad::new("PA3", Idle::Float).name("J1-2").name("J1-4"),

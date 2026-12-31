@@ -76,7 +76,7 @@ depend on them. Leave the line out for firmware that does not use SGEN.</p>
 <h2 id="2-find-the-pin">2. Find the pin</h2>
 <p>If you do not know the pin, capture everything for a few milliseconds and see
 what moves:</p>
-<pre><code class="language-bash">qemu-eabivle-sil --socket /tmp/sil.sock \
+<pre><code class="language-bash">qemu-eabivle-sil --socket tcp:127.0.0.1:5744 \
     capture --all-pins --duration 5ms --lockstep --output all.jsonl
 </code></pre>
 <p>Each event names the pad, its net and its time:</p>
@@ -90,7 +90,7 @@ connector pins:</p>
 PA11     net PA11             lqfp 120 conns J1-1
 </code></pre>
 <h2 id="3-capture-the-signal">3. Capture the signal</h2>
-<pre><code class="language-bash">qemu-eabivle-sil --socket /tmp/sil.sock \
+<pre><code class="language-bash">qemu-eabivle-sil --socket tcp:127.0.0.1:5744 \
     capture --pins PA10,PA11 --duration 20ms --lockstep --output pwm.jsonl
 </code></pre>
 <pre><code class="language-text">wrote 196 events from t=1205000000 ns to t=1225000000 ns to pwm.jsonl

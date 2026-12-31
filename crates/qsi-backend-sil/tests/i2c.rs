@@ -19,9 +19,12 @@ async fn setup() -> (FakeSim, SilBackend, SilI2c, Arc<Mutex<[u8; 256]>>) {
     regs.lock().unwrap()[0x10] = 0xA7;
     regs.lock().unwrap()[0x11] = 0x3C;
     let fake = common::spawn(vec![Box::new(common::I2cTarget::new(ADDR, regs.clone()))]);
-    let mut lab = SilBackend::connect(SilConfig::lockstep(fake.path(), Nanos::from_ms(1)))
-        .await
-        .unwrap();
+    let mut lab = SilBackend::connect(SilConfig::lockstep(
+        common::address(&fake),
+        Nanos::from_ms(1),
+    ))
+    .await
+    .unwrap();
     let sda = lab.resolve(&SignalName::parse("net:SDA").unwrap()).unwrap();
     let scl = lab.resolve(&SignalName::parse("pad:PD1").unwrap()).unwrap();
     let owner = lab.owner("i2c0");
@@ -260,7 +263,7 @@ async fn bus_nets_are_owned() {
 #[tokio::test]
 async fn free_running_session_refuses_bitbang() {
     let fake = common::spawn(Vec::new());
-    let mut lab = SilBackend::connect(SilConfig::free(fake.path()))
+    let mut lab = SilBackend::connect(SilConfig::free(common::address(&fake)))
         .await
         .unwrap();
     let sda = lab.resolve(&SignalName::parse("net:SDA").unwrap()).unwrap();

@@ -72,6 +72,9 @@ the only authority.
 e200-sim serve firmware.elf --board DEVKIT-MPC5744P --unix /tmp/sil.sock
 ```
 
+On Windows, listen on a local port with `--tcp 127.0.0.1:5744`. The client's
+default there is `--socket tcp:127.0.0.1:5744`.
+
 Add `--can dut.CAN0=vcan0` to join a CAN controller to a host interface.
 
 ```bash
@@ -202,6 +205,10 @@ A run with a live interface is not repeatable. `--can-record` and
 firmware that bit-bangs it; FlexCAN frames are not on the pads. See
 [docs/can-encoder.html](docs/can-encoder.html).
 
+On Windows both paths use the interfaces of vcan-rs, so `vcand` and
+`vcan-gateway` must be running. `vcanctl send vcan0 123#DEADBEEF` and
+`vcanctl dump vcan0` stand in for `cansend` and `candump`.
+
 #### SPI (DSPI)
 
 Capture and decode the bus, or inject a line fault during a transfer:
@@ -289,7 +296,7 @@ target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin get net:SW1
 target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
     capture --pins led:LED_RED,led:LED_GREEN --duration 2s \
     --output run.vcd --lockstep
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
+target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 \
     test run my_scenario.yaml --junit results.xml
 ```
 

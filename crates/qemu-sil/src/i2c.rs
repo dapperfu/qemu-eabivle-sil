@@ -4,12 +4,12 @@
 use anyhow::{bail, Context, Result};
 use clap::Subcommand;
 use qsi_backend_sil::{SilBackend, SilConfig, SilI2c};
+use qsi_client::Address;
 use qsi_hal::{
     Hertz, I2cAddress, I2cBus, I2cEvent, I2cFault, I2cOperation, I2cTiming, I2cTransfer,
     LabBackend, Nanos, SignalName, When,
 };
 use qsi_protocol::parse_duration_ns;
-use std::path::Path;
 
 /// `i2c` subcommands.
 #[derive(Debug, Subcommand)]
@@ -68,7 +68,7 @@ pub enum I2cCmd {
 
 /// Run an `i2c` subcommand.
 // Implements: SRS013
-pub async fn run(socket: &Path, cmd: I2cCmd) -> Result<()> {
+pub async fn run(socket: &Address, cmd: I2cCmd) -> Result<()> {
     match cmd {
         I2cCmd::Transfer {
             sda,
@@ -112,7 +112,7 @@ pub async fn run(socket: &Path, cmd: I2cCmd) -> Result<()> {
 }
 
 async fn open_bus(
-    socket: &Path,
+    socket: &Address,
     sda: &str,
     scl: &str,
     freq: &str,
@@ -148,7 +148,7 @@ async fn open_bus(
 
 #[allow(clippy::too_many_arguments)]
 async fn transfer(
-    socket: &Path,
+    socket: &Address,
     sda: &str,
     scl: &str,
     addr: &str,
@@ -205,7 +205,7 @@ async fn transfer(
 
 #[allow(clippy::too_many_arguments)]
 async fn fault(
-    socket: &Path,
+    socket: &Address,
     sda: &str,
     scl: &str,
     kind: &str,

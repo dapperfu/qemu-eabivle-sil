@@ -1,10 +1,12 @@
 # can-heartbeats
 
-Multiple controllers share host `vcan0` through the host CAN bridge of `e200-sim`.
+Multiple controllers share host `vcan0` through the host CAN bridge of `e200-sim`:
+SocketCAN on Linux, the vcan-gui broker on Windows.
 
 ## Host prep (outside the harness; requires privilege)
 
-The harness never creates or deletes SocketCAN interfaces.
+The harness never creates or deletes CAN interfaces. On Windows, `vcand` and
+`vcan-gateway` must be running. On Linux:
 
 ```bash
 # on the host, as needed:

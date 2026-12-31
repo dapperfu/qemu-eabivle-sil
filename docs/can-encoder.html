@@ -47,9 +47,10 @@ bit-banging GPIO.</p>
 </table>
 <h2 id="what-it-does">What it does</h2>
 <p>The encoder takes two pads, the controller's CAN TX and CAN RX, and binds
-one Linux SocketCAN interface (<code>can0</code>, <code>vcan0</code>). It stands where the
+one CAN interface of the host (<code>can0</code>, <code>vcan0</code>): SocketCAN on
+Linux, vcan-rs on Windows. It stands where the
 transceiver and the rest of the bus would be:</p>
-<pre><code>SocketCAN interface          CAN encoder                       e200-sim
+<pre><code>Host CAN interface           CAN encoder                       e200-sim
 (can0 / vcan0)
      frame  ───────────►  soft CAN node  ──┐
                           (arbitrates,     ├─ virtual bus ──►  RX pad  (timed DRIVE)
@@ -72,11 +73,18 @@ controller reads its own bits back as it does through a transceiver.</li>
 <p>Classic CAN 2.0A and 2.0B, data and remote frames. No CAN FD. The node
 keeps no error counters: it never goes error-passive or bus-off.</p>
 <h2 id="running-it">Running it</h2>
+<p>On Windows the interfaces are those of vcan-rs: <code>vcand</code> and
+<code>vcan-gateway</code> must be running and the interface started
+(<code>vcanctl start vcan0</code>). The encoder joins it over socketcand on
+<code>127.0.0.1:29537</code>. (<code>e200-sim serve --can</code> uses another program there: the
+vcan-gui broker on <code>127.0.0.1:29536</code>.) Remote frames from
+other vcan-rs programs do not arrive, because socketcand cannot express them;
+those the controller sends do go out. On Linux:</p>
 <pre><code class="language-bash">ip link add dev vcan0 type vcan
 </code></pre>
 <pre><code class="language-bash">ip link set vcan0 up
 </code></pre>
-<pre><code class="language-bash">qemu-eabivle-sil --socket /tmp/sil.sock can bridge \
+<pre><code class="language-bash">qemu-eabivle-sil --socket tcp:127.0.0.1:5744 can bridge \
     --tx PB0 --rx PB1 --interface vcan0 --bitrate 500k
 </code></pre>
 <p><code>--tx</code> and <code>--rx</code> take any name the board has (pad, net,
@@ -216,6 +224,10 @@ encoder has not been run against firmware that bit-bangs CAN.</p>
 <td>SocketCAN port (<code>FramePort</code>)</td>
 </tr>
 <tr>
+<td><code>socketcand</code></td>
+<td>vcan-rs port over socketcand (<code>FramePort</code>)</td>
+</tr>
+<tr>
 <td><code>bridge</code></td>
 <td>Lockstep duplexer on a <code>qsi-client</code> session, with a frame log hook</td>
 </tr>
@@ -227,7 +239,8 @@ encoder has not been run against firmware that bit-bangs CAN.</p>
 </table>
 <h2 id="requirements">Requirements</h2>
 <p>SSS024 (replacing SSS019) admits CAN as pad levels on the SIL socket.
-SRS060 to SRS065 specify the encoder; STD060 to STD065 are their tests.</p>
+SRS060 to SRS065 specify the encoder; STD060 to STD065 are their tests.
+SRS112 and STD112 replace SRS061 for hosts without SocketCAN.</p>
 <footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>

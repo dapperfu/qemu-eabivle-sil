@@ -6,15 +6,14 @@
 use crate::cli::{GenerateCmd, TimingArgs};
 use crate::timing;
 use anyhow::{bail, Result};
-use qsi_client::{Microvolts, Wave, WaveShape};
+use qsi_client::{Address, Microvolts, Wave, WaveShape};
 use qsi_protocol::{high_ns_from_duty, parse_duration_ns, parse_period_ns, Schedule};
 use qsi_signal::{plan_noise, plan_pulse, plan_wave, PulseTrain};
-use std::path::Path;
 
 // Implements: SRS030
 // Implements: SRS032
 // Implements: SRS037
-pub(crate) async fn run(socket: &Path, cmd: GenerateCmd) -> Result<()> {
+pub(crate) async fn run(socket: &Address, cmd: GenerateCmd) -> Result<()> {
     if let GenerateCmd::Drive { events, timing } = cmd {
         return run_drive(socket, events, timing).await;
     }
@@ -176,7 +175,7 @@ impl Plan {
 }
 
 /// Implements: SRS095
-async fn run_drive(socket: &Path, mut events: Vec<String>, timing: TimingArgs) -> Result<()> {
+async fn run_drive(socket: &Address, mut events: Vec<String>, timing: TimingArgs) -> Result<()> {
     if events.is_empty() {
         use std::io::BufRead;
         for line in std::io::stdin().lock().lines() {

@@ -3,19 +3,23 @@
 from __future__ import annotations
 
 import json
+import os
 import socket
 import tempfile
 import threading
 import unittest
 from pathlib import Path
 
-from qemu_sil.client import ServeClient, ServeError, SimClient, configuration_hash
+from qemu_sil.client import (
+    ServeClient,
+    ServeError,
+    SimClient,
+    configuration_hash,
+    connect,
+)
 
 
-def _serve_once(path: Path, replies: dict[str, dict]) -> None:
-    sock = socket.socket(socket.AF_UNIX)
-    sock.bind(str(path))
-    sock.listen(8)
+def _serve_once(sock: socket.socket, replies: dict[str, dict]) -> None:
     sock.settimeout(5.0)
     try:
         while replies:
@@ -36,36 +40,25 @@ def _serve_once(path: Path, replies: dict[str, dict]) -> None:
 
 
 # Purpose: STD105 checks that a Python get through serve returns the sampled value.
-# Rationale: A fake Unix server stands in for serve so the test needs no
+# Rationale: A fake local server stands in for serve so the test needs no
 #   simulator.
 # Assumptions: serve replies with one JSON line per connection.
 # Reference: Req: SRS105, plans/20261224_225301_sil-tools-pytest-suite-gaps.md
 class ServeClientTest(unittest.TestCase):
     """Verifies: SRS105"""
 
-    def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
-        self.path = Path(self.tmp.name) / "serve.sock"
-
-    def tearDown(self) -> None:
-        self.tmp.cleanup()
-
-    def _start(self, replies: dict[str, dict]) -> threading.Thread:
-        thread = threading.Thread(target=_serve_once, args=(self.path, replies), daemon=True)
-        thread.start()
-        for _ in range(50):
-            if self.path.exists():
-                return thread
-            threading.Event().wait(0.02)
-        self.fail("fake serve did not bind")
-        return thread
+    def _start(self, replies: dict[str, dict]) -> str:
+        """Start a fake serve on a free TCP port; its address."""
+        sock = socket.create_server(("127.0.0.1", 0))
+        threading.Thread(target=_serve_once, args=(sock, replies), daemon=True).start()
+        return f"tcp:127.0.0.1:{sock.getsockname()[1]}"
 
     def test_get_returns_serve_value(self) -> None:
         replies = {
             "get": {"ok": True, "t": 10, "id": "J1-2", "value": 1, "uv": 3300000},
         }
-        self._start(replies)
-        got = ServeClient(self.path).get("J1-2")
+        address = self._start(replies)
+        got = ServeClient(address).get("J1-2")
         self.assertEqual(got["value"], 1)
         self.assertEqual(got["id"], "J1-2")
 
@@ -78,8 +71,8 @@ class ServeClientTest(unittest.TestCase):
             "run": {"ok": True, "simulation_time_ns": 100},
             "capture": {"ok": True, "events": [{"t": 1, "id": "J1-2", "value": 0}]},
         }
-        self._start(replies)
-        client = ServeClient(self.path)
+        address = self._start(replies)
+        client = ServeClient(address)
         self.assertTrue(client.drive("J1-2", "high")["ok"])
         self.assertEqual(client.get("J1-2")["value"], 0)
         self.assertTrue(client.release("J1-2")["ok"])
@@ -89,9 +82,29 @@ class ServeClientTest(unittest.TestCase):
 
     def test_error_reply_raises(self) -> None:
         replies = {"get": {"ok": False, "error": "missing pin"}}
-        self._start(replies)
+        address = self._start(replies)
         with self.assertRaises(ServeError):
-            ServeClient(self.path).get("J1-2")
+            ServeClient(address).get("J1-2")
+
+    @unittest.skipUnless(hasattr(socket, "AF_UNIX"), "no Unix sockets here")
+    def test_unix_socket(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "serve.sock"
+            sock = socket.socket(socket.AF_UNIX)
+            sock.bind(str(path))
+            sock.listen(8)
+            replies = {"time": {"ok": True, "simulation_time_ns": 7}}
+            threading.Thread(target=_serve_once, args=(sock, replies), daemon=True).start()
+            self.assertEqual(ServeClient(path).time(), 7)
+
+    def test_bad_addresses_are_named(self) -> None:
+        bad = ["tcp:5744", "tcp:127.0.0.1:", "tcp:127.0.0.1:x"]
+        if os.name == "nt":
+            bad.append("C:/run/serve.sock")
+        for text in bad:
+            with self.assertRaises(ValueError) as raised:
+                connect(text, 1.0)
+            self.assertIn("tcp:HOST:PORT", str(raised.exception))
 
 
 DESCRIBE = {
@@ -107,13 +120,12 @@ DESCRIBE = {
 class _FakeSim(threading.Thread):
     """Answers one session of protocol version 1 and records the requests."""
 
-    def __init__(self, path: Path, stop_at: int | None = None) -> None:
+    def __init__(self, stop_at: int | None = None) -> None:
         super().__init__(daemon=True)
         self.requests: list[dict] = []
         self.stop_at = stop_at
-        self.sock = socket.socket(socket.AF_UNIX)
-        self.sock.bind(str(path))
-        self.sock.listen(1)
+        self.sock = socket.create_server(("127.0.0.1", 0))
+        self.address = f"tcp:127.0.0.1:{self.sock.getsockname()[1]}"
 
     def run(self) -> None:
         conn, _ = self.sock.accept()
@@ -157,17 +169,10 @@ class _FakeSim(threading.Thread):
 class SimClientTest(unittest.TestCase):
     """Verifies: SRS105, SRS131, SRS133"""
 
-    def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
-        self.path = Path(self.tmp.name) / "sim.sock"
-
-    def tearDown(self) -> None:
-        self.tmp.cleanup()
-
     def _open(self, stop_at: int | None = None) -> tuple[_FakeSim, SimClient]:
-        sim = _FakeSim(self.path, stop_at)
+        sim = _FakeSim(stop_at)
         sim.start()
-        client = SimClient(self.path)
+        client = SimClient(sim.address)
         self.addCleanup(client.close)
         client.hello()
         client.describe()

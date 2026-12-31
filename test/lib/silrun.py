@@ -44,6 +44,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -174,11 +175,24 @@ def uart_points(text: str, start_ps: int, baud: int) -> list[tuple[int, str]]:
     return points
 
 
+def announced(log: Path, timeout: float = 30.0) -> str:
+    """The address that the simulator says in its log it listens at."""
+    deadline = time.monotonic() + timeout
+    while True:
+        text = log.read_text(encoding="utf-8", errors="replace")
+        found = re.search(r"^serve: (tcp|unix) (.+)\n", text, re.M)
+        if found:
+            return f"{found[1]}:{found[2]}"
+        if time.monotonic() > deadline:
+            raise ServeError(f"the simulator does not listen: {text.strip()}")
+        time.sleep(0.02)
+
+
 class Session(SimClient):
     """The simulator session of one run."""
 
-    def __init__(self, path: Path, timeout: float = 120.0) -> None:
-        super().__init__(path, timeout, source="silrun")
+    def __init__(self, address: str, timeout: float = 120.0) -> None:
+        super().__init__(address, timeout, source="silrun")
         self.hello()
 
     def pads(self, device: str = "dut") -> dict[str, list[str]]:
@@ -381,7 +395,10 @@ class Run:
 
     def command(self, sim: str, elf: Path, d: Path) -> list[str]:
         """The command line of the simulator for this run."""
-        listen = ["--unix", str(d / "sil"), "--once"]
+        # A Unix socket is private to the user. Windows has none in Python.
+        where = ["--unix", str(d / "sil")] if os.name == "posix" else [
+            "--tcp", "127.0.0.1:0"]
+        listen = [*where, "--once"]
         if self.lin_peer:
             return [sim, "serve", *listen, *self.extra]
         jumpers = ["--jumper", "J175=3-5,4-6"] if self.uart_header else []
@@ -436,7 +453,7 @@ class Run:
                 session.request("CONNECT", net=f"{device}_lin1", endpoints=[tx, rx])
 
     def _drive(self, d: Path, res: Result, steps: list[dict[str, Any]]) -> None:
-        session = Session(d / "sil")
+        session = Session(announced(d / "stderr.txt"))
         try:
             if self.lin_peer:
                 self._two_boards(session)

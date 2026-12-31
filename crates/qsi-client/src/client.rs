@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-//! Unix-socket client for e200-sim.
+//! Client for e200-sim, on TCP or a Unix socket ([`Address`]).
 //!
 //! The simulator advances only when this client tells it to, so every
 //! stimulus and every report has an exact virtual time. Host timers bound
@@ -9,6 +9,7 @@
 //!
 //! Reference: plans/20261231_135615_e200-rs-backend.md, T04
 
+use crate::address::{Address, Stream};
 use crate::inventory::{part_endpoints, Inventory, Ready, ReadyError, ResolveError, Resolved};
 use qsi_protocol::{
     count_from_wire, ns_from_wire, ns_to_wire, request_line, Action, Drive, ErrorCode, FaultKind,
@@ -17,12 +18,9 @@ use qsi_protocol::{
 };
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::io::{Read, Write};
-use std::path::{Path, PathBuf};
 use std::time::Duration;
 use thiserror::Error;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::UnixStream;
 use tracing::{debug, warn};
 
 /// Name under which this client drives endpoints and sets faults. It is
@@ -168,7 +166,7 @@ struct Lamp {
 
 pub struct Client {
     /// `None` only while the client is dropped.
-    stream: Option<UnixStream>,
+    stream: Option<Stream>,
     decoder: LineDecoder,
     decoded: VecDeque<Result<Reply, ProtocolError>>,
     /// Read buffer. It is a field to keep the futures small.
@@ -186,7 +184,7 @@ pub struct Client {
     now_wire: String,
     pending: VecDeque<Observe>,
     event_seq: i64,
-    path: PathBuf,
+    address: Address,
     timeout: Duration,
     server: Option<Value>,
     inventory: Option<Inventory>,
@@ -204,22 +202,21 @@ pub struct Client {
 }
 
 impl Client {
-    pub async fn connect(path: impl AsRef<Path>) -> Result<Self, Error> {
-        Self::connect_timeout(path, Duration::from_secs(5), Duration::from_secs(30)).await
+    pub async fn connect(address: &Address) -> Result<Self, Error> {
+        Self::connect_timeout(address, Duration::from_secs(5), Duration::from_secs(30)).await
     }
 
     /// `connect` bounds the wait for the socket to appear; `timeout` is
     /// the watchdog on a silent simulator. Both are host time and neither
     /// times a stimulus.
     pub async fn connect_timeout(
-        path: impl AsRef<Path>,
+        address: &Address,
         connect: Duration,
         timeout: Duration,
     ) -> Result<Self, Error> {
-        let path = path.as_ref().to_path_buf();
         let deadline = tokio::time::Instant::now() + connect;
         let stream = loop {
-            match UnixStream::connect(&path).await {
+            match address.connect().await {
                 Ok(s) => break s,
                 Err(e) if tokio::time::Instant::now() < deadline => {
                     debug!(error = %e, "waiting for the simulator's socket");
@@ -241,7 +238,7 @@ impl Client {
             now_wire: "0".into(),
             pending: VecDeque::new(),
             event_seq: 0,
-            path,
+            address: address.clone(),
             timeout,
             server: None,
             inventory: None,
@@ -256,8 +253,8 @@ impl Client {
         })
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
+    pub fn address(&self) -> &Address {
+        &self.address
     }
 
     pub fn inventory(&self) -> Option<&Inventory> {
@@ -1096,7 +1093,7 @@ impl Client {
                 Err(_) => return Err(Error::Timeout),
                 Ok(Ok(0)) => return Err(Error::Closed),
                 Ok(Ok(n)) => n,
-                Ok(Err(e)) if e.kind() == std::io::ErrorKind::BrokenPipe => {
+                Ok(Err(e)) if is_hang_up(&e) => {
                     // The reason, such as `busy`, may be there to read.
                     self.out.clear();
                     break;
@@ -1199,11 +1196,8 @@ impl Drop for Client {
 }
 
 impl Client {
-    fn finish(&mut self, stream: UnixStream) -> Result<(), Error> {
-        let mut stream = stream.into_std()?;
-        stream.set_nonblocking(false)?;
-        stream.set_write_timeout(Some(RELEASE_TIMEOUT))?;
-        stream.set_read_timeout(Some(RELEASE_TIMEOUT))?;
+    fn finish(&mut self, stream: Stream) -> Result<(), Error> {
+        let mut stream = stream.into_blocking(RELEASE_TIMEOUT)?;
         let deadline = std::time::Instant::now() + RELEASE_TIMEOUT;
         stream.write_all(&std::mem::take(&mut self.out))?;
         let mut buf = vec![0u8; READ_SIZE];
@@ -1227,6 +1221,13 @@ impl Client {
             self.decoded.extend(replies);
         }
     }
+}
+
+/// A write that failed because the peer left. TCP reports it in other
+/// words than a Unix socket.
+fn is_hang_up(e: &std::io::Error) -> bool {
+    use std::io::ErrorKind::{BrokenPipe, ConnectionAborted, ConnectionReset};
+    matches!(e.kind(), BrokenPipe | ConnectionAborted | ConnectionReset)
 }
 
 /// The `stop` of a run in one line: its reason, then its other members.

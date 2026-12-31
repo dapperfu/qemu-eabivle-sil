@@ -4,7 +4,9 @@
 #
 # rust:         make fmt, make clippy, make check, make release on the MSRV
 #               (1.83) and stable; logs and JUnit uploaded as artifacts.
-# sim-smoke:   make check-sil and check-determinism against an e200-sim.
+# rust-windows: clippy, tests and release build on Windows with stable.
+#               cargo runs directly: the runner may have no GNU make.
+# sim-smoke:    make check-sil and check-determinism against an e200-sim.
 #               They run only when a binary is provided: the repository
 #               variable E200_SIM (a path on the runner chosen by
 #               SIM_SMOKE_RUNNER) or the e200_sim input of a manual run.
@@ -88,6 +90,13 @@ jobs:
         if: success() || failure()
         run: make check 2>&1 | tee logs/test.log
 
+      # An annotation, so that the failing test shows without the log.
+      - name: Name failing tests
+        if: failure()
+        run: |
+          { grep -E '^test .* FAILED$|panicked at' -A 1 logs/test.log || true; } |
+            head -20 | sed 's/^/::error title=make check::/'
+
       - name: make release
         if: success() || failure()
         run: make release 2>&1 | tee logs/release.log
@@ -115,6 +124,36 @@ jobs:
             target/nextest/ci/junit.xml
             Cargo.lock
           if-no-files-found: warn
+
+  rust-windows:
+    name: Rust stable (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: clippy
+        run: >
+          cargo clippy --locked --workspace --all-targets --all-features --
+          -D warnings
+
+      - name: test
+        if: success() || failure()
+        run: cargo test --locked --workspace --all-features
+
+      - name: Python client tests
+        if: success() || failure()
+        working-directory: python
+        run: python -m unittest qemu_sil.test_client
+
+      - name: release
+        if: success() || failure()
+        run: cargo build --locked --workspace --release
 
   sim-smoke:
     name: e200-sim smoke (check-sil)

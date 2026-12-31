@@ -35,7 +35,7 @@
 </tbody>
 </table>
 <p>Each repository builds on its own. The only link between them is the protocol on a Unix
-socket. The checks that need the simulator take its path in <code>E200_SIM</code>. The names
+socket or a local TCP port. The checks that need the simulator take its path in <code>E200_SIM</code>. The names
 of this repository, its crates and its binaries date from the former QEMU backend and are
 kept.</p>
 <h2 id="data-path">Data path</h2>
@@ -48,7 +48,7 @@ e200-sim serve
   board: connectors, nets, LEDs, buttons, potentiometer
       ↕
   SIL protocol version 1, JSON lines
-      ↕  Unix socket
+      ↕  Unix socket or 127.0.0.1
     │
     ▼
 qemu-eabivle-sil (this repository)

@@ -7,12 +7,12 @@ use crate::i2c::{parse_hertz, parse_hex_bytes};
 use anyhow::{bail, Result};
 use clap::Subcommand;
 use qsi_backend_sil::{SilBackend, SilConfig, SilSpi, SpiLines};
+use qsi_client::Address;
 use qsi_hal::{
     BitOrder, ChipSelectPolarity, LabBackend, Nanos, Signal, SignalName, SpiBus, SpiConfig,
     SpiEvent, SpiFault, SpiMode, When,
 };
 use qsi_protocol::parse_duration_ns;
-use std::path::Path;
 
 /// `spi` subcommands.
 #[derive(Debug, Subcommand)]
@@ -79,7 +79,7 @@ pub enum SpiCmd {
 // Implements: SRS016
 // Implements: SRS017
 // Implements: SRS018
-pub async fn run(socket: &Path, cmd: SpiCmd) -> Result<()> {
+pub async fn run(socket: &Address, cmd: SpiCmd) -> Result<()> {
     match cmd {
         SpiCmd::Transfer {
             sck,
@@ -138,7 +138,7 @@ pub async fn run(socket: &Path, cmd: SpiCmd) -> Result<()> {
     }
 }
 
-async fn connect(socket: &Path, quantum: &str) -> Result<SilBackend> {
+async fn connect(socket: &Address, quantum: &str) -> Result<SilBackend> {
     let q = parse_duration_ns(quantum).map_err(anyhow::Error::msg)?;
     if q < 1 {
         bail!("--quantum is at least 1 ns");
@@ -184,7 +184,7 @@ async fn open_spi(
 
 #[allow(clippy::too_many_arguments)]
 async fn transfer(
-    socket: &Path,
+    socket: &Address,
     sck: &str,
     mosi: &str,
     miso: Option<&str>,
@@ -235,7 +235,7 @@ async fn transfer(
 
 #[allow(clippy::too_many_arguments)]
 async fn fault(
-    socket: &Path,
+    socket: &Address,
     sck: &str,
     mosi: &str,
     miso: Option<&str>,

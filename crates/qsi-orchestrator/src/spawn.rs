@@ -3,7 +3,7 @@
 use crate::can_iface::require_socketcan_up;
 use crate::status::{ControllerState, ControllerStatus};
 use crate::OrchestratorError;
-use qsi_client::Client;
+use qsi_client::{Address, Client};
 use qsi_harness::{BusType, HarnessConfig, SimulationMode};
 use qsi_protocol::Hello;
 use std::collections::BTreeMap;
@@ -11,6 +11,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 use tracing::{info, warn};
+
+/// How long a simulator may take to listen.
+const START: Duration = Duration::from_secs(15);
+/// The watchdog on a simulator that has gone silent.
+const REPLY: Duration = Duration::from_secs(30);
 
 /// Runtime directory layout for one harness instance.
 #[derive(Clone, Debug)]
@@ -31,7 +36,7 @@ impl RuntimePaths {
             })
             .collect();
         Self {
-            root: PathBuf::from(format!("/tmp/qemu-harness/{safe}")),
+            root: std::env::temp_dir().join("qemu-harness").join(safe),
         }
     }
 
@@ -39,8 +44,15 @@ impl RuntimePaths {
         self.root.join(id)
     }
 
-    pub fn sil_socket(&self, id: &str) -> PathBuf {
-        self.controller_dir(id).join("sil.sock")
+    /// Where the simulator of a controller is told to listen: a Unix
+    /// socket, private to the user, where the host has them, and any free
+    /// port of 127.0.0.1 elsewhere.
+    pub fn listen(&self, id: &str) -> Address {
+        if cfg!(unix) {
+            Address::Unix(self.controller_dir(id).join("sil.sock"))
+        } else {
+            Address::Tcp("127.0.0.1:0".into())
+        }
     }
 
     /// What the simulator of a controller prints.
@@ -70,11 +82,11 @@ fn can_network(index: u32) -> String {
 ///
 /// Reference: plans/20261231_135615_e200-rs-backend.md, T08
 // Implements: SRS067
-// Implements: SRS121
+// Implements: SRS137
 pub fn build_sim_argv(
     cfg: &HarnessConfig,
     controller_id: &str,
-    sil: &Path,
+    listen: &Address,
 ) -> Result<Vec<String>, OrchestratorError> {
     let c = cfg.controllers.get(controller_id).ok_or_else(|| {
         OrchestratorError::Message(format!("unknown controller `{controller_id}`"))
@@ -84,9 +96,11 @@ pub fn build_sim_argv(
         c.firmware.to_string_lossy().into_owned(),
         "--board".into(),
         c.machine.clone(),
-        "--unix".into(),
-        sil.to_string_lossy().into_owned(),
     ];
+    args.extend(match listen {
+        Address::Tcp(addr) => ["--tcp".into(), addr.clone()],
+        Address::Unix(path) => ["--unix".into(), path.to_string_lossy().into_owned()],
+    });
     for bus in cfg.buses.values() {
         if bus.bus_type != BusType::Socketcan {
             continue;
@@ -110,7 +124,8 @@ pub struct ControllerHandle {
     pub owned: bool,
     pub child: Option<Child>,
     pub client: Option<Client>,
-    pub sil_socket: PathBuf,
+    /// Unknown when the simulator never listened.
+    pub sil: Option<Address>,
     pub state: ControllerState,
     pub detail: Option<String>,
 }
@@ -122,7 +137,7 @@ impl ControllerHandle {
             id: self.id.clone(),
             state: self.state,
             pid,
-            sil_socket: self.sil_socket.clone(),
+            sil: self.sil.clone(),
             owned: self.owned,
             detail: self.detail.clone(),
         }
@@ -155,7 +170,7 @@ impl Orchestrator {
 
     /// Validate SocketCAN buses then start or attach every controller.
     // Implements: SRS066
-    // Implements: SRS121
+    // Implements: SRS137
     pub async fn up(&mut self) -> Result<(), OrchestratorError> {
         for (bus_id, bus) in &self.cfg.buses {
             if bus.bus_type == BusType::Socketcan {
@@ -175,15 +190,15 @@ impl Orchestrator {
                     if let Some(h) = self.controllers.get_mut(&id) {
                         h.mark_failed(e.to_string());
                     } else {
-                        let sil = self.paths.sil_socket(&id);
+                        let sil = self.cfg.controllers[&id].socket.clone();
                         self.controllers.insert(
                             id.clone(),
                             ControllerHandle {
                                 id: id.clone(),
-                                owned: true,
+                                owned: sil.is_none(),
                                 child: None,
                                 client: None,
-                                sil_socket: sil,
+                                sil,
                                 state: ControllerState::Failed,
                                 detail: Some(e.to_string()),
                             },
@@ -205,12 +220,14 @@ impl Orchestrator {
         let dir = self.paths.controller_dir(id);
         std::fs::create_dir_all(&dir)?;
 
-        let (sil, owned, mut child) = if let Some(sock) = &c.socket {
-            (sock.clone(), false, None)
+        let mut child = if c.socket.is_some() {
+            None
         } else {
-            let sil = self.paths.sil_socket(id);
-            let _ = std::fs::remove_file(&sil);
-            let argv = build_sim_argv(&self.cfg, id, &sil)?;
+            let listen = self.paths.listen(id);
+            if let Address::Unix(path) = &listen {
+                let _ = std::fs::remove_file(path);
+            }
+            let argv = build_sim_argv(&self.cfg, id, &listen)?;
             let bin = e200_sim_bin();
             info!(controller = %id, ?bin, ?argv, "starting e200-sim");
             let log = std::fs::File::create(self.paths.log(id))?;
@@ -226,12 +243,12 @@ impl Orchestrator {
                         bin.display()
                     ))
                 })?;
-            (sil, true, Some(child))
+            Some(child)
         };
 
-        let connected = self.greet(&sil, &mut child, &self.paths.log(id)).await;
-        let client = match connected {
-            Ok(client) => client,
+        let connected = self.greet(id, c.socket, &mut child).await;
+        let (sil, client) = match connected {
+            Ok(connected) => connected,
             Err(e) => {
                 if let Some(mut child) = child {
                     let _ = child.kill();
@@ -244,10 +261,10 @@ impl Orchestrator {
             id.to_string(),
             ControllerHandle {
                 id: id.to_string(),
-                owned,
+                owned: child.is_some(),
                 child,
                 client: Some(client),
-                sil_socket: sil,
+                sil: Some(sil),
                 state: ControllerState::Running,
                 detail: None,
             },
@@ -258,11 +275,13 @@ impl Orchestrator {
     /// Connect to a simulator and start the session.
     async fn greet(
         &self,
-        sil: &Path,
+        id: &str,
+        socket: Option<Address>,
         child: &mut Option<Child>,
-        log: &Path,
-    ) -> Result<Client, OrchestratorError> {
-        let mut client = wait_connect_sil(sil, child, log, Duration::from_secs(15)).await?;
+    ) -> Result<(Address, Client), OrchestratorError> {
+        let log = self.paths.log(id);
+        let (sil, mut client) = wait_connect_sil(socket, child, &log).await?;
+        client.set_map_hash(self.cfg.controllers[id].map_hash.clone());
         let base = match self.cfg.simulation.mode {
             SimulationMode::FixedStep => Hello::lockstep(self.cfg.simulation.quantum_ns),
             SimulationMode::Free => Hello::default(),
@@ -278,7 +297,7 @@ impl Orchestrator {
                 ..base
             })
             .await?;
-        Ok(client)
+        Ok((sil, client))
     }
 
     pub fn ps(&self) -> Vec<ControllerStatus> {
@@ -370,24 +389,22 @@ fn on_disconnect(cfg: &HarnessConfig) -> &'static str {
     }
 }
 
+/// Connect to `socket`, or to where the simulator just started says in its
+/// log that it listens. It picks a free port itself, so no other program can
+/// take the port in between.
 async fn wait_connect_sil(
-    path: &Path,
+    socket: Option<Address>,
     child: &mut Option<Child>,
     log: &Path,
-    budget: Duration,
-) -> Result<Client, OrchestratorError> {
+) -> Result<(Address, Client), OrchestratorError> {
     let start = std::time::Instant::now();
-    let once = Duration::from_millis(50);
+    let mut last = String::from("it has not said where it listens");
     loop {
-        match Client::connect_timeout(path, once, Duration::from_secs(30)).await {
-            Ok(c) => return Ok(c),
-            Err(e) if start.elapsed() >= budget => {
-                return Err(OrchestratorError::Message(format!(
-                    "timed out waiting for SIL socket {}: {e}",
-                    path.display()
-                )));
+        if let Some(sil) = socket.clone().or_else(|| announced(log)) {
+            match Client::connect_timeout(&sil, Duration::ZERO, REPLY).await {
+                Ok(client) => return Ok((sil, client)),
+                Err(e) => last = format!("{sil}: {e}"),
             }
-            Err(_) => {}
         }
         if let Some(status) = child.as_mut().and_then(|c| c.try_wait().ok().flatten()) {
             let said = std::fs::read_to_string(log).unwrap_or_default();
@@ -396,7 +413,23 @@ async fn wait_connect_sil(
                 said.trim()
             )));
         }
+        if start.elapsed() >= START {
+            return Err(OrchestratorError::Message(format!(
+                "timed out waiting for e200-sim: {last}"
+            )));
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
     }
+}
+
+/// The address in a line `serve: tcp HOST:PORT` or `serve: unix PATH`.
+fn announced(log: &Path) -> Option<Address> {
+    let text = std::fs::read_to_string(log).ok()?;
+    text.split_inclusive('\n')
+        // The last line can still be in the making.
+        .filter_map(|line| line.strip_suffix('\n'))
+        .filter_map(|line| line.trim_end().strip_prefix("serve: "))
+        .find_map(|at| at.replacen(' ', ":", 1).parse().ok())
 }
 
 #[cfg(test)]
@@ -406,8 +439,8 @@ mod tests {
 
     // Verifies: SRS067
     // Verifies: STD067
-    // Verifies: SRS121
-    // Verifies: STD121
+    // Verifies: SRS137
+    // Verifies: STD137
     #[test]
     fn argv_names_the_firmware_the_board_and_each_can_network() {
         let yaml = r#"
@@ -428,7 +461,7 @@ buses:
 "#;
         let cfg: HarnessConfig = serde_yaml::from_str(yaml).unwrap();
         validate_harness(&cfg).unwrap();
-        let argv = |id| build_sim_argv(&cfg, id, Path::new("/tmp/sil.sock")).unwrap();
+        let argv = |id| build_sim_argv(&cfg, id, &Address::Unix("/tmp/sil.sock".into())).unwrap();
         assert_eq!(
             argv("ecu_a"),
             [
@@ -443,7 +476,32 @@ buses:
             ]
         );
         assert_eq!(argv("ecu_b")[7], "dut.CAN_1=vcan0");
-        assert!(build_sim_argv(&cfg, "ecu_c", Path::new("/tmp/s")).is_err());
+        let tcp = Address::Tcp("127.0.0.1:0".into());
+        let argv = build_sim_argv(&cfg, "ecu_a", &tcp).unwrap();
+        assert_eq!(argv[4..6], ["--tcp", "127.0.0.1:0"]);
+        assert!(build_sim_argv(&cfg, "ecu_c", &tcp).is_err());
+    }
+
+    // Verifies: SRS135
+    // Verifies: STD135
+    #[test]
+    fn the_simulator_says_where_it_listens() {
+        let log = std::env::temp_dir().join(format!("qsi-announced-{}.log", std::process::id()));
+        for (text, address) in [
+            ("", None),
+            ("serve: tcp 127.0.0.1:43", None),
+            (
+                "note\nserve: tcp 127.0.0.1:43501\n",
+                Some("tcp:127.0.0.1:43501"),
+            ),
+            #[cfg(unix)]
+            ("serve: unix /tmp/a b.sock\n", Some("unix:/tmp/a b.sock")),
+        ] {
+            std::fs::write(&log, text).unwrap();
+            let found = announced(&log).map(|a| a.to_string());
+            assert_eq!(found.as_deref(), address, "{text:?}");
+        }
+        std::fs::remove_file(&log).unwrap();
     }
 
     // Verifies: SRS066
@@ -455,7 +513,7 @@ buses:
             owned: true,
             child: None,
             client: None,
-            sil_socket: PathBuf::from("/tmp/a"),
+            sil: None,
             state: ControllerState::Running,
             detail: None,
         };
@@ -488,7 +546,7 @@ controllers:
                 owned: true,
                 child: None,
                 client: None,
-                sil_socket: PathBuf::from("/tmp/a"),
+                sil: None,
                 state: ControllerState::Running,
                 detail: None,
             },
@@ -500,7 +558,7 @@ controllers:
                 owned: true,
                 child: None,
                 client: None,
-                sil_socket: PathBuf::from("/tmp/b"),
+                sil: None,
                 state: ControllerState::Running,
                 detail: None,
             },

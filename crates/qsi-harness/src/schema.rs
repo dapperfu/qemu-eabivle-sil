@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 use crate::endpoint::parse_endpoint;
 use crate::HarnessError;
+use qsi_client::Address;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -26,8 +27,11 @@ pub enum OnContention {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum OnDisconnect {
+    /// Let go of the pins. A lockstep machine also stops, by itself.
     Halt,
+    /// Let go of the pins.
     Release,
+    /// Leave the pins driven as they are.
     Ignore,
 }
 
@@ -92,9 +96,14 @@ pub struct ControllerConfig {
     /// Board for `e200-sim --board`, such as `devkit-mpc5744p`.
     pub machine: String,
     pub firmware: PathBuf,
-    /// Attach to the socket of a running e200-sim instead of spawning.
+    /// Attach to an e200-sim that already listens here (`tcp:HOST:PORT` or
+    /// a Unix socket) instead of starting one.
     #[serde(default)]
-    pub socket: Option<PathBuf>,
+    pub socket: Option<Address>,
+    /// Configuration hash the board must have, as `info` prints it. The
+    /// session is refused when the board has another one.
+    #[serde(default)]
+    pub map_hash: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

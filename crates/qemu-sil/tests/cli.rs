@@ -18,7 +18,7 @@ fn board() -> FakeSim {
 
 fn command(sim: &FakeSim, args: &[&str]) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_qemu-eabivle-sil"));
-    command.arg("--socket").arg(sim.path()).args(args);
+    command.arg("--socket").arg(sim.address()).args(args);
     command
 }
 
@@ -188,8 +188,8 @@ impl Drop for Serve {
     }
 }
 
-// Verifies: SRS128
-// Verifies: STD128
+// Verifies: SRS136
+// Verifies: STD136
 #[test]
 fn serve_shares_one_session() {
     let sim = board();

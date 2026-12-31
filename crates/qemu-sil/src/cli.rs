@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 use clap::{Args, Parser, Subcommand};
+use qsi_client::Address;
 use std::path::PathBuf;
+
+/// Unix sockets are private to the user, so they stay the default where the
+/// host has them.
+#[cfg(unix)]
+const DEFAULT_SOCKET: &str = "/tmp/sil.sock";
+#[cfg(not(unix))]
+const DEFAULT_SOCKET: &str = "tcp:127.0.0.1:5744";
 
 #[derive(Debug, Parser)]
 #[command(
@@ -8,12 +16,14 @@ use std::path::PathBuf;
     about = "Laboratory instrument for the e200 SIL harness",
     long_about = "Talks the SIL protocol, version 1, to e200-sim. Pin names come \
 from the board description of the session. Start the simulator with \
-`e200-sim serve FIRMWARE --board DEVKIT-MPC5744P --unix /tmp/sil.sock`."
+`e200-sim serve FIRMWARE --board DEVKIT-MPC5744P --unix /tmp/sil.sock`, or \
+with `--tcp 127.0.0.1:5744` and use `--socket tcp:127.0.0.1:5744` here."
 )]
 pub struct Cli {
-    /// Unix socket that `e200-sim serve --unix` listens on.
-    #[arg(long, global = true, default_value = "/tmp/sil.sock")]
-    pub socket: PathBuf,
+    /// Where `e200-sim serve` listens: tcp:HOST:PORT for its --tcp, or
+    /// unix:PATH or PATH for its --unix.
+    #[arg(long, global = true, value_name = "ADDRESS", default_value = DEFAULT_SOCKET)]
+    pub socket: Address,
 
     /// Configuration hash the session must have: 16 hex digits, as `info`
     /// prints after "map hash". A simulator with another board, jumper or
@@ -21,9 +31,9 @@ pub struct Cli {
     #[arg(long, global = true, value_parser = parse_map_hash)]
     pub map_hash: Option<String>,
 
-    /// Talk to `serve` on this Unix socket instead of the simulator.
-    #[arg(long, global = true)]
-    pub via: Option<PathBuf>,
+    /// Talk to `serve` at this address instead of the simulator.
+    #[arg(long, global = true, value_name = "ADDRESS")]
+    pub via: Option<Address>,
 
     /// Print one JSON value instead of text.
     #[arg(long, global = true)]
@@ -146,7 +156,7 @@ pub enum WireCmd {
 /// Pin-level CAN: a path beside `e200-sim serve --can`, which carries frames.
 #[derive(Debug, Subcommand)]
 pub enum CanCmd {
-    /// Pass frames both ways between a SocketCAN interface and the TX and
+    /// Pass frames both ways between a CAN interface and the TX and
     /// RX pads of a CAN controller, as bit streams in lockstep.
     Bridge(CanBridgeCmd),
     /// Print the bit stream of one frame (candump spelling, 123#DEADBEEF).
@@ -165,7 +175,8 @@ pub struct CanBridgeCmd {
     /// The controller's RX pad: the encoder drives it.
     #[arg(long)]
     pub rx: String,
-    /// SocketCAN interface to bind (can0, vcan0). It must be up.
+    /// CAN interface of the host (can0, vcan0): SocketCAN on Linux,
+    /// vcan-rs on Windows. It must be up.
     #[arg(long, default_value = "vcan0")]
     pub interface: String,
     /// Nominal bit rate: 500k, 125000, 1M.

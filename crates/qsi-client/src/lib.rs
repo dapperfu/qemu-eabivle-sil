@@ -4,9 +4,11 @@
 //! One connection carries everything: pins, faults, virtual time and
 //! reset. The simulator serves one client at a time.
 
+mod address;
 mod client;
 mod inventory;
 
+pub use address::{Address, Listener, ReadHalf, Stream, WriteHalf};
 pub use client::{Ack, Client, DigitalState, Error, ResetDone, Submitted, WiredNet};
 pub use inventory::{
     Conn, Endpoint, Inventory, Pad, Part, Ready, ReadyError, ResolveError, Resolved, Unsupported,

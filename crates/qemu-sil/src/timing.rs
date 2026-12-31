@@ -7,9 +7,8 @@
 
 use crate::cli::TimingArgs;
 use anyhow::{Context, Result};
-use qsi_client::{Action, Client, Hello, Schedule, Submitted};
+use qsi_client::{Action, Address, Client, Hello, Schedule, Submitted};
 use qsi_protocol::parse_duration_ns;
-use std::path::Path;
 
 /// Default lockstep quantum, 1 ms.
 const DEFAULT_QUANTUM_NS: i64 = 1_000_000;
@@ -38,7 +37,7 @@ pub(crate) fn hello(timing: &TimingArgs) -> Result<Hello> {
     Ok(hello)
 }
 
-pub(crate) async fn connect(socket: &Path, hello: Hello) -> Result<Client> {
+pub(crate) async fn connect(socket: &Address, hello: Hello) -> Result<Client> {
     let mut client = crate::connect_client(socket).await?;
     client.hello(hello).await?;
     Ok(client)

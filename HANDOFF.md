@@ -13,7 +13,7 @@ version 2 and the `READY` inventory.
 - What changed for users is in `docs/compatibility.html`, what was run in
   `docs/status.html`, and what is open in `docs/gaps.html`.
 - The plan is `plans/20261231_135615_e200-rs-backend.md`; the requirements are
-  SRS113 to SRS134.
+  SRS113 to SRS137.
 
 The rest of this file is the hand-off of 2026-12-08, kept as history.
 
@@ -41,7 +41,7 @@ instrument that can later drive the same claims on the real DEVKIT.
 
 1. Build the **same ELF** you would flash (e200 / VLE LLVM fork, or the
    `mpc5744p-hal` Rust HAL).
-2. Boot it in QEMU with the SIL bridge on a Unix socket.
+2. Boot it in QEMU with the SIL bridge on a local socket.
 3. Drive, sample, fault, capture and assert from the host in lockstep
    virtual time.
 4. Reuse the same stimuli and assertions on the board (HIL) later.
@@ -124,7 +124,7 @@ build them):
 
 ### CLI surface
 
-Global: `--socket` (default `/tmp/sil.sock`), optional `--qmp`.
+Global: `--socket` (default `/tmp/sil.sock`, on Windows `tcp:127.0.0.1:5744`), optional `--qmp`.
 
 | Command | Purpose |
 | --- | --- |
@@ -283,9 +283,8 @@ mkdir -p build-e200 && cd build-e200
 ../configure --target-list=ppc-softmmu
 make -j$(nproc)
 
-./qemu-system-ppc \
-  -M devkit-mpc5744p,sil=sil,sil-strict=on \
-  -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
+./qemu-system-e200 \
+  -M devkit-mpc5744p,sil=tcp:127.0.0.1:5744,sil-strict=on \
   -icount shift=4,sleep=off \
   -display none -kernel firmware.elf
 ```
@@ -293,19 +292,19 @@ make -j$(nproc)
 ### Client against a running machine
 
 ```bash
-/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket /tmp/sil.sock info
-/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin list
-/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin set part:SW1 high
-/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
+/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 info
+/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 pin list
+/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 pin set part:SW1 high
+/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 \
     capture --pins led-red,led-green --duration 2s --output run.vcd --lockstep
-/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
+/projects/qemu-eabivle-sil/target/release/qemu-eabivle-sil --socket tcp:127.0.0.1:5744 \
     test run examples/analog_control.yaml --junit results.xml
 ```
 
 Python reference (still in QEMU tree):
 
 ```bash
-scripts/e200_sil.py --socket /tmp/sil.sock --nets plans/devkit-mpc5744p-nets.tsv info
+scripts/e200_sil.py --socket tcp:127.0.0.1:5744 --nets plans/devkit-mpc5744p-nets.tsv info
 make -C tests/e200 check-sil
 ```
 

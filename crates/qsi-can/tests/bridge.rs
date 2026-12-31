@@ -103,7 +103,7 @@ fn frames(texts: &[&str]) -> Vec<CanFrame> {
     texts.iter().map(|t| CanFrame::parse(t).unwrap()).collect()
 }
 
-// Verifies: SRS061
+// Verifies: SRS112
 // Verifies: STD061
 #[tokio::test]
 async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {
@@ -114,7 +114,9 @@ async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {
     let (controller, seen) = Controller::new(timing, from_controller.clone());
     let sim = machine(controller);
 
-    let mut client = Client::connect(sim.path()).await.unwrap();
+    let mut client = Client::connect(&sim.address().parse().unwrap())
+        .await
+        .unwrap();
     client.hello(Hello::lockstep(quantum)).await.unwrap();
     let mut port = Port {
         inbound: from_host.iter().copied().collect(),
@@ -180,7 +182,9 @@ async fn frames_cross_both_ways_between_the_host_port_and_the_pads() {
 async fn a_loop_delay_shorter_than_the_quantum_is_refused() {
     let timing = Timing::new(500_000, 750).unwrap();
     let sim = machine(Controller::new(timing, Vec::new()).0);
-    let mut client = Client::connect(sim.path()).await.unwrap();
+    let mut client = Client::connect(&sim.address().parse().unwrap())
+        .await
+        .unwrap();
     client.hello(Hello::lockstep(500)).await.unwrap();
     let mut port = Port {
         inbound: VecDeque::new(),

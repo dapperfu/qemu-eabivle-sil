@@ -231,6 +231,22 @@ RELATIONS:
   VALUE: SSS024
 
 [REQUIREMENT]
+UID: SRS112
+STATUS: Draft
+TITLE: CAN frames cross between the host interface and the pads
+STATEMENT: >>>
+The CAN encoder shall pass frames both ways between a CAN interface of the host and a controller's TX and RX pads: a frame read from the interface shall be driven on the RX pad as its bit stream with timed DRIVEs, and a frame decoded from the TX pad with a good CRC shall be acknowledged in its ACK slot and written to the interface. The interface shall be a SocketCAN interface on Linux and a vcan-rs interface, joined over socketcand, on other hosts.
+<<<
+COMMENT: >>>
+Replaces SRS061, which named Linux SocketCAN only. Acceptance: every frame queued on the host side is received by the controller and every frame the controller sends reaches the host side, with no bus error; a vcan-rs interface that is stopped or does not exist is refused with an error that names it. socketcand has no text for a received remote frame, so on vcan-rs remote frames pass from the controller to the interface only.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS061
+- TYPE: Parent
+  VALUE: SSS024
+
+[REQUIREMENT]
 UID: SRS062
 STATUS: Draft
 TITLE: CAN arbitration and error signalling
@@ -1330,6 +1346,36 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SSS051
 
+[REQUIREMENT]
+UID: SRS109
+STATUS: Draft
+TITLE: Same connection on Linux and Windows
+STATEMENT: >>>
+The client shall reach the SIL and QMP at an address given as ``tcp:HOST:PORT`` on every host, and as ``unix:PATH`` or a bare path on hosts that have Unix sockets.
+<<<
+COMMENT: >>>
+Acceptance: a session runs over ``tcp:127.0.0.1:PORT`` on Linux and Windows, and over a Unix socket on Linux; a Unix path given on Windows is refused with an error that names ``tcp:HOST:PORT``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SSS007
+
+[REQUIREMENT]
+UID: SRS110
+STATUS: Draft
+TITLE: Serve on a local address
+STATEMENT: >>>
+``qemu-eabivle-sil serve`` shall keep one HELLO session to QEMU and accept JSON-RPC ``drive``, ``get``, ``capture``, ``release``, ``time`` and ``run`` from more than one client at the address of ``--listen``; it shall refuse a TCP address that is not a loopback address; CLI ``--via`` shall send those operations through serve.
+<<<
+COMMENT: >>>
+Replaces SRS094, which named Unix clients. Acceptance: while serve holds a drive, a second client ``get`` succeeds; ``--listen tcp:0.0.0.0:0`` fails with an error.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS094
+- TYPE: Parent
+  VALUE: SSS046
+
 [[/SECTION]]
 
 [[SECTION]]
@@ -1398,6 +1444,54 @@ RELATIONS:
   VALUE: SRS027
 - TYPE: Parent
   VALUE: SSS052
+
+[REQUIREMENT]
+UID: SRS135
+STATUS: Draft
+TITLE: Simulator address on Linux and Windows
+STATEMENT: >>>
+The client shall reach the simulator at an address given as ``tcp:HOST:PORT`` on every host, and as ``unix:PATH`` or a bare path on hosts that have Unix sockets.
+<<<
+COMMENT: >>>
+Replaces SRS109, which also named QMP. Acceptance: a session runs over ``tcp:127.0.0.1:PORT`` and, on hosts that have them, over a Unix socket; a Unix path given on Windows is refused with an error that names ``tcp:HOST:PORT``; the orchestrator connects to the address that ``e200-sim serve`` announces.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS109
+- TYPE: Parent
+  VALUE: SSS007
+
+[REQUIREMENT]
+UID: SRS136
+STATUS: Draft
+TITLE: Serve one simulator session on a local address
+STATEMENT: >>>
+``qemu-eabivle-sil serve`` shall keep one session to the simulator and accept JSON-RPC ``drive``, ``get``, ``capture``, ``release``, ``time`` and ``run`` from more than one client at the address of ``--listen``; it shall refuse a TCP address that is not a loopback address; CLI ``--via`` shall send those operations through serve.
+<<<
+COMMENT: >>>
+Replaces SRS128, which named Unix clients, and with it SRS110, which named QEMU. Acceptance: while serve holds a drive, a second client ``get`` succeeds; ``--listen tcp:0.0.0.0:0`` fails with an error.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS128
+- TYPE: Parent
+  VALUE: SSS046
+
+[REQUIREMENT]
+UID: SRS137
+STATUS: Draft
+TITLE: CAN by host interface name through the simulator
+STATEMENT: >>>
+When a harness bus is ``type: socketcan``, the orchestrator shall pass the named host interface to ``e200-sim serve`` with ``--can``, and shall not create or delete the interface. On Linux it shall first require the interface to exist and be up; elsewhere it shall report the error the simulator gives for an interface it cannot join.
+<<<
+COMMENT: >>>
+Replaces SRS121, which required the check on every host, and with it SRS111, which named QEMU. Acceptance: each socketcan endpoint gives one ``--can dut.CANn=IFACE``; on Linux a missing or down interface fails ``up`` with a clear error.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS121
+- TYPE: Parent
+  VALUE: SSS032
 
 [REQUIREMENT]
 UID: SRS113
@@ -1541,7 +1635,7 @@ Acceptance: argument test: each socketcan endpoint gives one ``--can dut.CANn=IF
 <<<
 RELATIONS:
 - TYPE: Parent
-  VALUE: SRS073
+  VALUE: SRS111
 - TYPE: Parent
   VALUE: SSS032
 
@@ -1649,7 +1743,7 @@ Acceptance: while serve holds a drive, a second client ``get`` succeeds.
 <<<
 RELATIONS:
 - TYPE: Parent
-  VALUE: SRS094
+  VALUE: SRS110
 - TYPE: Parent
   VALUE: SSS046
 
@@ -1799,6 +1893,22 @@ COMMENT: >>>
 Acceptance: missing or down interface fails ``up`` with a clear error; existing up ``vcan0`` is accepted without ``ip link add``.
 <<<
 RELATIONS:
+- TYPE: Parent
+  VALUE: SSS032
+
+[REQUIREMENT]
+UID: SRS111
+STATUS: Draft
+TITLE: CAN by the name of the host interface
+STATEMENT: >>>
+When a harness bus is ``type: socketcan``, the orchestrator shall start QEMU with the machine property ``canbusN`` set to the named host interface, and shall not create or delete the interface. On Linux it shall first require the interface to exist and be up; elsewhere it shall report the error QEMU gives for an interface it cannot join.
+<<<
+COMMENT: >>>
+Replaces SRS073, which required SocketCAN backend arguments. Acceptance: on Linux a missing or down interface fails ``up`` with a clear error; on Windows ``up`` joins a vcan-rs channel, and a channel that does not exist fails with an error that names it.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS073
 - TYPE: Parent
   VALUE: SSS032
 

@@ -1233,6 +1233,34 @@ RELATIONS:
 - TYPE: Parent
   VALUE: SRS108
 
+[REQUIREMENT]
+UID: STD109
+STATUS: Draft
+TITLE: The client over both kinds of address
+STATEMENT: >>>
+A client and a listener shall exchange lines over a loopback TCP port, and over a Unix socket where the host has them; a malformed address, or a Unix path on a host without Unix sockets, shall fail with an error that names the accepted form.
+<<<
+COMMENT: >>>
+Level: component: client against a scripted bridge peer on a loopback TCP port.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS109
+
+[REQUIREMENT]
+UID: STD110
+STATUS: Draft
+TITLE: Serve listens on loopback only
+STATEMENT: >>>
+Binding a listener to a TCP address other than a loopback address shall fail, and two clients of one ``serve`` shall see the same held drive.
+<<<
+COMMENT: >>>
+Level: component for the address; smoke against QEMU for the held drive.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS110
+
 [[/SECTION]]
 
 [[SECTION]]
@@ -1293,6 +1321,58 @@ Level: component with the fake simulator.
 RELATIONS:
 - TYPE: Parent
   VALUE: SRS134
+
+[REQUIREMENT]
+UID: STD135
+STATUS: Draft
+TITLE: The client over both kinds of address
+STATEMENT: >>>
+A client and a listener shall exchange lines over a loopback TCP port, and over a Unix socket where the host has them; a malformed address, or a Unix path on a host without Unix sockets, shall fail with an error that names the accepted form; the address shall be read from the line in which the simulator announces it, and not from an unfinished line.
+<<<
+COMMENT: >>>
+Level: component: client against a stand-in for the simulator on a loopback TCP port.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: STD109
+- TYPE: Parent
+  VALUE: SRS135
+
+[REQUIREMENT]
+UID: STD136
+STATUS: Draft
+TITLE: Serve listens on loopback only
+STATEMENT: >>>
+Binding a listener to a TCP address other than a loopback address shall fail, and two clients of one ``serve`` shall see the same held drive.
+<<<
+COMMENT: >>>
+Level: component with the stand-in for the simulator.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: STD110
+- TYPE: Parent
+  VALUE: STD128
+- TYPE: Parent
+  VALUE: SRS136
+
+[REQUIREMENT]
+UID: STD137
+STATUS: Draft
+TITLE: CAN interface name reaches the simulator
+STATEMENT: >>>
+The simulator arguments of a controller with a ``socketcan`` bus shall contain one ``--can dut.CANn=IFACE`` per endpoint, and on Linux a missing interface shall fail before the simulator starts.
+<<<
+COMMENT: >>>
+Level: component.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: STD111
+- TYPE: Parent
+  VALUE: STD121
+- TYPE: Parent
+  VALUE: SRS137
 
 [REQUIREMENT]
 UID: STD113
@@ -1650,6 +1730,20 @@ RELATIONS:
   VALUE: SRS061
 
 [REQUIREMENT]
+UID: STD112
+STATUS: Draft
+TITLE: CAN frames cross a socketcand connection
+STATEMENT: >>>
+Against a scripted socketcand server, standard, extended and empty frames shall cross in both directions, a bus quiet for longer than the opening timeout shall not end the connection, and a refused or stopped interface shall be named in the error.
+<<<
+COMMENT: >>>
+Level: component: ``cargo test -p qsi-can``.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS112
+
+[REQUIREMENT]
 UID: STD062
 STATUS: Draft
 TITLE: Arbitration order and missing acknowledgement
@@ -1821,6 +1915,20 @@ Level: unit: ``cargo test -p qsi-orchestrator``.
 RELATIONS:
 - TYPE: Parent
   VALUE: SRS073
+
+[REQUIREMENT]
+UID: STD111
+STATUS: Draft
+TITLE: CAN interface name reaches the machine
+STATEMENT: >>>
+The QEMU arguments of a controller with a ``socketcan`` bus shall contain ``canbusN`` with the interface name, and on Linux a missing interface shall fail before QEMU starts.
+<<<
+COMMENT: >>>
+Level: component.
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: SRS111
 
 [REQUIREMENT]
 UID: STD074

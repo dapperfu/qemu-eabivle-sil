@@ -31,7 +31,8 @@ authority is <a href="https://github.com/dapperfu/e200-rs/blob/c6587749390f79b8f
 file disagree, that file is correct. <a href="compatibility.html">Compatibility</a>
 lists the simulator revisions that were checked.</p>
 <h2 id="transport">Transport</h2>
-<p>One Unix socket, opened by <code>e200-sim serve --unix PATH</code>. It carries
+<p>One Unix socket or local TCP port, opened by <code>e200-sim serve --unix PATH</code> or
+<code>--tcp 127.0.0.1:PORT</code>. It carries
 everything: pins, faults, runs, state and reset. The simulator serves one client at a time.
 <a href="#serve"><code>serve</code></a> shares a session between several.</p>
 <h2 id="framing">Framing</h2>

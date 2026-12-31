@@ -77,7 +77,7 @@ impl Transceiver {
     /// to then must have reached through [`Self::tx_edge`]. RX pad edges
     /// are appended to `rx` in bus time, each later than the previous
     /// `until`; the caller adds its loop delay.
-    // Implements: SRS061
+    // Implements: SRS112
     pub fn advance(&mut self, until: i64, rx: &mut Vec<Edge>, events: &mut Vec<NodeEvent>) {
         if until <= self.horizon {
             return;
@@ -206,7 +206,7 @@ mod tests {
         "321#R4",
     ];
 
-    // Verifies: SRS061
+    // Verifies: SRS112
     #[test]
     fn host_frames_reach_the_controller_on_the_rx_pad() {
         let mut bench = Bench::new(config(), config(), true);
@@ -222,7 +222,7 @@ mod tests {
         assert_eq!(bench.xcvr.backlog(), 0);
     }
 
-    // Verifies: SRS061
+    // Verifies: SRS112
     #[test]
     fn controller_frames_on_the_tx_pad_reach_the_host_and_are_acknowledged() {
         let mut bench = Bench::new(config(), config(), true);

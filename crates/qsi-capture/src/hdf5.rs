@@ -284,13 +284,10 @@ pub fn write_hdf5(
                 resample_channel(ch, &grid, &mut report, interval),
             );
         }
-        let hz = opts.sample_rate_hz.map(|h| h as f64).or_else(|| {
-            if interval > 0 {
-                Some(1_000_000_000.0 / interval as f64)
-            } else {
-                None
-            }
-        });
+        let hz = opts
+            .sample_rate_hz
+            .map(|h| h as f64)
+            .or_else(|| (interval > 0).then_some(1_000_000_000.0 / interval as f64));
         (Hdf5TimeMode::Uniform, hz, resampled, grid)
     } else {
         let mut union: BTreeSet<i64> = BTreeSet::new();

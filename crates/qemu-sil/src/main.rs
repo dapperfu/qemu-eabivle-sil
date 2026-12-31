@@ -23,9 +23,8 @@ use anyhow::{bail, Context, Result};
 use clap::Parser;
 use cli::{Cli, Command, WireCmd};
 use qsi_backend_sil::{SilBackend, SilConfig};
-use qsi_client::{Client, DigitalState, Hello, Microvolts};
+use qsi_client::{Address, Client, DigitalState, Hello, Microvolts};
 use qsi_hal::{AnalogIo, DigitalDrive, DigitalIo, DigitalLevel, LabBackend, SignalName, When};
-use std::path::Path;
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -56,10 +55,10 @@ pub(crate) fn map_hash() -> Option<String> {
 
 /// Connect to the simulator with the expected configuration hash set.
 // Implements: SRS134
-pub(crate) async fn connect_client(socket: &Path) -> Result<Client> {
+pub(crate) async fn connect_client(socket: &Address) -> Result<Client> {
     let mut client = Client::connect(socket)
         .await
-        .with_context(|| format!("connect {}", socket.display()))?;
+        .with_context(|| format!("connect {}", socket))?;
     client.set_map_hash(map_hash());
     Ok(client)
 }
@@ -82,8 +81,8 @@ async fn run() -> Result<i32> {
         .init();
 
     match cli.cmd {
-        Command::Pin(cmd) => pin_cmd(&cli.socket, cli.via.as_deref(), cmd).await?,
-        Command::Analog(cmd) => analog_cmd(&cli.socket, cli.via.as_deref(), cmd).await?,
+        Command::Pin(cmd) => pin_cmd(&cli.socket, cli.via.as_ref(), cmd).await?,
+        Command::Analog(cmd) => analog_cmd(&cli.socket, cli.via.as_ref(), cmd).await?,
         Command::Fault(cmd) => fault::run(&cli.socket, cmd).await?,
         Command::Capture(cmd) => capture::run(&cli.socket, cmd).await?,
         Command::Generate(cmd) => generate::run(&cli.socket, cmd).await?,
@@ -116,7 +115,7 @@ async fn run() -> Result<i32> {
 
 /// Join two pads, list the joined ones or separate them.
 // Implements: SRS116
-async fn wire_cmd(socket: &Path, cmd: WireCmd) -> Result<()> {
+async fn wire_cmd(socket: &Address, cmd: WireCmd) -> Result<()> {
     let mut client = connect_hello(socket, unwatched()).await?;
     match cmd {
         WireCmd::Add { from, to, delay } => {
@@ -147,7 +146,7 @@ async fn wire_cmd(socket: &Path, cmd: WireCmd) -> Result<()> {
 
 /// Print `simulation_time_ns`. Nothing advances.
 // Implements: SRS117
-async fn time_cmd(socket: &Path) -> Result<()> {
+async fn time_cmd(socket: &Address) -> Result<()> {
     let client = connect_hello(socket, unwatched()).await?;
     let t = client.now();
     if json_out() {
@@ -161,7 +160,7 @@ async fn time_cmd(socket: &Path) -> Result<()> {
 /// Advance virtual time by exactly `duration`.
 // Implements: SRS117
 async fn run_cmd(
-    socket: &Path,
+    socket: &Address,
     duration: &str,
     lockstep: bool,
     quantum: Option<&str>,
@@ -194,7 +193,7 @@ async fn run_cmd(
 
 /// State and reset of the device over the SIL connection.
 // Implements: SRS115
-async fn sim_cmd(socket: &Path, cmd: cli::SimCmd) -> Result<()> {
+async fn sim_cmd(socket: &Address, cmd: cli::SimCmd) -> Result<()> {
     let mut client = connect_hello(socket, unwatched()).await?;
     match cmd {
         cli::SimCmd::Status => {
@@ -218,7 +217,7 @@ async fn sim_cmd(socket: &Path, cmd: cli::SimCmd) -> Result<()> {
     Ok(())
 }
 
-async fn connect_hello(socket: &Path, hello: Hello) -> Result<Client> {
+async fn connect_hello(socket: &Address, hello: Hello) -> Result<Client> {
     let mut client = connect_client(socket).await?;
     client.hello(hello).await?;
     Ok(client)
@@ -283,7 +282,7 @@ fn digital_drive(state: DigitalState) -> DigitalDrive {
 // Implements: SRS130
 // Implements: SRS003
 // Implements: SRS006
-async fn pin_cmd(socket: &Path, via: Option<&Path>, cmd: cli::PinCmd) -> Result<()> {
+async fn pin_cmd(socket: &Address, via: Option<&Address>, cmd: cli::PinCmd) -> Result<()> {
     if let Some(via) = via {
         return pin_via(via, cmd).await;
     }
@@ -428,7 +427,7 @@ async fn pin_cmd(socket: &Path, via: Option<&Path>, cmd: cli::PinCmd) -> Result<
     Ok(())
 }
 
-async fn pin_via(via: &Path, cmd: cli::PinCmd) -> Result<()> {
+async fn pin_via(via: &Address, cmd: cli::PinCmd) -> Result<()> {
     match cmd {
         cli::PinCmd::Get { pin } => {
             let reply = serve::call(via, serde_json::json!({"op": "get", "pin": pin})).await?;
@@ -469,7 +468,7 @@ async fn pin_via(via: &Path, cmd: cli::PinCmd) -> Result<()> {
 
 /// Analog set/get through the laboratory HAL.
 // Implements: SRS038
-async fn analog_cmd(socket: &Path, via: Option<&Path>, cmd: cli::AnalogCmd) -> Result<()> {
+async fn analog_cmd(socket: &Address, via: Option<&Address>, cmd: cli::AnalogCmd) -> Result<()> {
     if let Some(via) = via {
         match cmd {
             cli::AnalogCmd::Get { pin } => {
@@ -565,7 +564,7 @@ pub(crate) fn parse_bitrate(text: &str) -> Result<u32> {
     Ok(rate as u32)
 }
 
-async fn can_cmd(socket: &Path, cmd: cli::CanCmd) -> Result<()> {
+async fn can_cmd(socket: &Address, cmd: cli::CanCmd) -> Result<()> {
     match cmd {
         cli::CanCmd::Encode { frame, bitrate } => {
             let frame = qsi_can::CanFrame::parse(&frame)?;
@@ -613,13 +612,7 @@ fn write_can_log(
     )
 }
 
-#[cfg(not(target_os = "linux"))]
-async fn can_bridge_cmd(_socket: &Path, _cmd: cli::CanBridgeCmd) -> Result<()> {
-    bail!("can bridge binds SocketCAN, which only Linux has")
-}
-
-#[cfg(target_os = "linux")]
-async fn can_bridge_cmd(socket: &Path, cmd: cli::CanBridgeCmd) -> Result<()> {
+async fn can_bridge_cmd(socket: &Address, cmd: cli::CanBridgeCmd) -> Result<()> {
     let timing = qsi_can::Timing::new(
         parse_bitrate(&cmd.bitrate)?,
         (cmd.sample_point * 10.0).round() as u32,
@@ -650,8 +643,8 @@ async fn can_bridge_cmd(socket: &Path, cmd: cli::CanBridgeCmd) -> Result<()> {
         duration_ns: duration(&cmd.duration)?,
     };
 
-    let mut port = qsi_can::SocketCanPort::open(&cmd.interface)
-        .with_context(|| format!("bind SocketCAN interface {}", cmd.interface))?;
+    let mut port = qsi_can::HostPort::open(&cmd.interface)
+        .with_context(|| format!("join CAN interface {}", cmd.interface))?;
     let hello = Hello {
         watch: Some(vec![cfg.tx_pin.clone()]),
         ..Hello::lockstep(quantum)

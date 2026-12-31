@@ -184,7 +184,8 @@ real socket:</p>
 </tbody>
 </table>
 <p>The results are in <code>$(SIL_ARTIFACTS)/junit.xml</code>, with the simulator's log and
-version and each command's output. The socket is created in a short
+version and each command's output. On Windows the simulator listens on a free port of
+<code>127.0.0.1</code>; <code>SIL_TCP=1</code> does the same elsewhere. Otherwise the socket is created in a short
 <code>mktemp -d /tmp/qsil.XXXXXX</code> directory, because Unix socket paths must be shorter
 than 108 bytes.</p>
 <h3 id="phase-18-check-targets">Phase 18 check targets</h3>

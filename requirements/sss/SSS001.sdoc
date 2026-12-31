@@ -753,7 +753,7 @@ TITLE: System external interface requirements
 
 [TEXT]
 STATEMENT: >>>
-The client and QEMU interface is the SIL protocol of SSS007 on a Unix socket chardev. Machine lifecycle uses a separate QMP socket (SSS001). UART, CAN and network use QEMU's own backends (SSS019).
+The interface between the client and ``e200-sim`` is the SIL protocol of SSS007 on a local TCP port or a Unix socket. It also carries the machine lifecycle (SSS001). CAN uses the simulator's own host bridge (SSS019).
 <<<
 
 [[/SECTION]]
@@ -803,7 +803,7 @@ TITLE: Security and privacy requirements
 
 [TEXT]
 STATEMENT: >>>
-None. The SIL socket and QMP socket are local Unix sockets protected by file permissions.
+The SIL has no authentication. As a Unix socket, the default on hosts that have them, it is protected by file permissions. As a TCP port of 127.0.0.1 it is open to every user and program on the computer; the software never listens on another address.
 <<<
 
 [[/SECTION]]

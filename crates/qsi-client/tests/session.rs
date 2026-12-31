@@ -26,9 +26,13 @@ fn board() -> Config {
 }
 
 async fn connect(sim: &FakeSim) -> Client {
-    Client::connect_timeout(sim.path(), Duration::from_secs(5), Duration::from_secs(10))
-        .await
-        .unwrap()
+    Client::connect_timeout(
+        &sim.address().parse().unwrap(),
+        Duration::from_secs(5),
+        Duration::from_secs(10),
+    )
+    .await
+    .unwrap()
 }
 
 async fn session(sim: &FakeSim, hello: Hello) -> Client {

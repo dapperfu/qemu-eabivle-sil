@@ -37,7 +37,7 @@
 <p>No capability is reference-validated or hardware-correlated yet.
 See <a href="gaps.html">Gaps</a> for open work.</p>
 <h2 id="cli-commands">CLI commands</h2>
-<p>Global options: <code>--socket</code> (default <code>/tmp/sil.sock</code>), <code>--map-hash</code> (refuse a board with another <a href="protocol.html#map-hash">configuration hash</a>), <code>--via</code> (go through <code>serve</code>) and <code>--json</code>.</p>
+<p>Global options: <code>--socket</code> (<code>tcp:HOST:PORT</code> or a Unix socket; default <code>/tmp/sil.sock</code>, on Windows <code>tcp:127.0.0.1:5744</code>), <code>--map-hash</code> (refuse a board with another <a href="protocol.html#map-hash">configuration hash</a>), <code>--via</code> (go through <code>serve</code>) and <code>--json</code>.</p>
 <table>
 <thead>
 <tr>
@@ -124,7 +124,7 @@ See <a href="gaps.html">Gaps</a> for open work.</p>
 <td><code>can encode/bridge</code></td>
 <td>yes</td>
 <td>unit</td>
-<td>For CAN that firmware makes on the pads. FlexCAN is not on the pads of <code>e200-sim</code>: use <code>serve --can</code> (<a href="can-encoder.html">CAN encoder</a>)</td>
+<td>SocketCAN on Linux, vcan-rs on Windows. For CAN that firmware makes on the pads. FlexCAN is not on the pads of <code>e200-sim</code>: use <code>serve --can</code> (<a href="can-encoder.html">CAN encoder</a>)</td>
 </tr>
 <tr>
 <td><code>sim status/reset</code></td>

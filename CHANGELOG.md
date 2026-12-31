@@ -16,7 +16,11 @@ were; those trees still carry crate version 0.1.0.
   changed command and name.
 - `make check-sil`, `make check-determinism`, `Makefile.include`, the harness
   and CI take the simulator from `E200_SIM` (was `QEMU_BIN`).
-- Python: `BridgeClient` is now `SimClient`.
+- Python: `BridgeClient` is now `SimClient`. `path` of it and of
+  `ServeClient` is now `address`.
+- In Rust, connections take a `qsi_client::Address`.
+- `qemu-harness` keeps its files in the temporary folder.
+- `serve` no longer replaces a file that is not a socket.
 - `--map-hash` checks a hash of the board, jumpers and environment. The values
   differ from those of QEMU.
 - The peripheral pages come from the simulator's own list, through
@@ -25,6 +29,14 @@ were; those trees still carry crate version 0.1.0.
 ### Added
 
 - `sim status` and `sim reset`.
+- Windows support. `--socket`, `--via` and `serve --listen` take
+  `tcp:HOST:PORT` on every host, and `unix:PATH` or a path where the host
+  has Unix sockets. The Linux defaults are unchanged; on Windows they are
+  `tcp:127.0.0.1:5744` for `--socket` and `tcp:127.0.0.1:5745` for `serve`.
+- `controllers.<id>.map_hash` in a harness file.
+- A Windows job in CI.
+- `can bridge` on Windows, through the socketcand server of vcan-rs
+  (`vcan-gateway`). A stopped interface is refused.
 
 ### Removed
 

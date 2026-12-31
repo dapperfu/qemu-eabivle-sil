@@ -53,7 +53,10 @@ endif
 
 # Cargo package (crate) that owns the CLI, and the binary it produces.
 CLI_PACKAGE := qemu-sil
-BIN_NAME := qemu-eabivle-sil
+ifeq ($(OS),Windows_NT)
+EXE := .exe
+endif
+BIN_NAME := qemu-eabivle-sil$(EXE)
 SIL_BIN ?= $(CARGO_TARGET_DIR)/$(PROFILE)/$(BIN_NAME)
 BIN := $(SIL_BIN)
 
@@ -224,7 +227,9 @@ fmt-fix:
 #   run-exact              run --for advances by exactly that time
 #   sim-reset              the device resets, virtual time goes on
 # The socket lives in a short mktemp directory (Unix socket paths must be
-# under 108 bytes). Results: $(SIL_ARTIFACTS)/junit.xml plus logs.
+# under 108 bytes); on Windows it is a port of 127.0.0.1. There, run it from
+# an MSYS2 or Git Bash shell. SIL_TCP=1 takes the port on every host.
+# Results: $(SIL_ARTIFACTS)/junit.xml plus logs.
 # SIL_BIN given on the command line or environment is used as is;
 # otherwise the CLI is built first.
 SIL_ELF ?= $(DET_ELF)
@@ -248,7 +253,8 @@ check-sil: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
 	  echo "check-sil: missing dependency: timeout (GNU coreutils)" >&2; \
 	  exit $(SIL_EXIT_MISSING); }; \
 	art='$(SIL_ARTIFACTS)'; rm -rf "$${art:?}"; mkdir -p "$$art"; \
-	run=$$(mktemp -d /tmp/qsil.XXXXXX); spid=; \
+	run=$$(mktemp -d /tmp/qsil.XXXXXX); spid=; sil_addr=; \
+	. "$(SIL_SRC)/tools/sockets.sh"; sil_listen "$$run"; \
 	trap 'if [ -n "$$spid" ]; then kill $$spid 2>/dev/null; fi; rm -rf "$${run:?}"' EXIT; \
 	pass=0; nfail=0; : >"$$art/cases.xml"; \
 	tc() { \
@@ -266,15 +272,15 @@ check-sil: $(if $(filter file,$(origin SIL_BIN)),qemu-sil)
 	  rm -f "$$art/cases.xml"; \
 	  echo "check-sil: $$pass passed, $$nfail failed; artifacts in $$art"; \
 	  [ "$$nfail" -eq 0 ]; exit $$?; }; \
-	sil() { timeout $(SIL_TIMEOUT) "$(SIL_BIN)" --socket "$$run/sil.sock" "$$@"; }; \
+	sil() { timeout $(SIL_TIMEOUT) "$(SIL_BIN)" --socket "$$sil_addr" "$$@"; }; \
 	now() { sil time | sed -n 's/^simulation_time_ns //p'; }; \
 	"$(E200_SIM)" --version >"$$art/e200-sim-version.txt" 2>&1; \
 	timeout $$(($(SIL_TIMEOUT) * 4)) "$(E200_SIM)" serve "$(SIL_ELF)" \
-	  --board $(SIL_BOARD) --unix "$$run/sil.sock" \
+	  --board $(SIL_BOARD) $$sil_flag "$$sil_at" \
 	  </dev/null >"$$art/e200-sim.log" 2>&1 & spid=$$!; \
 	n=0; up=0; \
 	while kill -0 $$spid 2>/dev/null && [ $$n -lt $$(($(SIL_TIMEOUT) * 10)) ]; do \
-	  if [ -S "$$run/sil.sock" ]; then up=1; break; fi; \
+	  if sil_addr=$$(sil_announced "$$art/e200-sim.log"); then up=1; break; fi; \
 	  n=$$((n + 1)); sleep 0.1; \
 	done; \
 	if [ $$up -ne 1 ]; then \

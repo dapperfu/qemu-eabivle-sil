@@ -2,7 +2,7 @@
 
 //! A stand-in for e200-sim, for tests only.
 //!
-//! It serves the SIL protocol, version 1, on a Unix socket: the
+//! It serves the SIL protocol, version 1, on a port of 127.0.0.1: the
 //! operations this workspace uses, with the reply shapes of e200-sim and
 //! its refusal of unknown members. It executes no firmware. A test gives
 //! it the pads of a board and [`Model`]s that drive them in virtual time.
@@ -11,10 +11,9 @@
 
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{Shutdown, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
@@ -717,23 +716,10 @@ fn source(drive: &Value) -> Done<Source> {
 /// A running stand-in. It serves one client after another and ends when
 /// it is dropped.
 pub struct FakeSim {
-    path: PathBuf,
+    address: String,
     log: Arc<Mutex<Vec<String>>>,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
-}
-
-static NEXT: AtomicUsize = AtomicUsize::new(0);
-
-fn socket() -> (PathBuf, UnixListener) {
-    let path = std::env::temp_dir().join(format!(
-        "qsi-fake-{}-{}.sock",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::SeqCst)
-    ));
-    let _ = std::fs::remove_file(&path);
-    let listener = UnixListener::bind(&path).expect("bind the socket of the stand-in");
-    (path, listener)
 }
 
 impl FakeSim {
@@ -752,7 +738,8 @@ impl FakeSim {
     }
 
     fn serve(mut answer: impl FnMut(&str) -> (Vec<u8>, bool) + Send + 'static) -> Self {
-        let (path, listener) = socket();
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind the port of the stand-in");
+        let address = format!("tcp:{}", listener.local_addr().expect("the port"));
         let log = Arc::new(Mutex::new(Vec::new()));
         let stop = Arc::new(AtomicBool::new(false));
         let (seen, ending) = (log.clone(), stop.clone());
@@ -761,8 +748,10 @@ impl FakeSim {
                 if ending.load(Ordering::SeqCst) {
                     return;
                 }
+                stream.set_nodelay(true).expect("send without delay");
                 let mut write = stream.try_clone().expect("clone the stream");
-                for line in BufReader::new(stream).lines() {
+                let mut read = BufReader::new(stream);
+                for line in read.by_ref().lines() {
                     let Ok(line) = line else { break };
                     let (reply, go_on) = answer(&line);
                     seen.lock().expect("the log").push(line);
@@ -770,18 +759,23 @@ impl FakeSim {
                         break;
                     }
                 }
+                // Closing with requests unread would reset the connection,
+                // and the client could lose the last reply.
+                let _ = write.shutdown(Shutdown::Write);
+                let _ = std::io::copy(&mut read, &mut std::io::sink());
             }
         });
         Self {
-            path,
+            address,
             log,
             stop,
             thread: Some(thread),
         }
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
+    /// Where it listens, as `tcp:HOST:PORT`.
+    pub fn address(&self) -> &str {
+        &self.address
     }
 
     /// Every request line so far.
@@ -812,11 +806,10 @@ impl Drop for FakeSim {
         self.stop.store(true, Ordering::SeqCst);
         // Wakes the thread when it waits for a client. While a client is
         // still connected the thread is left to end with the process.
-        if UnixStream::connect(&self.path).is_ok() {
+        if TcpStream::connect(&self.address[4..]).is_ok() {
             if let Some(thread) = self.thread.take().filter(JoinHandle::is_finished) {
                 let _ = thread.join();
             }
         }
-        let _ = std::fs::remove_file(&self.path);
     }
 }

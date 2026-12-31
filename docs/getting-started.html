@@ -49,7 +49,11 @@ make            # release CLI -&gt; target/release/qemu-eabivle-sil
 make check      # unit tests
 </code></pre>
 <h2 id="start-the-simulator">Start the simulator</h2>
-<p>Unix socket paths must be shorter than 108 bytes.</p>
+<p>The simulator listens on a Unix socket, which only you can open, with
+<code>--unix PATH</code>. The path must be shorter than 108 bytes. On Windows use
+<code>--tcp 127.0.0.1:5744</code> and give the client <code>--socket tcp:127.0.0.1:5744</code>. A port
+works on Linux too, but it has no password: every user and program on the computer can
+connect.</p>
 <pre><code class="language-bash">e200-sim serve firmware.elf --board DEVKIT-MPC5744P --unix /tmp/sil.sock
 </code></pre>
 <p>The firmware is loaded and waits at its first instruction. Virtual time starts with the

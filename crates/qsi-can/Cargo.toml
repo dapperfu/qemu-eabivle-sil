@@ -9,6 +9,7 @@ description = "Pin-level CAN encoder: SocketCAN frames to and from CAN TX/RX pad
 
 [dependencies]
 qsi-client.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true

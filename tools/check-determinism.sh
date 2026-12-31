@@ -44,6 +44,8 @@ command -v cmp >/dev/null 2>&1 || missing "cmp"
 rm -rf "${art:?}"
 mkdir -p "$art"
 run=$(mktemp -d /tmp/qdet.XXXXXX)
+. "$(dirname "$0")/sockets.sh"
+sil_listen "$run"
 spid=
 trap 'if [ -n "$spid" ]; then kill "$spid" 2>/dev/null; fi; rm -rf "${run:?}"' EXIT
 
@@ -51,10 +53,10 @@ trap 'if [ -n "$spid" ]; then kill "$spid" 2>/dev/null; fi; rm -rf "${run:?}"' E
 start() {
 	rm -f "$run/sil.sock"
 	timeout $((limit * 2)) "$sim" serve "$elf" --board "$board" \
-		--unix "$run/sil.sock" --once </dev/null >"$art/e200-sim-$1.log" 2>&1 &
+		"$sil_flag" "$sil_at" --once </dev/null >"$art/e200-sim-$1.log" 2>&1 &
 	spid=$!
 	i=0
-	while [ ! -S "$run/sil.sock" ]; do
+	while ! sil_addr=$(sil_announced "$art/e200-sim-$1.log"); do
 		if ! kill -0 "$spid" 2>/dev/null || [ $i -ge $((limit * 10)) ]; then
 			echo "FAIL: $1: e200-sim did not open its socket (e200-sim-$1.log)"
 			return 1
@@ -71,7 +73,7 @@ finish() {
 
 probe_map_hash() {
 	start probe || return 1
-	map_hash=$(timeout "$limit" "$sil" --socket "$run/sil.sock" info 2>"$art/info.log" |
+	map_hash=$(timeout "$limit" "$sil" --socket "$sil_addr" info 2>"$art/info.log" |
 		sed -n 's/.*map hash \([0-9a-f]\{16\}\).*/\1/p')
 	finish
 	[ -n "$map_hash" ] || { echo "FAIL: probe: no map hash from info (info.log)"; return 1; }
@@ -80,7 +82,7 @@ probe_map_hash() {
 
 one() {
 	start "$1" || return 1
-	timeout "$limit" "$sil" --socket "$run/sil.sock" \
+	timeout "$limit" "$sil" --socket "$sil_addr" \
 		--map-hash "$map_hash" capture --pins "$pins" --duration "$duration" --lockstep \
 		--output "$art/run-$1.jsonl" >"$art/capture-$1.log" 2>&1 ||
 		{ echo "FAIL: run $1: capture failed (capture-$1.log)"; return 1; }
