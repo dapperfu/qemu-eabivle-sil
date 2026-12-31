@@ -1,6 +1,6 @@
 # can-heartbeats
 
-Multiple controllers share host `vcan0` via QEMU SocketCAN backends.
+Multiple controllers share host `vcan0` through the host CAN bridge of `e200-sim`.
 
 ## Host prep (outside the harness; requires privilege)
 
@@ -15,7 +15,7 @@ ip link set up vcan0
 
 ```bash
 qemu-harness validate examples/harness/can-heartbeats/harness.yaml
-# requires QEMU_BIN and up vcan0:
+# requires E200_SIM and up vcan0:
 qemu-harness up examples/harness/can-heartbeats/harness.yaml
 candump vcan0
 ```
