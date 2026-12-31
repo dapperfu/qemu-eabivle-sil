@@ -1,4 +1,4 @@
-# e200 fork only. Example scenario for qemu-eabivle-sil test run.
+# Example scenario for qemu-eabivle-sil test run.
 #
 # Firmware: firmware/periph_selftest (this repository), built with
 # make -C firmware/periph_selftest. It exercises eTimer_0, STM_0, CRC_0,
