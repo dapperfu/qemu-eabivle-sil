@@ -136,19 +136,15 @@ that page.</p>
 <tbody>
 <tr>
 <td><code>machine</code></td>
-<td>QEMU <code>-M</code> name (for example <code>devkit-mpc5744p</code>)</td>
+<td>Board name for <code>e200-sim serve --board</code>; <code>devkit-mpc5744p</code> is accepted for <code>DEVKIT-MPC5744P</code></td>
 </tr>
 <tr>
 <td><code>firmware</code></td>
-<td>ELF path for owned mode (<code>-kernel</code>)</td>
+<td>ELF path for owned mode (given to <code>e200-sim serve</code>)</td>
 </tr>
 <tr>
 <td><code>socket</code></td>
 <td>Optional: attach to existing SIL Unix socket</td>
-</tr>
-<tr>
-<td><code>qmp</code></td>
-<td>Optional QMP socket when attaching</td>
 </tr>
 </tbody>
 </table>
@@ -167,7 +163,7 @@ that page.</p>
 </tr>
 <tr>
 <td><code>endpoints</code></td>
-<td>List of <code>controller:net:NAME</code> (READY names)</td>
+<td>List of <code>controller:net:NAME</code> (names of the board)</td>
 </tr>
 </tbody>
 </table>
@@ -220,12 +216,12 @@ that page.</p>
 </table>
 <h2 id="endpoints">Endpoints</h2>
 <ul>
-<li><code>ecu_a:net:ENABLE_OUT</code> — board net / pad from that controller's READY</li>
+<li><code>ecu_a:net:ENABLE_OUT</code> — board net / pad from that controller's board</li>
 <li><code>ecu_a:can0</code> — SocketCAN attachment index for spawn argv</li>
 </ul>
-<p>Unknown READY names are rejected when inventories are available at resolve time.
-Structural validate checks controller ids and endpoint spelling without QEMU.</p>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<p>Unknown names are rejected when inventories are available at resolve time.
+Structural validate checks controller ids and endpoint spelling without the simulator.</p>
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>
