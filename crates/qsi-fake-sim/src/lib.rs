@@ -590,8 +590,11 @@ impl Sim {
                 for track in list("tracks")? {
                     let pad = self.pad(&track["endpoint"])?;
                     for p in track["points"].as_array().into_iter().flatten() {
+                        let at = self
+                            .time(p, "at")?
+                            .ok_or_else(|| invalid("missing field `at`"))?;
                         points.push((
-                            self.time(p, "at")?,
+                            Some(at),
                             Stimulus::Drive {
                                 source: name.clone(),
                                 pad: pad.clone(),

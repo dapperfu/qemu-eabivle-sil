@@ -181,6 +181,9 @@ pub struct Client {
     next_id: u64,
     max_send: usize,
     now: i64,
+    /// The same time as the simulator wrote it, which can lie within a
+    /// nanosecond.
+    now_wire: String,
     pending: VecDeque<Observe>,
     event_seq: i64,
     path: PathBuf,
@@ -235,6 +238,7 @@ impl Client {
             next_id: 0,
             max_send: MAX_LINE,
             now: 0,
+            now_wire: "0".into(),
             pending: VecDeque::new(),
             event_seq: 0,
             path,
@@ -278,7 +282,7 @@ impl Client {
     // Implements: SRS115
     pub async fn state(&mut self) -> Result<String, Error> {
         let status = self.call("READY", json!({})).await?;
-        self.now = ns_from_wire(&status["time"])?;
+        self.set_now(&status["time"])?;
         Ok(status["state"].as_str().unwrap_or("unknown").into())
     }
 
@@ -388,7 +392,7 @@ impl Client {
         };
         self.inventory = Some(inventory);
         let status = self.call("READY", json!({})).await?;
-        self.now = ns_from_wire(&status["time"])?;
+        self.set_now(&status["time"])?;
         self.start_recording(&server).await?;
         Ok(self.inventory.as_ref().expect("inventory was just set"))
     }
@@ -505,6 +509,12 @@ impl Client {
                 "{id} is no button or potentiometer and takes no raw value"
             ))),
         }
+    }
+
+    fn set_now(&mut self, time: &Value) -> Result<(), Error> {
+        self.now = ns_from_wire(time)?;
+        self.now_wire = count_from_wire(time)?.to_string();
+        Ok(())
     }
 
     /// Time field of a stimulus, and its acknowledgement.
@@ -730,14 +740,13 @@ impl Client {
                 .t
                 .checked_add(p.t_offset_ns)
                 .ok_or_else(|| Error::Message("the wave ends out of range".into()))?;
-            let mut point = json!({
+            // A point always has a time. One that is due now takes the time
+            // of the simulator, which its own nanosecond can lie before.
+            let (at, _) = self.at(Some(at))?;
+            wire.push(json!({
+                "at": at.unwrap_or_else(|| self.now_wire.clone()),
                 "drive": p.drive.to_wire()?.unwrap_or_else(|| json!({"state": "released"})),
-            });
-            // Without `at` a point is due now, also within a nanosecond.
-            if let (Some(at), _) = self.at(Some(at))? {
-                point["at"] = at.into();
-            }
-            wire.push(point);
+            }));
         }
         let max = self.known()?.ready.max_points.max(1);
         let end = ack.t.saturating_add(wave.end_ns().unwrap_or(0));
@@ -998,7 +1007,7 @@ impl Client {
     fn apply(&mut self, effect: Effect, result: &Value) -> Result<(), Error> {
         match effect {
             Effect::None => {}
-            Effect::Run => self.now = ns_from_wire(&result["time"])?,
+            Effect::Run => self.set_now(&result["time"])?,
             Effect::Edges => {
                 self.cursor = count_from_wire(&result["next"])?;
                 for edge in result["edges"].as_array().into_iter().flatten() {
@@ -1070,6 +1079,7 @@ impl Client {
             Err(e) => {
                 if let (Effect::Run, Some(t)) = (effect, e.t) {
                     self.now = t;
+                    self.now_wire = ns_to_wire(t)?;
                 }
             }
         }

@@ -169,6 +169,11 @@ async fn a_wave_is_sent_as_points_within_the_limit() {
     );
     assert_eq!(events[6].value, "float");
 
+    // Every point has a time, also one that is due now.
+    client.wave("PA3", &wave(1), None).await.unwrap();
+    let last = sim.params("WAVE").pop().unwrap();
+    assert_eq!(last["tracks"][0]["points"][0]["at"], "100000000");
+
     let before = sim.lines().len();
     let err = client.wave("PA3", &wave(200), None).await.unwrap_err();
     assert!(
