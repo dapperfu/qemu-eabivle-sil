@@ -39,7 +39,7 @@ Nothing here was compared with hardware.</p>
 <tr><td><code>examples/flexpwm_duty.yaml</code></td><td>Pass with the SGEN registers allowed as unmodelled; a strict run stops there. See <a href="usecases/duty-cycle.html">Measure a duty cycle</a></td></tr>
 <tr><td><code>examples/gpio_loopback.yaml</code>, <code>examples/fault_injection.yaml</code></td><td>Pass with a small stand-in firmware. The original <code>devkit_sil.c</code> uses PIT_0 with its clock off, which the simulator refuses</td></tr>
 <tr><td><code>examples/periph_selftest.yaml</code></td><td>Skipped: an FCCU fault input cannot be driven</td></tr>
-<tr><td><code>examples/gpio_blink.yaml</code></td><td>Not run: its firmware image is not in the tree</td></tr>
+<tr><td><code>examples/gpio_blink.yaml</code></td><td>Pass with <code>Blink5.elf</code>, whose pins and rates are the ones the scenario checks. <code>Blink6.elf</code> is not in the tree</td></tr>
 <tr><td>CAN through <code>--can</code></td><td>Frames of Buttons_Pot_CAN arrive on a <code>vcan</code> interface</td></tr>
 <tr><td>DEVKIT example programs, one test each</td><td>19 of 34 programs pass; the rest is below</td></tr>
 </tbody>
