@@ -1,4 +1,4 @@
-# e200 fork only. Example scenario for qemu-sil test run.
+# Example scenario for qemu-sil test run.
 #
 # Firmware: Blink6 (FreeRTOS). Five tasks each toggle one pin of J1 at a
 # fixed rate; the outputs drive high-side LEDs (on = high):
@@ -13,7 +13,7 @@
 # Every toggle is a pure square wave: 50 % duty. The fastest and slowest
 # are checked; the FreeRTOS tick sets how close the rates come, so the
 # tolerances are 2 %. Rates come from the firmware source and have not
-# been checked against a QEMU run.
+# been checked against a run.
 version: 2
 name: gpio_blink
 description: Blink6 toggles J1-4 at 32 Hz and J1-12 at 2 Hz.
