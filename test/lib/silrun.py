@@ -1,51 +1,50 @@
 #!/usr/bin/env python3
-"""Run one DEVKIT-MPC5744P example image in QEMU and record what it does.
+"""Run one DEVKIT-MPC5744P example image in e200-sim and record what it does.
 
 The shared runner behind every ``test/<category>/<Example>/`` test. It
-boots the image on ``-M devkit-mpc5744p`` and records, in virtual time:
+boots the image on the DEVKIT-MPC5744P board and records, in virtual time:
 
-- the net, pad and LED changes the SIL bridge reports (``sil=``), in
-  strict lockstep with a fixed quantum;
-- the bytes written to ``serial0`` (LINFlexD_0) and ``serial1``
-  (LINFlexD_1, the UART of the examples);
-- the CAN frames on a SocketCAN interface, when one is given;
-- the QEMU log of unmodelled accesses and guest errors.
+- the changes of every pad and LED, read after each quantum;
+- the text on the UART pin PD9 (LINFlexD_1, the UART of the examples) and
+  on PB2 (LINFlexD_0), decoded from the edges as a receiver does;
+- the CAN frames on FlexCAN_0's bus, when the test asks for them;
+- what the simulator says on its standard error.
 
 A test module builds a :class:`Run`, calls :meth:`Run.execute`, checks
 the :class:`Result`, and hands both to :func:`finish`, which prints the
 verdict, writes the JSON record and returns the exit status.
 
-The runner talks the bridge's JSON Lines protocol itself, so it needs only
-Python 3 and a QEMU with the ``devkit-mpc5744p`` machine. It never reads
-or writes guest memory: stimuli go through board parts and nets.
+The runner needs only Python 3 and an ``e200-sim``. The simulator runs in
+strict mode: an access to something that is not modelled stops the run and
+fails the test. Guest memory is never read or written: stimuli go through
+board parts, pads and the CAN bus.
 
 Exit status: 0 pass, 1 fail, 77 skipped (a dependency is missing).
 
 Environment:
-    QEMU          QEMU binary; default: the first of ``qemu-system-ppc`` and
-                  ``qemu-system-e200`` on PATH that has the machine
+    E200_SIM      e200-sim binary; default: ``e200-sim`` on PATH, else the
+                  release build of an ``e200-rs`` checkout beside this repo
     EXAMPLES_DIR  the examples checkout; default
                   ``third-party/DEVKIT-MPC5744P-Examples`` of this repo
     SIL_DATA_DIR  where JSON records go; default ``docs/examples/data``
-    SIL_MAP_HASH  netlist hash for strict mode; default the Rev. E1 netlist
+    SIL_MAP_HASH  configuration hash the board must have (``info`` prints
+                  it); default: not checked
     SIL_SAMPLE_HZ sample rate for wide CSV and HDF5; unset keeps native times
     SIL_INTERVAL_NS resampling interval in nanoseconds; overrides SIL_SAMPLE_HZ
     SIL_BIN       qemu-eabivle-sil binary used to write HDF5; default: PATH
                   or ``target/release/qemu-eabivle-sil``
-    CAN_IF        SocketCAN interface for CAN examples; default: the first
-                  of vcan0..vcan9 that no other running test holds
+
+Reference: plans/20261231_135615_e200-rs-backend.md, T09
 """
 
 from __future__ import annotations
 
+import base64
 import csv
 import hashlib
 import json
 import os
-import select
 import shutil
-import socket
-import struct
 import subprocess
 import sys
 import tempfile
@@ -55,43 +54,52 @@ from pathlib import Path
 from typing import Any, Callable
 
 MS = 1_000_000
-PROTOCOL_VERSION = 2
+PS_PER_MS = 1_000_000_000
 EXIT_PASS, EXIT_FAIL, EXIT_SKIP = 0, 1, 77
 
 REPO = Path(__file__).resolve().parents[2]
-MACHINE = "devkit-mpc5744p"
-# Purpose: Strict mode refuses a session whose netlist hash differs, so a
-#   change of the board's nets fails a test instead of renaming pins silently.
-# Assumptions: The hash of the Rev. E1 netlist in the e200 fork (e200-vle-v3).
-MAP_HASH = os.environ.get("SIL_MAP_HASH", "5ba9b98e6deaec93")
+sys.path.insert(0, str(REPO / "python"))
+from qemu_sil.client import (  # noqa: E402  pylint: disable=wrong-import-position
+    ServeError, SimClient, configuration_hash)
+
+BOARD = "DEVKIT-MPC5744P"
+BAUD = 19200
+UART_TX, UART_RX = "PD9", "PD12"
+LIN_TX, LIN_RX = "PB2", "PB3"
+CAN_NETWORK = "CAN0"
+# The names the signals had before the board description of e200-sim.
+OLD_NAMES = {"led:D7-red": "led:LED_RED", "led:D7-green": "led:LED_GREEN",
+             "led:D7-blue": "led:LED_BLUE", "net:PB_SW1": "net:SW1",
+             "net:PB_SW2": "net:SW2", "net:ADC1_AN6": "net:RV1"}
+# Full scale of a potentiometer value, and the top of RV1 with J19 at 1-2.
+RAW_MAX, RAW_TOP_UV = 4095, 3_300_000
+
+
+def signal(name: str) -> str:
+    """The present name of a signal, given it or the earlier one."""
+    return OLD_NAMES.get(name, name)
 
 
 class Skip(Exception):
     """A dependency of the test is missing; nothing was tested."""
 
 
-def machine_listed(qemu: str) -> bool:
-    """Tell whether a QEMU binary has the devkit-mpc5744p machine."""
-    try:
-        out = subprocess.run([qemu, "-M", "help"], capture_output=True,
-                             text=True, timeout=30, check=False).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return any(line.split()[:1] == [MACHINE] for line in out.splitlines())
-
-
-def find_qemu() -> str:
-    """Choose the QEMU binary: $QEMU, else the system one with the machine."""
-    env = os.environ.get("QEMU")
+# Implements: SRS122
+def find_sim() -> str:
+    """The simulator: $E200_SIM, else one on PATH or in a sibling checkout."""
+    env = os.environ.get("E200_SIM")
     if env:
-        if not machine_listed(env):
-            raise Skip(f"QEMU={env} has no {MACHINE} machine")
+        if not os.access(env, os.X_OK):
+            raise Skip(f"E200_SIM={env} is not an executable file")
         return env
-    for name in ("qemu-system-ppc", "qemu-system-e200"):
-        path = shutil.which(name)
-        if path and machine_listed(path):
-            return path
-    raise Skip(f"no qemu-system-ppc or qemu-system-e200 with {MACHINE} on PATH")
+    found = shutil.which("e200-sim")
+    if found:
+        return found
+    beside = REPO.parent / "e200-rs" / "target" / "release" / "e200-sim"
+    if os.access(beside, os.X_OK):
+        return str(beside)
+    raise Skip("no e200-sim: set E200_SIM, or build e200-rs with "
+               "cargo build --release")
 
 
 def examples_dir() -> Path:
@@ -108,9 +116,9 @@ def example_elf(rel: str) -> Path:
     return elf
 
 
-def qemu_version(qemu: str) -> str:
-    """The first line of ``qemu --version``."""
-    out = subprocess.run([qemu, "--version"], capture_output=True, text=True,
+def sim_version(sim: str) -> str:
+    """The first line of ``e200-sim --version``."""
+    out = subprocess.run([sim, "--version"], capture_output=True, text=True,
                          check=False).stdout
     return out.splitlines()[0] if out else "unknown"
 
@@ -120,102 +128,106 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-class Bridge:
-    """A client of the SIL bridge (JSON Lines, protocol version 2)."""
+# Purpose: Read the text of a UART from the edges of its pin.
+# Rationale: The simulator models the pin, so the wire is what is judged:
+#   a wrong bit rate garbles the text as it does on the board.
+# Assumptions: 8 data bits, no parity, least significant bit first. The line
+#   counts as idle until it was high once, because a pad is High-Z before
+#   the firmware configures it.
+# Implements: SRS127
+def decode_uart(edges: list[tuple[int, str]], baud: int, end_ps: int) -> bytes:
+    """The characters that end before ``end_ps``; a character without a
+    stop bit is dropped."""
+    bit = 1_000_000_000_000 / baud
+    out = bytearray()
+    level, armed, free, i = 1, False, 0.0, 0
+
+    def level_at(t: float) -> int:
+        nonlocal level, i
+        while i < len(edges) and edges[i][0] <= t:
+            level = 0 if edges[i][1] == "low" else 1
+            i += 1
+        return level
+
+    n = 0
+    while n < len(edges):
+        t, state = edges[n]
+        n += 1
+        armed = armed or state == "high"
+        if state != "low" or not armed or t < free or t + 9.5 * bit > end_ps:
+            continue
+        bits = [level_at(t + (k + 0.5) * bit) for k in range(10)]
+        if bits[0] == 0 and bits[9] == 1:
+            out.append(sum(b << k for k, b in enumerate(bits[1:9])))
+        free = t + 9.5 * bit
+    return bytes(out)
+
+
+def uart_points(text: str, start_ps: int, baud: int) -> list[tuple[int, str]]:
+    """The level changes that send ``text`` from ``start_ps`` on."""
+    bit = 1_000_000_000_000 / baud
+    points, t = [], float(start_ps)
+    for byte in text.encode("latin-1"):
+        for b in [0, *((byte >> k) & 1 for k in range(8)), 1]:
+            points.append((round(t), "high" if b else "low"))
+            t += bit
+    return points
+
+
+class Session(SimClient):
+    """The simulator session of one run."""
 
     def __init__(self, path: Path, timeout: float = 120.0) -> None:
-        self.sock = socket.socket(socket.AF_UNIX)
-        deadline = time.monotonic() + 10
-        while True:
-            try:
-                self.sock.connect(str(path))
-                break
-            except OSError:
-                if time.monotonic() > deadline:
-                    raise
-                time.sleep(0.05)
-        self.sock.settimeout(timeout)
-        self.file = self.sock.makefile("rw")
-        self.seq = 0
-        self.sync: dict[str, Any] = {}
-        self.ready: dict[str, Any] = {}
-        self.events: list[dict[str, Any]] = []
+        super().__init__(path, timeout, source="silrun")
+        self.hello()
 
-    def close(self) -> None:
-        """Close the connection."""
-        self.file.close()
-        self.sock.close()
+    def pads(self, device: str = "dut") -> dict[str, list[str]]:
+        """The endpoint of each pad, with the signals it reports. The
+        LEDs of the board light when their pad is low."""
+        parts: dict[str, str] = {}
+        ends = [e for e in self.description["endpoints"]
+                if e.get("pad") and e["name"].startswith(device + ".")]
+        for e in ends:
+            short = e["name"].partition(".")[2]
+            if short != e["pad"] and "-" not in short:
+                parts[e["pad"]] = short
+        table: dict[str, list[str]] = {}
+        for e in ends:
+            if e["name"] != f"{device}.{e['pad']}":
+                continue
+            name = parts.get(e["pad"], e["pad"])
+            table[e["name"]] = [f"net:{name}"]
+            if name.startswith("LED_"):
+                table[e["name"]].append(f"led:{name}")
+        return table
 
-    def read(self) -> dict[str, Any]:
-        """Read one message."""
-        line = self.file.readline()
-        if not line:
-            raise EOFError("QEMU closed the bridge connection")
-        msg = json.loads(line)
-        if msg["type"] == "SYNC":
-            self.sync = msg
-        return msg
+    def points(self, endpoint: str, points: list[tuple[int, str]]) -> None:
+        """Schedule level changes, split at the limit of the simulator."""
+        limit = int(self.server["limits"]["max_points"])
+        for i in range(0, len(points), limit):
+            track = {"endpoint": endpoint,
+                     "points": [{"at": str(t), "drive": {"state": s}}
+                                for t, s in points[i:i + limit]]}
+            self.request("WAVE", source=self.source, tracks=[track])
 
-    def send(self, type_: str, **fields: Any) -> int:
-        """Send one message; return its sequence number."""
-        seq = self.seq
-        self.seq += 1
-        fields.update(v=PROTOCOL_VERSION, seq=seq, type=type_)
-        self.file.write(json.dumps(fields) + "\n")
-        self.file.flush()
-        return seq
-
-    def request(self, type_: str, **fields: Any) -> dict[str, Any]:
-        """Send a request and read up to its answer."""
-        seq = self.send(type_, **fields)
-        while True:
-            msg = self.read()
-            if msg.get("ref") == seq:
-                if msg["type"] == "ERROR":
-                    raise RuntimeError(f"{type_} refused: {msg.get('code')} "
-                                       f"{msg.get('message')}")
-                return msg
-            self.events.append(msg)
-
-    def wait_sync(self) -> dict[str, Any]:
-        """Read up to the next SYNC."""
-        while True:
-            msg = self.read()
-            if msg["type"] == "SYNC":
-                return msg
-            if msg["type"] == "ERROR":
-                raise RuntimeError(f"bridge error: {msg}")
-            self.events.append(msg)
-
-    def hello_lockstep(self, quantum_ns: int, batch: bool = True,
-                       count: list[str] | None = None) -> None:
-        """Open a lockstep session; batch: one EDGE_BATCH per quantum;
-        count: nets reported as one COUNT per quantum instead of edges."""
-        extra: dict[str, Any] = {"count": count} if count else {}
-        self.ready = self.request("HELLO", version=PROTOCOL_VERSION,
-                                  mode="lockstep", quantum_ns=quantum_ns,
-                                  map_hash=MAP_HASH,
-                                  observe="batch" if batch else "events",
-                                  **extra)
-        self.wait_sync()
-
-    def step(self) -> None:
-        """Run to the next quantum boundary."""
-        self.send("CONTINUE", ref=self.sync["seq"])
-        self.wait_sync()
-
-    def drive(self, step: dict[str, Any]) -> None:
-        """Apply one drive step: digital value or analog millivolts."""
+    def stimulus(self, step: dict[str, Any]) -> None:
+        """Apply one drive step: digital value, raw value or millivolts."""
+        name = signal(step["drive"])
+        end = self.resolve(name)
         if step.get("mode") == "analog":
-            self.request("DRIVE", id=step["drive"], mode="analog", mv=step["mv"])
+            self.drive(name, uv=round(step["mv"] * 1000))
+        elif end.endswith(".RV1"):
+            self.drive(name, uv=round(step["value"] * RAW_TOP_UV / RAW_MAX))
         else:
-            self.request("DRIVE", id=step["drive"], value=step["value"])
+            self.drive(name, str(step["value"]))
 
     def wave(self, step: dict[str, Any]) -> None:
-        """Start a square wave on a net: period_ns, high_ns, count."""
-        self.request("WAVE", id=step["wave"], shape="square",
-                     period_ns=step["period_ns"], high_ns=step["high_ns"],
-                     count=step["count"])
+        """Start a square wave on a pin: period_ns, high_ns, count."""
+        period, high = step["period_ns"] * 1000, step["high_ns"] * 1000
+        self.points(self.resolve(signal(step["wave"])),
+                    [p for k in range(step["count"])
+                     for p in ((self.now_ps + k * period, "high"),
+                               (self.now_ps + k * period + high, "low"))])
 
 
 @dataclass
@@ -223,8 +235,8 @@ class Result:
     """What one run recorded."""
 
     command: list[str]
-    qemu: str
-    qemu_version: str
+    sim: str
+    sim_version: str
     elf: str
     elf_sha256: str
     ms: int
@@ -239,18 +251,19 @@ class Result:
     log: list[str] = field(default_factory=list)
     inventory: int = 0
     counts: dict[str, dict[str, Any]] = field(default_factory=dict)
+    peer_uart: str = ""
 
     def frequency_hz(self, sig: str) -> float:
-        """Mean frequency of a counted net: rising edges over the time
-        between its first and last counted quantum."""
-        c = self.counts.get(sig)
+        """Mean frequency of a counted net between its first and last
+        rising edge."""
+        c = self.counts.get(signal(sig))
         if not c or c["window_ns"] <= 0:
             return 0.0
         return c["rising"] * 1e9 / c["window_ns"]
 
     def duty(self, sig: str) -> float:
         """Fraction of time a counted net was high while it toggled."""
-        c = self.counts.get(sig)
+        c = self.counts.get(signal(sig))
         return c["high_ns"] / c["window_ns"] if c and c["window_ns"] else 0.0
 
     @property
@@ -265,13 +278,13 @@ class Result:
 
     def changes(self, sig: str, value: Any = None) -> list[float]:
         """Times (ms) at which a signal changed, optionally to one value."""
-        return [e[0] for e in self.edges.get(sig, [])
+        return [e[0] for e in self.edges.get(signal(sig), [])
                 if value is None or e[1] == value]
 
     def value_at(self, sig: str, t_ms: float, default: Any = None) -> Any:
         """The value a signal last changed to at or before t_ms."""
         val = default
-        for t, v in self.edges.get(sig, []):
+        for t, v in self.edges.get(signal(sig), []):
             if t > t_ms:
                 break
             val = v
@@ -279,7 +292,7 @@ class Result:
 
     def count(self, sig: str) -> int:
         """How many changes a signal had, including those not kept."""
-        return self.edge_counts.get(sig, 0)
+        return self.edge_counts.get(signal(sig), 0)
 
     def period_ms(self, sig: str, value: Any) -> float:
         """Median time between changes of a signal to one value."""
@@ -288,14 +301,14 @@ class Result:
         return gaps[len(gaps) // 2] if gaps else 0.0
 
     def log_lines(self, needle: str) -> list[str]:
-        """QEMU log lines that contain a string."""
+        """Lines the simulator wrote that contain a string."""
         return [line for line in self.log if needle in line]
 
     def to_json(self) -> dict[str, Any]:
         """The record, for the report."""
         return {
-            "command": " ".join(self.command), "qemu": self.qemu,
-            "qemu_version": self.qemu_version, "elf": self.elf,
+            "command": " ".join(self.command), "sim": self.sim,
+            "sim_version": self.sim_version, "elf": self.elf,
             "elf_sha256": self.elf_sha256, "ms": self.ms,
             "stimulus": self.stimulus, "wall_s": self.wall_s,
             "error": self.error,
@@ -309,7 +322,7 @@ class Result:
 
 
 def summarize_log(lines: list[str]) -> list[str]:
-    """Collapse repeated QEMU log lines into 'Nx text', most frequent first."""
+    """Collapse repeated log lines into 'Nx text', most frequent first."""
     counts: dict[str, int] = {}
     for line in lines:
         counts[line] = counts.get(line, 0) + 1
@@ -326,7 +339,7 @@ EDGE_KEEP = 20000
 
 @dataclass
 class Run:
-    """One QEMU run of an example image.
+    """One run of an example image.
 
     Attributes:
         example: path under ``examples/``, e.g. ``basics/Hello_World``.
@@ -334,18 +347,21 @@ class Run:
         steps: stimulus, a list of ``{"t_ms": T, "drive": ID, "value": V}``,
             ``{"t_ms": T, "drive": ID, "mode": "analog", "mv": MV}``,
             ``{"t_ms": T, "wave": ID, "period_ns": P, "high_ns": H,
-            "count": N}`` (a square wave played by QEMU in virtual time) or
+            "count": N}`` (a square wave in virtual time) or
             ``{"t_ms": T, "can": [ID, "hexdata"]}`` or
             ``{"t_ms": T, "key": "text"}`` (bytes typed on LINFlexD_1).
-        count: nets QEMU counts (edges, period, time high per quantum)
-            instead of reporting each edge; for MHz signals.
+        count: nets that are counted (edges, period, time high) and not
+            kept edge by edge; for MHz signals.
         uart_header: J175 at 3-5+4-6: LINFlexD_1 on a header UART adapter,
-            without the LIN transceiver's echo, so typed keys arrive as is.
-        can: bridge FlexCAN_0 to SocketCAN ($CAN_IF, default vcan0).
-        serial0: chardev spec for LINFlexD_0 instead of a capture file.
-        machine_opts: extra ``-M`` options, e.g. ``jumpers=...``.
-        extra: extra QEMU arguments, e.g. ``-global ...``.
-        quantum_ms: lockstep quantum.
+            where typed keys arrive. As delivered, LINFlexD_1 is on the LIN
+            transceiver and hears its own output.
+        can: record the frames of FlexCAN_0's bus.
+        wires: nets that jumper wires make, lists of pin names.
+        lin_peer: example that runs on a second board, with LINFlexD_0 of
+            both on one LIN bus. Its UART text is ``Result.peer_uart``.
+        baud: bit rate of LINFlexD_1.
+        extra: extra arguments of ``e200-sim serve``.
+        quantum_ms: how far each step runs.
         wall_limit_s: give up after this much wall time.
     """
 
@@ -353,233 +369,261 @@ class Run:
     ms: int = 3000
     steps: list[dict[str, Any]] = field(default_factory=list)
     can: bool = False
-    serial0: str = ""
-    machine_opts: str = ""
+    wires: list[list[str]] = field(default_factory=list)
+    lin_peer: str = ""
+    baud: int = BAUD
     extra: list[str] = field(default_factory=list)
     quantum_ms: int = 1
     wall_limit_s: float = 900.0
     uart_header: bool = False
     count: list[str] = field(default_factory=list)
-    on_step: Callable[["Run", Bridge, float], None] | None = None
+    on_step: Callable[["Run", Session, float], None] | None = None
 
-    def command(self, qemu: str, elf: Path, d: Path) -> list[str]:
-        """The QEMU command line for this run."""
-        machine = f"{MACHINE},sil=sil,sil-strict=on"
-        if self.uart_header:
-            machine += ",jumpers=J175=3-5+4-6"
-        if self.machine_opts:
-            machine += "," + self.machine_opts
-        can_args: list[str] = []
-        if self.can:
-            machine += ",canbus0=canbus0"
-            can_args = ["-object", "can-bus,id=canbus0",
-                        "-object", "can-host-socketcan,id=canhost0,"
-                        f"if={can_interface()},canbus=canbus0"]
-        return [qemu, "-M", machine, *can_args,
-                "-chardev", f"socket,id=sil,path={d / 'sil'},server=on,wait=off",
-                "-icount", "shift=4,sleep=off",
-                "-display", "none", "-monitor", "none",
-                "-serial", self.serial0 or f"file:{d / 'serial0.bin'}",
-                *self.serial1_args(d),
-                "-d", "unimp,guest_errors", "-D", str(d / "qemu.log"),
-                *self.extra,
-                "-kernel", str(elf)]
-
-    def typed(self) -> bool:
-        """Whether the stimulus types keys on LINFlexD_1."""
-        return any("key" in s for s in self.steps)
-
-    def serial1_args(self, d: Path) -> list[str]:
-        """serial1: a socket the runner types into, or a capture file."""
-        if self.typed():
-            return ["-chardev", f"socket,id=uart1,path={d / 'uart1'},"
-                    "server=on,wait=off", "-serial", "chardev:uart1"]
-        return ["-serial", f"file:{d / 'serial1.bin'}"]
+    def command(self, sim: str, elf: Path, d: Path) -> list[str]:
+        """The command line of the simulator for this run."""
+        listen = ["--unix", str(d / "sil"), "--once"]
+        if self.lin_peer:
+            return [sim, "serve", *listen, *self.extra]
+        jumpers = ["--jumper", "J175=3-5,4-6"] if self.uart_header else []
+        return [sim, "serve", str(elf), "--board", BOARD, *jumpers, *listen,
+                *self.extra]
 
     def execute(self) -> Result:
         """Boot the image, apply the stimulus for ``ms``, collect the record."""
-        qemu = find_qemu()
+        sim = find_sim()
         elf = example_elf(self.example)
-        can = open_can() if self.can else None
         steps = sorted(self.steps, key=lambda s: s["t_ms"])
         with tempfile.TemporaryDirectory(prefix="silrun-") as tmp:
             d = Path(tmp)
-            cmd = self.command(qemu, elf, d)
-            res = Result(command=cmd, qemu=qemu, qemu_version=qemu_version(qemu),
+            cmd = self.command(sim, elf, d)
+            res = Result(command=cmd, sim=sim, sim_version=sim_version(sim),
                          elf=str(elf.relative_to(examples_dir())),
                          elf_sha256=sha256(elf), ms=self.ms, stimulus=steps)
             with open(d / "stderr.txt", "wb") as err:
-                proc = subprocess.Popen(cmd, stderr=err)
+                proc = subprocess.Popen(cmd, stdout=err, stderr=err)
                 try:
-                    self._drive(d, res, steps, can)
+                    self._drive(d, res, list(steps))
                 except Exception as exc:  # pylint: disable=broad-except
                     res.error = f"{type(exc).__name__}: {exc}"
                 finally:
                     proc.kill()
                     proc.wait()
-                    if can:
-                        can.close()
-            for name in ("serial0", "serial1"):
-                path = d / f"{name}.bin"
-                if path.exists():
-                    setattr(res, name, path.read_bytes())
-            log = d / "qemu.log"
-            res.log = log.read_text(errors="replace").splitlines() if log.exists() else []
-            stderr = (d / "stderr.txt").read_text(errors="replace").strip()
-            if stderr and not res.error:
-                res.log += [f"stderr: {x}" for x in stderr.splitlines()]
+            res.log = (d / "stderr.txt").read_text(errors="replace").splitlines()
         return res
 
-    def _drive(self, d: Path, res: Result, steps: list[dict[str, Any]],
-               can: socket.socket | None) -> None:
-        bridge = Bridge(d / "sil")
-        uart = connect_unix(d / "uart1") if self.typed() else None
+    # Purpose: Two boards on one LIN bus in one simulation.
+    # Rationale: One clock for both makes the run repeatable.
+    def _two_boards(self, session: Session) -> None:
+        dut = {"name": "dut", "device": "MPC5744P", "revision": "2",
+               "package": "MPC5744P-LQFP144", "board": "DEVKIT-MPC5744P-rev-E1"}
+        session.request("CONFIGURE", config={
+            "devices": [dut, {**dut, "name": "peer"}],
+            "fidelity": "functional", "strict": True})
+        for device, rel in (("dut", self.example), ("peer", self.lin_peer)):
+            image = base64.b64encode(example_elf(rel).read_bytes()).decode("ascii")
+            session.request("LOAD", device=device, boot="boot_header", file=image)
+
+    # Purpose: Give LINFlexD_1 what the board has at its pins.
+    # Rationale: The simulator has no LIN transceiver. As delivered (J175 at
+    #   1-3+2-4) the transceiver returns every sent bit, and some examples
+    #   take that as the key they wait for.
+    def _uart_wiring(self, session: Session) -> None:
+        for device in ("dut", "peer") if self.lin_peer else ("dut",):
+            tx, rx = f"{device}.{UART_TX}", f"{device}.{UART_RX}"
+            if self.uart_header:
+                session.apply(rx, {"state": "high"})
+            else:
+                session.request("CONNECT", net=f"{device}_lin1", endpoints=[tx, rx])
+
+    def _drive(self, d: Path, res: Result, steps: list[dict[str, Any]]) -> None:
+        session = Session(d / "sil")
         try:
-            bridge.hello_lockstep(self.quantum_ms * MS, count=self.count)
-            res.inventory = len(bridge.ready.get("signals", []) or [])
-            t0 = bridge.sync["t"]
-            end = t0 + self.ms * MS
-            wall0 = time.monotonic()
-            while bridge.sync["t"] < end:
-                now_ms = (bridge.sync["t"] - t0) / MS
-                while steps and steps[0]["t_ms"] <= now_ms:
-                    s = steps.pop(0)
-                    if "drive" in s:
-                        bridge.drive(s)
-                    elif "wave" in s:
-                        bridge.wave(s)
-                    elif "key" in s and uart is not None:
-                        uart.sendall(s["key"].encode("latin-1"))
-                    elif "can" in s and can is not None:
-                        cid, data = s["can"]
-                        raw = bytes.fromhex(data)
-                        can.send(struct.pack("=IB3x8s", cid, len(raw),
-                                             raw.ljust(8, b"\0")))
-                        res.can.append({"t_ms": round(now_ms, 3), "dir": "tx",
-                                        "id": f"0x{cid:x}", "data": data})
-                if self.on_step:
-                    self.on_step(self, bridge, now_ms)
-                bridge.step()
-                t_ms = (bridge.sync["t"] - t0) / MS
-                if can is not None:
-                    while select.select([can], [], [], 0)[0]:
-                        raw = can.recv(16)
-                        cid, dlc = struct.unpack("=IB", raw[:5])
-                        res.can.append({"t_ms": round(t_ms, 3), "dir": "rx",
-                                        "id": f"0x{cid & 0x1FFFFFFF:x}",
-                                        "data": raw[8:8 + dlc].hex()})
-                self._collect(bridge, res, t0)
-                if uart is not None:
-                    while select.select([uart], [], [], 0)[0]:
-                        chunk = uart.recv(65536)
-                        if not chunk:
-                            break
-                        res.serial1 += chunk
-                if time.monotonic() - wall0 > self.wall_limit_s:
-                    res.error = (f"wall-clock limit {self.wall_limit_s:.0f} s "
-                                 f"at {t_ms:.0f} ms virtual")
-                    break
-            res.wall_s = round(time.monotonic() - wall0, 2)
+            if self.lin_peer:
+                self._two_boards(session)
+            describe = session.describe()
+            want = os.environ.get("SIL_MAP_HASH")
+            if want and configuration_hash(describe) != want:
+                raise ServeError(f"the board has configuration hash "
+                                 f"{configuration_hash(describe)}, not {want}")
+            for i, pins in enumerate(self.wires):
+                session.request("CONNECT", net=f"wire{i}",
+                                endpoints=[session.resolve(p) for p in pins])
+            pads = session.pads()
+            if self.lin_peer:
+                pads.update({f"peer.{p}": [] for p in (UART_TX, LIN_TX)})
+            res.inventory = len(pads)
+            recorder = Recorder(res, pads, {signal(s) for s in self.count})
+            self._uart_wiring(session)
+            session.record(list(pads))
+            try:
+                self._run(session, res, recorder, steps)
+            finally:
+                recorder.finish(self.baud, session.now_ps)
         finally:
-            bridge.close()
-            if uart is not None:
-                uart.close()
+            session.close()
+
+    def _run(self, session: Session, res: Result, recorder: "Recorder",
+             steps: list[dict[str, Any]]) -> None:
+        end = self.ms * PS_PER_MS
+        wall0 = time.monotonic()
+        cursor = 0
+        bus = LinBus(session) if self.lin_peer else None
+        while session.now_ps < end:
+            now_ms = session.now_ps / PS_PER_MS
+            while steps and steps[0]["t_ms"] <= now_ms:
+                self._apply(session, steps.pop(0), res)
+            if self.on_step:
+                self.on_step(self, session, now_ms)
+            until = min(session.now_ps + self.quantum_ms * PS_PER_MS, end)
+            try:
+                if bus:
+                    bus.run_until(until, recorder)
+                else:
+                    session.run_until(until)
+            finally:
+                recorder.add(session.edges())
+                if self.can:
+                    cursor = self._frames(session, res, cursor)
+            if time.monotonic() - wall0 > self.wall_limit_s:
+                res.error = (f"wall-clock limit {self.wall_limit_s:.0f} s "
+                             f"at {session.now_ps / PS_PER_MS:.0f} ms virtual")
+                break
+        res.wall_s = round(time.monotonic() - wall0, 2)
+
+    def _apply(self, session: Session, s: dict[str, Any], res: Result) -> None:
+        """Apply one step of the stimulus."""
+        if "drive" in s:
+            session.stimulus(s)
+        elif "wave" in s:
+            session.wave(s)
+        elif "key" in s:
+            session.points(f"dut.{UART_RX}",
+                           uart_points(s["key"], session.now_ps, self.baud))
+        elif "can" in s:
+            cid, data = s["can"]
+            session.request("CAN_SEND", network=f"dut.{CAN_NETWORK}", id=cid,
+                            data=data)
+            res.can.append({"t_ms": round(session.now_ps / PS_PER_MS, 3),
+                            "dir": "tx", "id": f"0x{cid:x}", "data": data})
 
     @staticmethod
-    def _collect(bridge: Bridge, res: Result, t0: int) -> None:
-        for msg in bridge.events:
-            batch = msg["edges"] if msg["type"] == "EDGE_BATCH" else [msg]
-            for e in batch:
-                if e.get("type") == "COUNT":
-                    Run._add_count(res, e)
+    def _frames(session: Session, res: Result, cursor: int) -> int:
+        """Add the frames that the device sent since ``cursor``."""
+        got = session.request("CAN_RECEIVE", network=f"dut.{CAN_NETWORK}",
+                              cursor=str(cursor))
+        if int(got["lost"]):
+            raise ServeError(f"the simulator dropped {got['lost']} CAN frames")
+        for f in got["frames"]:
+            if f["source"].startswith("dut"):
+                res.can.append({"t_ms": round(int(f["time"]) / PS_PER_MS, 3),
+                                "dir": "rx", "id": f"0x{f['id']:x}",
+                                "data": f["data"]})
+        return int(got["next"])
+
+
+# Purpose: Join LINFlexD_0 of two boards as two LIN transceivers do.
+# Rationale: The simulator has no transceiver. The bus is low when either
+#   board sends low, and both hear it, their own bits included.
+# Constraints: A change reaches the receive pins at the next step, up to
+#   LIN_STEP_PS later. A bit at 10.4 kbit/s takes 96 us.
+LIN_STEP_PS = 5_000_000
+
+
+class LinBus:
+    """The bus between ``dut`` and ``peer``."""
+
+    def __init__(self, session: Session) -> None:
+        self.session = session
+        self.tx = {"dut": "high", "peer": "high"}
+        self.level = ""
+        self._set("high")
+
+    def _set(self, level: str) -> None:
+        if level != self.level:
+            self.level = level
+            for device in self.tx:
+                self.session.apply(f"{device}.{LIN_RX}", {"state": level})
+
+    def run_until(self, until_ps: int, recorder: "Recorder") -> None:
+        """Advance, carrying the bus along."""
+        while self.session.now_ps < until_ps:
+            self.session.run_until(min(self.session.now_ps + LIN_STEP_PS, until_ps))
+            edges = list(self.session.edges())
+            for e in edges:
+                device, _, pad = e["endpoint"].partition(".")
+                if pad == LIN_TX:
+                    self.tx[device] = e["state"]
+            recorder.add(edges)
+            self._set("low" if "low" in self.tx.values() else "high")
+
+
+# Purpose: Turn the edges of the pads into the record of a run.
+class Recorder:
+    """Edges by signal, the totals of counted nets and the UART lines."""
+
+    def __init__(self, res: Result, pads: dict[str, list[str]],
+                 counted: set[str]) -> None:
+        self.res = res
+        self.pads = pads
+        self.counted = counted
+        self.lines: dict[str, list[tuple[int, str]]] = {
+            end: [] for end in pads if end.endswith((UART_TX, LIN_TX))}
+        self.high_since: dict[str, int] = {}
+
+    def add(self, edges: Any) -> None:
+        """Add the edges of one quantum."""
+        for e in edges:
+            t, state = int(e["time"]), e["state"]
+            if e["endpoint"] in self.lines:
+                self.lines[e["endpoint"]].append((t, state))
+            for sig in self.pads[e["endpoint"]]:
+                if sig in self.counted:
+                    self._count(sig, t, state)
                     continue
-                if e.get("type", "OBSERVE") != "OBSERVE":
-                    continue
-                sig = e["id"]
-                res.edge_counts[sig] = res.edge_counts.get(sig, 0) + 1
-                kept = res.edges.setdefault(sig, [])
-                if len(kept) < EDGE_KEEP:
-                    row: list[Any] = [round((e["t"] - t0) / MS, 6), e["value"]]
-                    if e.get("uv") is not None:
-                        row.append(e["uv"])
-                    kept.append(row)
-        bridge.events.clear()
+                value = state
+                if sig.startswith("led:"):
+                    value = {"low": "on", "high": "off"}.get(state, state)
+                self._keep(sig, t, value, e.get("microvolts"))
 
+    def finish(self, baud: int, end_ps: int) -> None:
+        """Decode the text of the UARTs."""
+        def text(end: str) -> bytes:
+            return decode_uart(self.lines.get(end, []), baud, end_ps)
+        self.res.serial1 = text(f"dut.{UART_TX}")
+        self.res.serial0 = text(f"dut.{LIN_TX}")
+        self.res.peer_uart = text(f"peer.{UART_TX}").decode("latin-1")
+        for c in self.res.counts.values():
+            c.pop("_width", None)
 
-def _add_count(res: Result, e: dict[str, Any]) -> None:
-    """Fold one COUNT into the totals of its net."""
-    c = res.counts.setdefault(e["id"], {"edges": 0, "rising": 0,
-                                        "high_ns": 0, "window_ns": 0,
-                                        "period_ns_min": 0, "period_ns_max": 0,
-                                        "quanta": 0})
-    c["edges"] += e["edges"]
-    c["rising"] += e["rising"]
-    c["high_ns"] += e["high_ns"]
-    c["window_ns"] += e["window_ns"]
-    c["quanta"] += 1
-    p = e["period_ns"]
-    if p:
-        c["period_ns_min"] = min(c["period_ns_min"] or p, p)
-        c["period_ns_max"] = max(c["period_ns_max"], p)
+    def _keep(self, sig: str, t: int, value: str, uv: str | None) -> None:
+        res = self.res
+        res.edge_counts[sig] = res.edge_counts.get(sig, 0) + 1
+        kept = res.edges.setdefault(sig, [])
+        if len(kept) < EDGE_KEEP:
+            row: list[Any] = [round(t / PS_PER_MS, 6), value]
+            if uv is not None:
+                row.append(int(uv))
+            kept.append(row)
 
-
-Run._add_count = staticmethod(_add_count)  # type: ignore[attr-defined]
-
-
-def connect_unix(path: Path) -> socket.socket:
-    """Connect to a QEMU chardev socket, waiting for it to appear."""
-    sock = socket.socket(socket.AF_UNIX)
-    deadline = time.monotonic() + 10
-    while True:
-        try:
-            sock.connect(str(path))
-            return sock
-        except OSError:
-            if time.monotonic() > deadline:
-                raise
-            time.sleep(0.05)
-
-
-_CAN_CLAIM: list[Any] = []
-
-
-# Purpose: Let CAN tests run in parallel without hearing each other.
-# Rationale: Each process locks one of vcan0-vcan9 for its lifetime, so
-#   concurrent tests get separate buses with no shared configuration.
-# Assumptions: The host has vcan0..vcan9 up; CAN_IF overrides the choice.
-def can_interface() -> str:
-    """The SocketCAN interface for this process: $CAN_IF, else the first
-    of vcan0..vcan9 no other test holds (a lock file per interface)."""
-    import fcntl
-    if os.environ.get("CAN_IF"):
-        return os.environ["CAN_IF"]
-    if _CAN_CLAIM:
-        return _CAN_CLAIM[0]
-    for n in range(10):
-        name = f"vcan{n}"
-        if not Path(f"/sys/class/net/{name}").exists():
-            continue
-        fd = open(Path(tempfile.gettempdir()) / f"silrun-{name}.lock", "w")
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            fd.close()
-            continue
-        _CAN_CLAIM[:] = [name, fd]
-        return name
-    return "vcan0"
-
-
-def open_can() -> socket.socket:
-    """Open the SocketCAN interface, or skip if it is absent."""
-    name = can_interface()
-    if not Path(f"/sys/class/net/{name}").exists():
-        raise Skip(f"SocketCAN interface {name} is absent "
-                   f"(sudo ip link add {name} type vcan && sudo ip link set {name} up)")
-    sock = socket.socket(socket.AF_CAN, socket.SOCK_RAW, socket.CAN_RAW)
-    sock.bind((name,))
-    sock.setblocking(False)
-    return sock
+    def _count(self, sig: str, t: int, state: str) -> None:
+        """Fold one edge into the totals of its net. The window runs from
+        the first rising edge to the last."""
+        c = self.res.counts.setdefault(sig, {
+            "edges": 0, "rising": 0, "high_ns": 0, "window_ns": 0,
+            "period_ns_min": 0, "period_ns_max": 0})
+        c["edges"] += 1
+        if state == "high":
+            if sig in self.high_since:
+                last, width = self.high_since[sig], c.pop("_width", 0)
+                period = (t - last) / 1000
+                c["rising"] += 1
+                c["high_ns"] += width / 1000
+                c["window_ns"] += period
+                c["period_ns_min"] = min(c["period_ns_min"] or period, period)
+                c["period_ns_max"] = max(c["period_ns_max"], period)
+            self.high_since[sig] = t
+        elif sig in self.high_since and "_width" not in c:
+            c["_width"] = t - self.high_since[sig]
 
 
 @dataclass
