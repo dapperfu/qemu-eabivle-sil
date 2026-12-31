@@ -26,24 +26,21 @@
 </div></nav>
 <main class="wrap">
 <h1>Getting started</h1>
-<p>Short path from a clean tree to a first SIL session. Full build options,
-path overrides and the <code>check-*</code> targets are in <a href="building.html">Building</a>.
-For a complete worked example with a real firmware, see
-<a href="usecases/duty-cycle.html">Measure a duty cycle</a>.</p>
+<p>Short path from a clean tree to a first SIL session. Build options and the
+<code>check-*</code> targets are in <a href="building.html">Building</a>. For a worked
+example with a real firmware, see <a href="usecases/duty-cycle.html">Measure a duty
+cycle</a>.</p>
 <h2 id="requirements">Requirements</h2>
 <ul>
-<li>Rust 1.83 or later with Cargo, and GNU make</li>
-<li>A <code>qemu-system-e200</code> built from the e200 fork's <code>e200-vle-mpc5744p</code>
-branch (below). The DEVKIT machines live in the <code>e200-softmmu</code> target;
-<code>qemu-system-ppc</code> from the same tree does <strong>not</strong> have them.</li>
+<li>Rust 1.83 or later with Cargo, and GNU make. e200-rs may ask for a newer Rust.</li>
+<li>An <code>e200-sim</code> built from <a href="https://github.com/dapperfu/e200-rs">e200-rs</a></li>
 <li>A firmware ELF for the DEVKIT-MPC5744P (the image you would flash)</li>
 </ul>
-<h2 id="build-qemu">Build QEMU</h2>
-<pre><code class="language-bash">git clone -b e200-vle-v3 https://github.com/dapperfu/qemu-powerpc-e200-eabi qemu-e200
-cd qemu-e200
-./configure --target-list=e200-softmmu
-make -j&quot;$(nproc)&quot;        # -&gt; build/qemu-system-e200
-build/qemu-system-e200 -M help | grep devkit
+<h2 id="build-the-simulator">Build the simulator</h2>
+<pre><code class="language-bash">git clone https://github.com/dapperfu/e200-rs
+cd e200-rs
+cargo build --release        # -&gt; target/release/e200-sim
+target/release/e200-sim boards
 </code></pre>
 <h2 id="build-the-client">Build the client</h2>
 <pre><code class="language-bash">git clone https://github.com/dapperfu/qemu-eabivle-sil
@@ -51,58 +48,43 @@ cd qemu-eabivle-sil
 make            # release CLI -&gt; target/release/qemu-eabivle-sil
 make check      # unit tests
 </code></pre>
-<h2 id="start-qemu-with-the-sil-bridge">Start QEMU with the SIL bridge</h2>
-<p>Unix socket paths must be shorter than 108 bytes, so keep the sockets in a
-short directory such as <code>/tmp</code>.</p>
-<pre><code class="language-bash">qemu-system-e200 \
-  -M devkit-mpc5744p,sil=sil \
-  -chardev socket,id=sil,path=/tmp/sil.sock,server=on,wait=off \
-  -qmp unix:/tmp/qmp.sock,server=on,wait=off \
-  -icount shift=4,sleep=off \
-  -display none -kernel firmware.elf
+<h2 id="start-the-simulator">Start the simulator</h2>
+<p>Unix socket paths must be shorter than 108 bytes.</p>
+<pre><code class="language-bash">e200-sim serve firmware.elf --board DEVKIT-MPC5744P --unix /tmp/sil.sock
 </code></pre>
-<p>For runs that must be repeatable from the very first instruction, add
-<code>sil-strict=on</code> to <code>-M</code>: the machine then waits for a harness and runs
-only in lockstep. Strict mode checks the board's netlist hash, so pass it
-with the global <code>--map-hash</code> option. Read it once from a machine started
-without strict mode:</p>
-<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket /tmp/sil.sock info
-# DEVKIT-MPC5744P Rev. E1 (...), ..., map hash 5ba9b98e6deaec93
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock --map-hash 5ba9b98e6deaec93 \
-    capture --pins PA10 --duration 20ms --lockstep --output run.jsonl
-</code></pre>
+<p>The firmware is loaded and waits at its first instruction. Virtual time starts with the
+first command that needs it, so a run is repeatable from the start without a special mode.</p>
+<p>The simulator is strict: a register it does not model stops the run and names the
+register. <code>--no-strict --allow-unmodeled FIRST-LAST</code> lets a range read as zero.
+Such a run is no evidence for what the firmware does with that range.</p>
 <h2 id="drive-it-from-the-host">Drive it from the host</h2>
-<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket /tmp/sil.sock info
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin list
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock pin get net:PB_SW1
+<pre><code class="language-bash">alias sil='target/release/qemu-eabivle-sil --socket /tmp/sil.sock'
+sil info
+sil pin list
+sil pin get net:SW1
+sil capture --pins led:LED_RED --duration 2s --lockstep --output run.jsonl
+sil test run examples/analog_control.yaml --junit results.xml
+sil sim status
+sil sim reset
 </code></pre>
-<p>Capture, measure, scenarios and QMP lifecycle:</p>
-<pre><code class="language-bash">target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
-    capture --pins PA10,PA11 --duration 20ms --lockstep --output run.jsonl
-target/release/qemu-eabivle-sil measure pin --pin PA10 run.jsonl
-target/release/qemu-eabivle-sil --socket /tmp/sil.sock \
-    test run examples/flexpwm_duty.yaml --junit results.xml
-target/release/qemu-eabivle-sil --qmp /tmp/qmp.sock qmp quit
-</code></pre>
-<p>Example scenarios live under <code>examples/</code>. Keep analog stimuli within the board
-I/O supply (3.3 V on DEVKIT-MPC5744P).</p>
+<p>Example scenarios live under <code>examples/</code>. Each names its firmware. Keep
+analog stimuli within the board I/O supply (3.3 V).</p>
 <h2 id="serve-and-python">Serve and Python</h2>
-<p>QEMU still accepts one SIL chardev connection. <code>serve</code> holds that session
-and multiplexes JSON-RPC <code>drive</code>, <code>get</code>, <code>capture</code>, <code>release</code>,
-<code>time</code> and <code>run</code>. CLI <code>--via</code> sends pin commands through serve.
-<code>--hold</code> keeps a drive after the CLI exits.</p>
+<p>The simulator accepts one client at a time. <code>serve</code> holds that session and
+shares it. <code>--via</code> sends pin commands through it. <code>--hold</code> keeps a
+drive after the CLI exits.</p>
 <pre><code class="language-bash">target/release/qemu-eabivle-sil --socket /tmp/sil.sock serve --listen /tmp/sil-serve.sock
 target/release/qemu-eabivle-sil --via /tmp/sil-serve.sock pin set J1-2 high --hold
 PYTHONPATH=python python3 -c "from qemu_sil import ServeClient; print(ServeClient('/tmp/sil-serve.sock').get('J1-2'))"
 </code></pre>
 <h2 id="next-steps">Next steps</h2>
 <ul>
-<li><a href="usecases/duty-cycle.html">Measure a duty cycle</a> — end to end with an NXP example ELF</li>
-<li><a href="status.html">Status</a> — where the client and the QEMU models stand today</li>
-<li><a href="what-it-supports.html">What it supports</a> — lab actions and formats</li>
-<li><a href="capabilities.html">Capabilities</a> — command-by-command status</li>
+<li><a href="usecases/duty-cycle.html">Measure a duty cycle</a></li>
+<li><a href="status.html">Status</a> — what runs today and what does not</li>
+<li><a href="compatibility.html#moving-from-qemu">Moving from QEMU</a> — changed commands and names</li>
+<li><a href="capabilities.html">Capabilities</a> — command by command</li>
 </ul>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>
