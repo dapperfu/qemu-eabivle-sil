@@ -8,6 +8,31 @@ were; those trees still carry crate version 0.1.0.
 
 ## [Unreleased]
 
+### Changed
+
+- The backend is `e200-sim` of [e200-rs](https://github.com/dapperfu/e200-rs) instead
+  of the QEMU fork. The client speaks SIL protocol version 1; version 2 of the
+  QEMU bridge is no longer supported. `docs/compatibility.html` lists every
+  changed command and name.
+- `make check-sil`, `make check-determinism`, `Makefile.include`, the harness
+  and CI take the simulator from `E200_SIM` (was `QEMU_BIN`).
+- Python: `BridgeClient` is now `SimClient`.
+- `--map-hash` checks a hash of the board, jumpers and environment. The values
+  differ from those of QEMU.
+- The peripheral pages come from the simulator's own list, through
+  `tools/peripheral-docs.py`.
+
+### Added
+
+- `sim status` and `sim reset`.
+
+### Removed
+
+- `--qmp`, the `qmp` commands, `speed` and `capture --batch`.
+- Faults `contention`, `analog_out_of_range` and `fccu:ncf:N`, and
+  `wire add --delay`. They are refused, because the simulator has no
+  counterpart.
+
 ## [0.5.2] - 2026-12-25
 
 ### Added
