@@ -26,123 +26,44 @@
 </div></nav>
 <main class="wrap">
 <h1>Fidelity limits</h1>
-<p>Every result from <code>qemu-sil</code> inherits the limits of the QEMU models
-behind the SIL bridge. These limits are in QEMU, not in this client. This
-repository cannot resolve them. It must not paper over them: when a
-measurement depends on one of them, the report has to say so.</p>
-<p>The source is
-<a href="https://github.com/dapperfu/qemu-eabivle-sil/blob/main/HANDOFF.md">HANDOFF.md</a>
-(&quot;Fidelity limits&quot; and
-items 11-16), which summarises the
-<a href="https://github.com/dapperfu/qemu-powerpc-e200-eabi/blob/a68ac77cbb204632378cef2e5157a70c08fe256a/docs/system/ppc/e200-sil.rst">protocol authority</a>
-and <code>plans/qemu-mpc5744p.md</code> in the QEMU fork. Status was re-checked
-against <code>origin/e200-vle-mpc5744p</code> at <code>a68ac77cbb</code> (2026-12-19).
-&quot;Unresolved&quot; means that this repository has no evidence the limit has
-been lifted; &quot;Resolved&quot; names the QEMU commit that lifted it.</p>
+<p>Every result inherits the limits of <code>e200-sim</code>. This client cannot remove them.
+When a measurement depends on one, the report has to say so.</p>
+<p>The statement of record is the simulator's own:</p>
+<pre><code class="language-bash">e200-sim capabilities --device MPC5744P
+</code></pre>
+<p>It marks almost everything <em>unverified</em>: modelled from the manuals, without a
+comparison with hardware. <a href="peripherals/index.html">Peripherals</a> has the same list
+per module. <a href="https://github.com/dapperfu/e200-rs">e200-rs</a> describes timing in <code>docs/timing.md</code>.</p>
 <h2 id="electrical-model">Electrical model</h2>
-<table>
-<thead>
-<tr>
-<th>Limit</th>
-<th>Status</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Drivers are ideal within a driver class (rails / faults, strong drivers, pot, pulls). There is no impedance and no rise or fall time.</td>
-<td>Unresolved</td>
-</tr>
-<tr>
-<td>Analog-to-digital thresholds are approximate: about 35 % / 65 % of the I/O supply.</td>
-<td>Unresolved</td>
-</tr>
-<tr>
-<td>LEDs are loads only.</td>
-<td>Unresolved</td>
-</tr>
-<tr>
-<td>Level translators are ideal and bidirectional.</td>
-<td>Unresolved</td>
-</tr>
-<tr>
-<td>The ADC is an ideal converter.</td>
-<td>Unresolved</td>
-</tr>
-<tr>
-<td>Transceivers, the SBC and OpenSDA model routing and idle levels only.</td>
-<td>Unresolved</td>
-</tr>
-</tbody>
-</table>
-<p>Do not report electrical rise or fall time, impedance or analog accuracy
-from SIL captures. Deterministic virtual time does not mean
-cycle-accurate physical timing.</p>
-<h2 id="pins-and-peripherals">Pins and peripherals</h2>
-<table>
-<thead>
-<tr>
-<th>Limit</th>
-<th>Handoff item</th>
-<th>Status</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Pads owned by a peripheral read as <code>periph</code>. UART and CAN data do not appear as pin edges.</td>
-<td>12</td>
-<td>Partly resolved: FlexCAN puts frames on CAN TX/RX (<code>d2c053f26d</code>); LINFlexD data still <code>periph</code></td>
-</tr>
-<tr>
-<td>Pin muxing is not enforced for LINFlexD and FlexCAN.</td>
-<td>11</td>
-<td>Resolved (<code>34d19916ed</code>, <code>3cfe25c883</code>)</td>
-</tr>
-<tr>
-<td>FlexPWM output at the pins.</td>
-<td>13</td>
-<td>Resolved (<code>e8eddc3b0b</code>); <code>PWM_CONFIG</code> still refused, with an updated reason (<code>901890c203</code>). Checked end to end on 2026-12-19 with the NXP <code>SGEN_FlexPWM_MPC5744P</code> ELF (<a href="usecases/duty-cycle.html">duty cycle</a>)</td>
-</tr>
-<tr>
-<td>eTimer PWM at the pins (the MPC5744P has no eMIOS).</td>
-<td>13</td>
-<td>Resolved (merged at <code>a68ac77cbb</code>): a SIL test sees eTimer PWM on header pin J5-1</td>
-</tr>
-<tr>
-<td>Broader SoC gaps: MC_ME, MC_RGM, PCU, PLLDIG/XOSC, CMU, WKPU, ADC_0/2/3, CTU, SGEN, eTimer, eDMA, FCCU, MEMU, STCU2, EIM, CRC, SMPU, XBIC, ENET, FlexRay, SENT, Zipwire.</td>
-<td>16</td>
-<td>Mostly resolved (merged at <code>a68ac77cbb</code>). Still open: SWT reset not routed through FCCU, SMPU refusal raises no machine check, some DMA request lines, HALT0/STOP0, SGEN output frequency; PIT/STM/DSPI/LINFlexD clocks and the core NMI are on an unmerged branch. See <a href="status.html">Status</a></td>
-</tr>
-</tbody>
-</table>
-<h2 id="state-and-verification">State and verification</h2>
-<table>
-<thead>
-<tr>
-<th>Limit</th>
-<th>Handoff item</th>
-<th>Status</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Bridge and board-net state is not migratable.</td>
-<td>14</td>
-<td>Resolved (<code>a3fceef60f</code>): the bridge migrates; a <em>connected</em> harness still blocks migration and <code>savevm</code></td>
-</tr>
-<tr>
-<td><code>check-sil</code> on a VLE image and a pad-interrupt path in <code>devkit_crt0.S</code>.</td>
-<td>15</td>
-<td>Resolved (<code>fb1cd2b0b3</code>, <code>ca29ebd299</code>)</td>
-</tr>
-</tbody>
-</table>
-<h2 id="client-side-timing-limits">Client-side timing limits</h2>
-<p>Items 5–7 (<code>EDGE_BATCH</code> expansion, <code>generate pulse</code> and
-<code>fault inject --duration</code> in virtual time) are fixed in this repository
-(<a href="https://github.com/dapperfu/qemu-eabivle-sil/blob/main/HANDOFF.md">HANDOFF.md</a>).
-CAN bridged through host <code>vcan</code> is still scheduled by the host, not the
-virtual clock (<a href="gaps.html">gaps.md</a>).</p>
-<footer>qemu-eabivle-sil · e200 fork laboratory client · GPL-2.0-or-later ·
+<ul>
+<li>Drivers have a strength class, not an impedance. There is no rise or fall time.</li>
+<li>Input thresholds are assumed from the MPC5748G data sheet at 3.3 V.</li>
+<li>The ADC has an ideal transfer function.</li>
+<li>The analog output of SGEN is not modelled.</li>
+</ul>
+<p>Do not report rise time, impedance or analog accuracy from a capture.</p>
+<h2 id="time">Time</h2>
+<ul>
+<li>The default mode is <code>--timing functional</code>. Virtual time is exact and
+repeatable, but the time that code takes is not that of the silicon.
+<code>--timing instruction-timed</code> uses documented instruction and memory times.</li>
+<li>The client rounds the simulator's picoseconds down to nanoseconds.</li>
+<li>Edges within one quantum keep their own times. A stimulus lands at its exact virtual time.</li>
+<li>With a live <code>--can</code> interface, frames arrive when the host delivers them, and the
+run is not repeatable.</li>
+</ul>
+<h2 id="pins">Pins and buses</h2>
+<ul>
+<li>LINFlexD, DSPI, FlexPWM and eTimer drive their pads.</li>
+<li>FlexCAN does not: CAN is carried as frames.</li>
+<li>Transceivers on the board are not modelled as parts. A LIN bus has to be joined by the
+test, as <code>test/lib/silrun.py</code> does.</li>
+</ul>
+<h2 id="strict">Strict runs</h2>
+<p>An access that is not modelled stops the run. That is a statement about the model, not
+about the firmware. With <code>--allow-unmodeled</code> the range reads as zero, and the run is
+no evidence for code that depends on it.</p>
+<footer>qemu-eabivle-sil · e200 laboratory client · GPL-2.0-or-later ·
 <a href="https://github.com/dapperfu/qemu-eabivle-sil">source</a></footer>
 </main>
 </body>
