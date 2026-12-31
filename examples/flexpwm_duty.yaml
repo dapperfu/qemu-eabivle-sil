@@ -1,4 +1,4 @@
-# e200 fork only. Example scenario for qemu-eabivle-sil test run.
+# Example scenario for qemu-eabivle-sil test run.
 #
 # Firmware: DEVKIT-MPC5744P-Examples, SGEN_FlexPWM_MPC5744P (unmodified).
 # FlexPWM_0 submodule 0 runs at 2.44140625 kHz (PWM_MODULO 4096,
