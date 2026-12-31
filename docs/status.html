@@ -48,8 +48,9 @@ Nothing here was compared with hardware.</p>
 <table>
 <thead><tr><th>Program</th><th>What happens</th><th>Where it lies</th></tr></thead>
 <tbody>
-<tr><td>eDMA, SPI, SPI_DMA</td><td>Machine check as soon as the firmware enables the SMPU. <code>e200-sim</code> enforces SMPU regions; QEMU did not</td><td>Firmware regions or simulator; to be settled</td></tr>
-<tr><td>20Square</td><td>No PWM or GPIO edges after start-up. Passed on QEMU</td><td>Cause not found</td></tr>
+<tr><td>eDMA, SPI, SPI_DMA</td><td>Machine check at the first stack access after <code>smpu_config</code> turns the SMPU on. The stack is in the core's own data RAM (<code>0x5080_0000</code>), which no region covers. The simulator applies the SMPU there too. The manual puts the SMPU on the slave side of the crossbar (Rev. 6, 7.4.4), and the core reaches this RAM through its own port</td><td>Simulator. With that one check left out in a trial copy, eDMA passes and both SPI programs go on</td></tr>
+<tr><td>SPI, SPI_DMA, second cause</td><td>The tests leave out the four jumper wires between DSPI_1 and DSPI_2 (PA7–PA2, PA1–PA8, PA6–PA0, PA5–PA3), so they failed on QEMU too. With the wires, in the trial copy, SPI passes. SPI_DMA then moves all 256 words, but needs 6 s, and its test compares them with transmit words that still hold the command half</td><td>Tests</td></tr>
+<tr><td>20Square</td><td>The test watches 20 ms. The waves start at 32.9 ms, after 29.95 ms of ADC calibration. The manual gives about 12 ms at 40 MHz; the firmware calibrates at 16 MHz, which makes 30 ms. Over 60 ms, all eleven checks pass</td><td>Test: window too short</td></tr>
 <tr><td>eTimer_Freq_Measurement</td><td>Frequency right; one pulse width wraps to 4294967296 at 5 kHz</td><td>Firmware or simulator</td></tr>
 <tr><td>SIUL_RegisterProtection</td><td>The program ends at the write to a locked register</td><td>Firmware or simulator</td></tr>
 <tr><td>XBIC_DMA</td><td>Reports bus master 2 where the test expects 5</td><td>Simulator or test</td></tr>
